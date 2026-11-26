@@ -8,8 +8,6 @@ use Neos\ContentRepository\Domain\Model\NodeTemplate;
 use Neos\ContentRepository\Domain\Model\NodeType;
 use Neos\ContentRepository\Domain\Model\Workspace;
 use Neos\ContentRepository\Domain\Repository\WorkspaceRepository;
-use Neos\ContentRepository\Domain\Service\ContentDimensionPresetSourceInterface;
-use Neos\ContentRepository\Domain\Service\ContextFactoryInterface;
 use Neos\ContentRepository\Domain\Service\NodeTypeManager;
 use Neos\Flow\Annotations as Flow;
 use Neos\Flow\Mvc\Controller\ActionController;
@@ -27,6 +25,10 @@ use Neos\Media\Domain\Repository\TagRepository;
 use Neos\Media\Domain\Model\AssetCollection;
 use Neos\Media\Domain\Model\ImageInterface;
 use Neos\Cache\Frontend\StringFrontend;
+use UpAssist\Neos\Mcp\Service\BridgeException;
+use UpAssist\Neos\Mcp\Service\Content\ContentReadService;
+use UpAssist\Neos\Mcp\Service\Content\NodeLocator;
+use UpAssist\Neos\Mcp\Service\Content\NodeSerializer;
 use UpAssist\Neos\Mcp\Service\DimensionSelection;
 use UpAssist\Neos\Mcp\Service\InvalidDimensionsException;
 use UpAssist\Neos\Mcp\Service\NodePropertyResolutionException;
@@ -40,15 +42,21 @@ class McpBridgeController extends ActionController
 
     /**
      * @Flow\Inject
-     * @var ContextFactoryInterface
+     * @var NodeLocator
      */
-    protected $contextFactory;
+    protected $nodeLocator;
 
     /**
      * @Flow\Inject
-     * @var ContentDimensionPresetSourceInterface
+     * @var NodeSerializer
      */
-    protected $contentDimensionPresetSource;
+    protected $nodeSerializer;
+
+    /**
+     * @Flow\Inject
+     * @var ContentReadService
+     */
+    protected $contentReadService;
 
     /**
      * @Flow\Inject
@@ -181,6 +189,11 @@ class McpBridgeController extends ActionController
     private ?array $requestedDimensions = null;
 
     /**
+     * Site node name of the "site" argument, or null when it was not given (the default site applies).
+     */
+    private ?string $requestedSite = null;
+
+    /**
      * Every endpoint accepts an optional "site" argument (site node name) that selects
      * the site for site-scoped operations: site context, page tree, pending changes and
      * publishing. Without it the default site is used.
@@ -190,6 +203,7 @@ class McpBridgeController extends ActionController
         parent::initializeAction();
         $this->siteService->selectSite(null);
         $this->requestedDimensions = null;
+        $this->requestedSite = null;
 
         if ($this->request->hasArgument('dimensions')) {
             $this->checkAuth();
@@ -210,11 +224,12 @@ class McpBridgeController extends ActionController
         } catch (\RuntimeException $e) {
             $this->throwStatus(404, 'Not Found', json_encode(['error' => $e->getMessage()]));
         }
+        $this->requestedSite = $site;
     }
 
     private function dimensionSelection(): DimensionSelection
     {
-        return new DimensionSelection($this->contentDimensionPresetSource->getAllPresets());
+        return $this->nodeLocator->dimensionSelection();
     }
 
     /**
@@ -234,14 +249,21 @@ class McpBridgeController extends ActionController
     }
 
     /**
-     * Context dimensions (value list including fallbacks) and target dimensions (the single
-     * value new variants are created in) for the requested presets.
-     *
-     * @return array{dimensions: array<string, array<int, string>>, targetDimensions: array<string, string>}
+     * Answers a failed service call the way the REST bridge always did.
      */
-    private function contextDimensionConfiguration(): array
+    private function throwBridgeException(BridgeException $e): never
     {
-        return $this->dimensionSelection()->contextConfiguration($this->requestedDimensions ?? []);
+        $this->throwStatus($e->getStatusCode(), $e->getStatusText(), json_encode(['error' => $e->getMessage()] + $e->getDetails()));
+    }
+
+    /**
+     * The requested dimensions as the services take them: [] when none were requested.
+     *
+     * @return array<string, string>
+     */
+    private function dimensionsForServices(): array
+    {
+        return $this->requestedDimensions ?? [];
     }
 
     // -------------------------------------------------------------------------
@@ -284,43 +306,6 @@ class McpBridgeController extends ActionController
     }
 
     /**
-     * Unpublished nodes of a workspace, optionally limited to one site (attributed via the
-     * /sites/<node name> prefix of the node path).
-     *
-     * @return NodeInterface[]
-     */
-    private function unpublishedNodesOfSite(Workspace $workspace, ?\Neos\Neos\Domain\Model\Site $site): array
-    {
-        $unpublished = $this->publishingService->getUnpublishedNodes($workspace);
-        if ($this->requestedDimensions !== null) {
-            $unpublished = array_values(array_filter(
-                $unpublished,
-                fn (NodeInterface $node): bool => $this->nodeStoredInRequestedDimensions($node)
-            ));
-        }
-        if ($site === null) {
-            return $unpublished;
-        }
-        $siteNodeName = (string)$site->getNodeName();
-        return array_values(array_filter(
-            $unpublished,
-            fn (NodeInterface $node): bool => $this->siteService->siteNodeNameForPath($node->getPath()) === $siteNodeName
-        ));
-    }
-
-    /**
-     * Whether the node is stored in exactly the requested dimensions (not merely visible
-     * there through a fallback). True when no dimensions were requested.
-     */
-    private function nodeStoredInRequestedDimensions(NodeInterface $node): bool
-    {
-        if ($this->requestedDimensions === null) {
-            return true;
-        }
-        return $this->dimensionSelection()->isStoredIn($this->nodeDimensionInfo($node)['dimensions'], $this->requestedDimensions);
-    }
-
-    /**
      * The URI path segment of the requested dimensions (e.g. "uk", or "uk_b2b" for several
      * dimensions), or '' when none was requested or the presets have no URI segment.
      */
@@ -334,16 +319,7 @@ class McpBridgeController extends ActionController
 
     private function createContext(string $workspace = 'live'): \Neos\ContentRepository\Domain\Service\Context
     {
-        $configuration = [
-            'workspaceName' => $workspace,
-            'invisibleContentShown' => true,
-            'removedContentShown' => false,
-            'inaccessibleContentShown' => false,
-        ];
-        if ($this->requestedDimensions !== null) {
-            $configuration = array_merge($configuration, $this->contextDimensionConfiguration());
-        }
-        return $this->contextFactory->create($configuration);
+        return $this->nodeLocator->createContext($workspace, $this->dimensionsForServices());
     }
 
     /**
@@ -351,87 +327,26 @@ class McpBridgeController extends ActionController
      */
     private function createContextForDimensions(string $workspace, array $presets): \Neos\ContentRepository\Domain\Service\Context
     {
-        $configuration = $this->dimensionSelection()->contextConfiguration($presets);
-        return $this->contextFactory->create([
-            'workspaceName' => $workspace,
-            'invisibleContentShown' => true,
-            'removedContentShown' => false,
-            'inaccessibleContentShown' => false,
-            'dimensions' => $configuration['dimensions'],
-            'targetDimensions' => $configuration['targetDimensions'],
-        ]);
+        return $this->nodeLocator->createContext($workspace, $presets);
     }
 
-    /**
-     * Finds a node by node path (/sites/x/page), context path (/sites/x/page@mcp;language=nl,
-     * as list_pages returns it) or node identifier. The node is looked up in the given context;
-     * the workspace and dimensions of a context path are ignored. Returns null when nothing matches,
-     * also for a reference that is not a valid path.
-     */
     private function findNode(\Neos\ContentRepository\Domain\Service\Context $context, string $reference): ?NodeInterface
     {
-        $reference = trim((string) preg_replace('/@.*$/', '', $reference));
-        if ($reference === '') {
-            return null;
-        }
-        try {
-            if ($reference[0] !== '/') {
-                return $context->getNodeByIdentifier($reference);
-            }
-            return $context->getNode($reference);
-        } catch (\InvalidArgumentException $e) {
-            return null;
-        }
+        return $this->nodeLocator->findNode($context, $reference);
     }
 
-    /**
-     * Dimension values the node is actually stored in (dimension => first value) and whether
-     * the node is only visible here through a dimension fallback.
-     *
-     * @return array{dimensions: array<string, string>, fallback: bool}
-     */
     private function nodeDimensionInfo(NodeInterface $node): array
     {
-        $stored = [];
-        foreach ($node->getNodeData()->getDimensionValues() as $dimension => $values) {
-            $stored[$dimension] = (string)(is_array($values) ? reset($values) : $values);
-        }
-        $fallback = false;
-        $target = $node->getContext()->getTargetDimensions();
-        foreach ($stored as $dimension => $value) {
-            if (isset($target[$dimension]) && $target[$dimension] !== $value) {
-                $fallback = true;
-            }
-        }
-        return ['dimensions' => $stored, 'fallback' => $fallback];
+        return $this->nodeLocator->nodeDimensionInfo($node);
     }
 
-    /**
-     * When dimensions were requested explicitly, write operations must act on a node that is
-     * stored in that dimension. A node that is only visible through a fallback would otherwise
-     * be copied implicitly (or, for removal, silently left alone).
-     */
     private function requireNodeInRequestedDimensions(NodeInterface $node, string $role = 'Node'): void
     {
-        if ($this->requestedDimensions === null) {
-            return;
+        try {
+            $this->nodeLocator->requireNodeInRequestedDimensions($node, $this->dimensionsForServices(), $role);
+        } catch (BridgeException $e) {
+            $this->throwBridgeException($e);
         }
-        $info = $this->nodeDimensionInfo($node);
-        if (!$info['fallback']) {
-            return;
-        }
-        $this->throwStatus(409, 'Conflict', json_encode([
-            'error' => sprintf(
-                '%s %s only exists in %s and is visible in %s through a dimension fallback. '
-                . 'Create a variant first with createNodeVariant.',
-                $role,
-                $node->getPath(),
-                json_encode($info['dimensions']),
-                json_encode($this->requestedDimensions)
-            ),
-            'dimensions' => $info['dimensions'],
-            'requestedDimensions' => $this->requestedDimensions,
-        ]));
     }
 
     /**
@@ -477,8 +392,10 @@ class McpBridgeController extends ActionController
 
     private function requireWorkspace(string $workspaceName): void
     {
-        if ($workspaceName !== 'live' && $this->workspaceRepository->findByIdentifier($workspaceName) === null) {
-            $this->throwStatus(400, 'Workspace not found', json_encode(['error' => "Workspace '{$workspaceName}' does not exist. Call setupWorkspace first."]));
+        try {
+            $this->nodeLocator->requireWorkspace($workspaceName);
+        } catch (BridgeException $e) {
+            $this->throwBridgeException($e);
         }
     }
 
@@ -496,191 +413,31 @@ class McpBridgeController extends ActionController
         return $workspace;
     }
 
-    private function serializeNodeProperties(NodeInterface $node): array
-    {
-        $nodeType = $node->getNodeType();
-        $result = [];
-        foreach (array_keys($nodeType->getProperties()) as $propertyName) {
-            if (str_starts_with($propertyName, '_')) {
-                continue;
-            }
-            $value = $node->getProperty($propertyName);
-            if ($value === null) {
-                $result[$propertyName] = null;
-                continue;
-            }
-            $type = $nodeType->getPropertyType($propertyName);
-            if ($type === 'references' && is_array($value)) {
-                $refs = [];
-                foreach ($value as $refNode) {
-                    if ($refNode instanceof NodeInterface) {
-                        $refs[] = $refNode->getIdentifier();
-                    } elseif (is_string($refNode)) {
-                        $refs[] = $refNode;
-                    }
-                }
-                $result[$propertyName] = $refs;
-            } elseif ($type === 'reference') {
-                if ($value instanceof NodeInterface) {
-                    $result[$propertyName] = $value->getIdentifier();
-                } elseif (is_string($value)) {
-                    $result[$propertyName] = $value;
-                } else {
-                    $result[$propertyName] = null;
-                }
-            } elseif (str_contains($type, 'Image') || str_contains($type, 'Asset') || str_contains($type, 'Media')) {
-                $result[$propertyName] = is_object($value)
-                    ? ['__type' => 'asset', 'identifier' => $this->persistenceManager->getIdentifierByObject($value)]
-                    : null;
-            } elseif ($value instanceof NodeInterface) {
-                $result[$propertyName] = $value->getContextPath();
-            } elseif (is_object($value)) {
-                try {
-                    $result[$propertyName] = ['__type' => get_class($value), 'identifier' => $this->persistenceManager->getIdentifierByObject($value)];
-                } catch (\Exception $e) {
-                    $result[$propertyName] = null;
-                }
-            } else {
-                $result[$propertyName] = $value;
-            }
-        }
-        return $result;
-    }
-
     private function serializeNode(NodeInterface $node): array
     {
-        return array_merge([
-            'identifier' => $node->getIdentifier(),
-            'contextPath' => $node->getContextPath(),
-            'path' => $node->getPath(),
-            'nodeType' => $node->getNodeType()->getName(),
-            'name' => $node->getName(),
-        ], $this->nodeDimensionInfo($node));
-    }
-
-    private function collectDocumentNodes(NodeInterface $node, int $depth = 0): array
-    {
-        $pages = [];
-        $pages[] = array_merge($this->serializeNode($node), [
-            'title' => $node->getProperty('title') ?? $node->getName(),
-            'hidden' => $node->isHidden(),
-            'depth' => $depth,
-            'properties' => $this->serializeNodeProperties($node),
-        ]);
-        foreach ($node->getChildNodes('Neos.Neos:Document') as $child) {
-            foreach ($this->collectDocumentNodes($child, $depth + 1) as $page) {
-                $pages[] = $page;
-            }
-        }
-        return $pages;
-    }
-
-    private function collectContentNodes(NodeInterface $node): array
-    {
-        $nodes = [];
-        foreach ($node->getChildNodes() as $child) {
-            if ($child->getNodeType()->isOfType('Neos.Neos:Document')) {
-                continue;
-            }
-            $nodes[] = array_merge($this->serializeNode($child), [
-                'properties' => $this->serializeNodeProperties($child),
-            ]);
-            foreach ($this->collectContentNodes($child) as $nested) {
-                $nodes[] = $nested;
-            }
-        }
-        return $nodes;
+        return $this->nodeSerializer->serializeNode($node);
     }
 
     // -------------------------------------------------------------------------
     // Actions
     // -------------------------------------------------------------------------
 
-    /**
-     * Available content dimensions: name, default value and the values (presets) with the
-     * fallback chain each value resolves through.
-     *
-     * @return array<int, array<string, mixed>>
-     */
-    private function describeDimensions(): array
-    {
-        return $this->dimensionSelection()->describe();
-    }
-
     /** @Flow\SkipCsrfProtection */
     public function listSitesAction(): void
     {
         $this->checkAuth();
-        $sites = $this->siteService->listSites();
-        $this->view->assign('value', ['count' => count($sites), 'sites' => $sites]);
+        $this->view->assign('value', $this->contentReadService->listSites());
     }
 
     /** @Flow\SkipCsrfProtection */
     public function getSiteContextAction(): void
     {
         $this->checkAuth();
-
-        $siteNodePath = $this->getSiteNodePath();
-        $site = $this->siteService->getCurrentSite();
-        $context = $this->createContext('live');
-        $siteNode = $context->getNode($siteNodePath);
-
-        $nodeTypes = [];
-        foreach ($this->nodeTypeManager->getNodeTypes(false) as $nodeType) {
-            if (!$nodeType->isOfType('Neos.Neos:Content') && !$nodeType->isOfType('Neos.Neos:Document')) {
-                continue;
-            }
-            $properties = [];
-            foreach ($nodeType->getProperties() as $name => $config) {
-                if (str_starts_with($name, '_')) {
-                    continue;
-                }
-                $properties[$name] = [
-                    'type' => $nodeType->getPropertyType($name),
-                    'defaultValue' => $nodeType->getDefaultValuesForProperties()[$name] ?? null,
-                    'label' => $config['ui']['label'] ?? $name,
-                ];
-            }
-            $nodeTypes[] = [
-                'name' => $nodeType->getName(),
-                'isContent' => $nodeType->isOfType('Neos.Neos:Content'),
-                'isDocument' => $nodeType->isOfType('Neos.Neos:Document'),
-                'properties' => $properties,
-            ];
+        try {
+            $this->view->assign('value', $this->contentReadService->getSiteContext($this->requestedSite, $this->dimensionsForServices()));
+        } catch (BridgeException $e) {
+            $this->throwBridgeException($e);
         }
-
-        $pages = $siteNode ? $this->collectDocumentNodes($siteNode) : [];
-
-        $sites = array_map(
-            static fn (array $s): array => array_intersect_key($s, array_flip(['name', 'nodeName', 'online', 'default', 'primaryDomain'])),
-            $this->siteService->listSites()
-        );
-        $multiSiteHint = count($sites) > 1
-            ? sprintf(
-                ' This Neos instance has %d sites; this context is for "%s". ' .
-                'Pass "site" (a site node name from "sites") to work on another site.',
-                count($sites),
-                $site->getNodeName()
-            )
-            : '';
-
-        $this->view->assign('value', [
-            'dimensions' => $this->describeDimensions(),
-            'siteName' => $site->getName(),
-            'siteNodeName' => $site->getNodeName(),
-            'siteNodePath' => $siteNodePath,
-            'sites' => $sites,
-            'mcpWorkspace' => $this->mcpWorkspaceName,
-            'nodeTypes' => $nodeTypes,
-            'pages' => $pages,
-            'workflowInstructions' => sprintf(
-                'Always write content changes to the "%s" workspace. ' .
-                'Use neos_list_pending_changes to review staged changes. ' .
-                'Use neos_get_preview_url to get a preview link without logging in to Neos. ' .
-                'Only call neos_publish_changes after the user explicitly confirms they want to go live.',
-                $this->mcpWorkspaceName
-            ) . $multiSiteHint,
-        ]);
     }
 
     /** @Flow\SkipCsrfProtection */
@@ -701,135 +458,51 @@ class McpBridgeController extends ActionController
     public function listPagesAction(string $workspace = 'mcp'): void
     {
         $this->checkAuth();
-        $this->requireWorkspace($workspace);
-        $context = $this->createContext($workspace);
-        $siteNode = $context->getNode($this->getSiteNodePath());
-        if ($siteNode === null) {
-            $this->view->assign('value', ['pages' => []]);
-            return;
+        try {
+            $this->view->assign('value', $this->contentReadService->listPages($workspace, $this->requestedSite, $this->dimensionsForServices()));
+        } catch (BridgeException $e) {
+            $this->throwBridgeException($e);
         }
-        $this->view->assign('value', ['pages' => $this->collectDocumentNodes($siteNode)]);
     }
 
     /** @Flow\SkipCsrfProtection */
     public function getPageContentAction(string $nodePath = '', string $workspace = 'mcp'): void
     {
         $this->checkAuth();
-        $this->requireWorkspace($workspace);
-        if ($nodePath === '') {
-            $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'nodePath is required']));
+        try {
+            $this->view->assign('value', $this->contentReadService->getPageContent($workspace, $nodePath, $this->dimensionsForServices()));
+        } catch (BridgeException $e) {
+            $this->throwBridgeException($e);
         }
-        // Accepts a node path, a context path or a node identifier; the context comes from workspace and dimensions.
-        $context = $this->createContext($workspace);
-        $pageNode = $this->findNode($context, $nodePath);
-        if ($pageNode === null) {
-            $this->throwStatus(404, 'Not Found', json_encode(['error' => 'Node not found: ' . $nodePath]));
-        }
-        $contentNodes = [];
-        foreach ($pageNode->getChildNodes() as $child) {
-            if ($child->getNodeType()->isOfType('Neos.Neos:ContentCollection')) {
-                foreach ($this->collectContentNodes($child) as $node) {
-                    $contentNodes[] = $node;
-                }
-            }
-        }
-        $this->view->assign('value', [
-            'page' => array_merge($this->serializeNode($pageNode), [
-                'title' => $pageNode->getProperty('title') ?? $pageNode->getName(),
-                'properties' => $this->serializeNodeProperties($pageNode),
-            ]),
-            'contentNodes' => $contentNodes,
-        ]);
     }
 
     /** @Flow\SkipCsrfProtection */
     public function getDocumentPropertiesAction(string $nodePath = '', string $workspace = 'mcp'): void
     {
         $this->checkAuth();
-        $this->requireWorkspace($workspace);
-        if ($nodePath === '') {
-            $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'nodePath is required']));
+        try {
+            $this->view->assign('value', $this->contentReadService->getDocumentProperties($workspace, $nodePath, $this->dimensionsForServices()));
+        } catch (BridgeException $e) {
+            $this->throwBridgeException($e);
         }
-        $context = $this->createContext($workspace);
-        $node = $this->findNode($context, $nodePath);
-        if ($node === null) {
-            $this->throwStatus(404, 'Not Found', json_encode(['error' => 'Node not found: ' . $nodePath]));
-        }
-        $this->view->assign('value', array_merge($this->serializeNode($node), [
-            'title' => $node->getProperty('title') ?? $node->getName(),
-            'hidden' => $node->isHidden(),
-            'properties' => $this->serializeNodeProperties($node),
-        ]));
     }
 
     /** @Flow\SkipCsrfProtection */
     public function listNodeTypesAction(string $filter = 'content'): void
     {
         $this->checkAuth();
-        $nodeTypes = [];
-        foreach ($this->nodeTypeManager->getNodeTypes(false) as $nodeType) {
-            if ($filter === 'content' && !$nodeType->isOfType('Neos.Neos:Content')) {
-                continue;
-            }
-            if ($filter === 'document' && !$nodeType->isOfType('Neos.Neos:Document')) {
-                continue;
-            }
-            $properties = [];
-            foreach ($nodeType->getProperties() as $name => $config) {
-                if (str_starts_with($name, '_')) {
-                    continue;
-                }
-                $properties[$name] = [
-                    'type' => $nodeType->getPropertyType($name),
-                    'defaultValue' => $nodeType->getDefaultValuesForProperties()[$name] ?? null,
-                    'label' => $config['ui']['label'] ?? $name,
-                ];
-            }
-            $nodeTypes[] = [
-                'name' => $nodeType->getName(),
-                'properties' => $properties,
-            ];
-        }
-        $this->view->assign('value', ['nodeTypes' => $nodeTypes]);
+        $this->view->assign('value', $this->contentReadService->listNodeTypes($filter));
     }
 
     /** @Flow\SkipCsrfProtection */
     public function listPendingChangesAction(string $workspace = 'mcp'): void
     {
         $this->checkAuth();
-        $workspaceObject = $this->workspaceRepository->findByIdentifier($workspace);
-        if ($workspaceObject === null) {
-            $this->view->assign('value', ['pendingChanges' => [], 'workspace' => $workspace]);
-            return;
+        try {
+            $this->view->assign('value', $this->contentReadService->listPendingChanges($workspace, $this->requestedSite, $this->dimensionsForServices()));
+        } catch (BridgeException $e) {
+            $this->throwBridgeException($e);
         }
-        $site = $this->siteService->hasSelectedSite() ? $this->siteService->getCurrentSite() : null;
-        $unpublished = $this->unpublishedNodesOfSite($workspaceObject, $site);
-        $changes = [];
-        foreach ($unpublished as $node) {
-            $shadowNode = null;
-            try {
-                $liveContext = $this->createContext('live');
-                $shadowNode = $liveContext->getNodeByIdentifier($node->getIdentifier());
-            } catch (\Exception $e) {
-                // node is new
-            }
-            $changes[] = [
-                'identifier' => $node->getIdentifier(),
-                'contextPath' => $node->getContextPath(),
-                'path' => $node->getPath(),
-                'nodeType' => $node->getNodeType()->getName(),
-                'changeType' => $shadowNode === null ? 'added' : ($node->isRemoved() ? 'removed' : 'modified'),
-                'site' => $this->siteService->siteNodeNameForPath($node->getPath()),
-                'dimensions' => $this->nodeDimensionInfo($node)['dimensions'],
-            ];
-        }
-        $this->view->assign('value', [
-            'workspace' => $workspace,
-            'site' => $site?->getNodeName(),
-            'dimensions' => $this->requestedDimensions,
-            'count' => count($changes),
-            'pendingChanges' => $changes,
-        ]);
     }
 
     /** @Flow\SkipCsrfProtection */
@@ -1269,7 +942,7 @@ class McpBridgeController extends ActionController
         // With a selected site only that site's changes are published; the changes
         // of other sites stay in the workspace.
         $site = $this->siteService->hasSelectedSite() ? $this->siteService->getCurrentSite() : null;
-        $unpublished = $this->unpublishedNodesOfSite($workspaceObject, $site);
+        $unpublished = $this->contentReadService->unpublishedNodesOfSite($workspaceObject, $site, $this->dimensionsForServices());
         $count = count($unpublished);
 
         if ($count > 0) {
