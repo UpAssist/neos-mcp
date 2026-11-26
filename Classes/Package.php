@@ -6,7 +6,7 @@ namespace UpAssist\Neos\Mcp;
 use Neos\ContentRepository\Domain\Model\Node;
 use Neos\Flow\Core\Bootstrap;
 use Neos\Flow\Package\Package as BasePackage;
-use UpAssist\Neos\Mcp\Controller\McpBridgeController;
+use UpAssist\Neos\Mcp\Service\Content\ContentWriteService;
 use UpAssist\Neos\Mcp\Service\ReviewStatusService;
 
 class Package extends BasePackage
@@ -16,7 +16,7 @@ class Package extends BasePackage
         $dispatcher = $bootstrap->getSignalSlotDispatcher();
 
         $dispatcher->connect(
-            McpBridgeController::class,
+            ContentWriteService::class,
             'nodeMutated',
             ReviewStatusService::class,
             'handleNodeMutated'
