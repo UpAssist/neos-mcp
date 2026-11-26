@@ -1,0 +1,111 @@
+<?php
+
+declare(strict_types=1);
+
+namespace UpAssist\Neos\Mcp\EditorAccess\OAuth;
+
+use Defuse\Crypto\Exception\CryptoException;
+use Defuse\Crypto\Key;
+use League\OAuth2\Server\AuthorizationServer;
+use League\OAuth2\Server\Grant\RefreshTokenGrant;
+use Neos\Flow\Annotations as Flow;
+use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
+use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\AccessTokenRepository;
+use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\AuthCodeRepository;
+use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\ClientRepository;
+use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\RefreshTokenRepository;
+use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\ScopeRepository;
+
+/**
+ * Builds the league authorization server: authorization code (PKCE S256 required, code lives 10 minutes) and refresh
+ * token with rotation (league revokes the used refresh token and issues a new one in the same response).
+ *
+ * @Flow\Scope("singleton")
+ */
+class AuthorizationServerFactory
+{
+    public const AUTH_CODE_TTL = 'PT10M';
+
+    /**
+     * @Flow\Inject
+     * @var EditorAccessConfiguration
+     */
+    protected $configuration;
+
+    /**
+     * @Flow\Inject
+     * @var KeyProvider
+     */
+    protected $keyProvider;
+
+    /**
+     * @Flow\Inject
+     * @var ClientRepository
+     */
+    protected $clientRepository;
+
+    /**
+     * @Flow\Inject
+     * @var AccessTokenRepository
+     */
+    protected $accessTokenRepository;
+
+    /**
+     * @Flow\Inject
+     * @var RefreshTokenRepository
+     */
+    protected $refreshTokenRepository;
+
+    /**
+     * @Flow\Inject
+     * @var AuthCodeRepository
+     */
+    protected $authCodeRepository;
+
+    /**
+     * @Flow\Inject
+     * @var ScopeRepository
+     */
+    protected $scopeRepository;
+
+    /**
+     * @throws \UpAssist\Neos\Mcp\EditorAccess\EditorAccessMisconfigured
+     */
+    public function create(): AuthorizationServer
+    {
+        $server = new AuthorizationServer(
+            $this->clientRepository,
+            $this->accessTokenRepository,
+            $this->scopeRepository,
+            $this->keyProvider->privateKey(),
+            $this->encryptionKey()
+        );
+        $server->revokeRefreshTokens(true);
+
+        $accessTokenTtl = new \DateInterval('PT' . max(1, $this->configuration->accessTokenTtl()) . 'S');
+        $refreshTokenTtl = new \DateInterval('PT' . max(1, $this->configuration->refreshTokenTtl()) . 'S');
+
+        $authCodeGrant = new S256OnlyAuthCodeGrant($this->authCodeRepository, $this->refreshTokenRepository, new \DateInterval(self::AUTH_CODE_TTL));
+        $authCodeGrant->setRefreshTokenTTL($refreshTokenTtl);
+        $server->enableGrantType($authCodeGrant, $accessTokenTtl);
+
+        $refreshTokenGrant = new RefreshTokenGrant($this->refreshTokenRepository);
+        $refreshTokenGrant->setRefreshTokenTTL($refreshTokenTtl);
+        $server->enableGrantType($refreshTokenGrant, $accessTokenTtl);
+
+        return $server;
+    }
+
+    /**
+     * A Defuse key in its ASCII-safe form (what `mcp:generateKeys` prints) becomes a Key, anything else stays a string.
+     */
+    private function encryptionKey(): string|Key
+    {
+        $value = $this->keyProvider->encryptionKey();
+        try {
+            return Key::loadFromAsciiSafeString($value);
+        } catch (CryptoException) {
+            return $value;
+        }
+    }
+}
