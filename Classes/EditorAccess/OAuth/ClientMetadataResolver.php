@@ -1,0 +1,199 @@
+<?php
+
+declare(strict_types=1);
+
+namespace UpAssist\Neos\Mcp\EditorAccess\OAuth;
+
+use Http\Discovery\Psr17FactoryDiscovery;
+use Neos\Cache\Frontend\FrontendInterface;
+use Neos\Flow\Annotations as Flow;
+use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\RequestFactoryInterface;
+use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
+use UpAssist\Neos\Mcp\EditorAccess\OAuth\Entity\ClientEntity;
+
+/**
+ * Resolves a client_id (a Client ID Metadata Document URL) to a client.
+ *
+ * Only https URLs on an allowed host are fetched. Only validated documents are cached.
+ *
+ * @Flow\Scope("singleton")
+ */
+class ClientMetadataResolver
+{
+    public const MAX_DOCUMENT_BYTES = 65536;
+    private const FETCH_TIMEOUT_SECONDS = 5;
+
+    /**
+     * @var FrontendInterface|null
+     */
+    protected $cache;
+
+    private ?ClientInterface $httpClient = null;
+    private ?RequestFactoryInterface $requestFactory = null;
+
+    public function __construct(
+        private readonly EditorAccessConfiguration $configuration,
+        private readonly RedirectUriPolicy $redirectUriPolicy,
+    ) {
+    }
+
+    public function setHttpClient(ClientInterface $httpClient): void
+    {
+        $this->httpClient = $httpClient;
+    }
+
+    public function setRequestFactory(RequestFactoryInterface $requestFactory): void
+    {
+        $this->requestFactory = $requestFactory;
+    }
+
+    public function setCache(FrontendInterface $cache): void
+    {
+        $this->cache = $cache;
+    }
+
+    /**
+     * @throws UnknownClient
+     */
+    public function resolve(string $clientId): ClientEntity
+    {
+        $host = $this->assertAllowedClientId($clientId);
+        $cacheKey = 'cimd_' . sha1($clientId);
+
+        $cached = $this->cache?->get($cacheKey);
+        if (is_array($cached)) {
+            $client = $this->buildClient($clientId, $host, $cached);
+            if ($client !== null) {
+                return $client;
+            }
+        }
+
+        $document = $this->fetch($clientId);
+        if (($document['client_id'] ?? null) !== $clientId) {
+            throw new UnknownClient('client_id in the metadata document does not match its URL');
+        }
+        $client = $this->buildClient($clientId, $host, $document);
+        if ($client === null) {
+            throw new UnknownClient('Invalid client metadata document');
+        }
+
+        $this->cache?->set($cacheKey, [
+            'client_id' => $clientId,
+            'client_name' => $client->getName(),
+            'redirect_uris' => $client->getRedirectUri(),
+        ]);
+        return $client;
+    }
+
+    /**
+     * @return string the (lowercase) host
+     * @throws UnknownClient
+     */
+    private function assertAllowedClientId(string $clientId): string
+    {
+        // printable ASCII only: no whitespace, control characters or multibyte tricks
+        if ($clientId === '' || preg_match('/\A[\x21-\x7e]+\z/', $clientId) !== 1) {
+            throw new UnknownClient('Unknown client');
+        }
+        $parts = parse_url($clientId);
+        $host = is_array($parts) ? ($parts['host'] ?? '') : '';
+        $path = is_array($parts) ? ($parts['path'] ?? '') : '';
+        if (!is_array($parts)
+            || ($parts['scheme'] ?? '') !== 'https'
+            || $host === ''
+            || isset($parts['user']) || isset($parts['pass']) || isset($parts['port'])
+            || isset($parts['query']) || isset($parts['fragment'])
+            || $path === '' || $path === '/'
+            || str_contains($clientId, '#') || str_contains($clientId, '?') || str_contains($clientId, '\\')
+            || preg_match('#(^|/)\.\.?(/|$)#', $path) === 1
+        ) {
+            throw new UnknownClient('Unknown client');
+        }
+
+        $allowed = array_map('strtolower', $this->configuration->allowedClientMetadataHosts());
+        if (!in_array(strtolower($host), $allowed, true)) {
+            throw new UnknownClient('Client metadata host is not allowed');
+        }
+        return strtolower($host);
+    }
+
+    /**
+     * @return array<string, mixed>
+     * @throws UnknownClient
+     */
+    private function fetch(string $clientId): array
+    {
+        $httpClient = $this->httpClient ??= new BoundedStreamHttpClient(
+            (float)self::FETCH_TIMEOUT_SECONDS,
+            self::MAX_DOCUMENT_BYTES
+        );
+        $requestFactory = $this->requestFactory ??= Psr17FactoryDiscovery::findRequestFactory();
+
+        try {
+            $response = $httpClient->sendRequest(
+                $requestFactory->createRequest('GET', $clientId)->withHeader('Accept', 'application/json')
+            );
+        } catch (ClientExceptionInterface) {
+            throw new UnknownClient('Could not fetch the client metadata document');
+        }
+
+        // redirects are never followed: a 3xx is a failure, as is anything but 200
+        if ($response->getStatusCode() !== 200) {
+            throw new UnknownClient('Client metadata document is not available');
+        }
+        $mediaType = strtolower(trim(explode(';', $response->getHeaderLine('Content-Type'))[0]));
+        if ($mediaType !== 'application/json') {
+            throw new UnknownClient('Client metadata document is not JSON');
+        }
+
+        $declaredLength = $response->getHeaderLine('Content-Length');
+        if ($declaredLength !== '' && (int)$declaredLength > self::MAX_DOCUMENT_BYTES) {
+            throw new UnknownClient('Client metadata document is too large');
+        }
+
+        // the cap is enforced on the bytes actually read, whatever the headers claim
+        $stream = $response->getBody();
+        $body = '';
+        while (!$stream->eof()) {
+            $body .= $stream->read(8192);
+            if (strlen($body) > self::MAX_DOCUMENT_BYTES) {
+                throw new UnknownClient('Client metadata document is too large');
+            }
+        }
+
+        try {
+            $document = json_decode($body, true, 16, JSON_THROW_ON_ERROR);
+        } catch (\JsonException) {
+            throw new UnknownClient('Client metadata document is not valid JSON');
+        }
+        if (!is_array($document) || array_is_list($document)) {
+            throw new UnknownClient('Client metadata document is not a JSON object');
+        }
+        return $document;
+    }
+
+    /**
+     * @param array<mixed> $document
+     */
+    private function buildClient(string $clientId, string $host, array $document): ?ClientEntity
+    {
+        if (($document['client_id'] ?? null) !== $clientId) {
+            return null;
+        }
+        $redirectUris = $document['redirect_uris'] ?? null;
+        if (!is_array($redirectUris) || $redirectUris === [] || !array_is_list($redirectUris)) {
+            return null;
+        }
+        foreach ($redirectUris as $uri) {
+            if (!is_string($uri) || !$this->redirectUriPolicy->isAllowed($uri)) {
+                return null;
+            }
+        }
+        $name = $document['client_name'] ?? null;
+        $name = is_string($name) && trim($name) !== '' ? trim($name) : $host;
+
+        return new ClientEntity($clientId, $name, $redirectUris);
+    }
+}

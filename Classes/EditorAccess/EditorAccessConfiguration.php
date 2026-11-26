@@ -110,7 +110,7 @@ class EditorAccessConfiguration
 
     public function allowLoopbackRedirects(): bool
     {
-        return (bool)($this->oauth()['allowLoopbackRedirects'] ?? true);
+        return ($this->oauth()['allowLoopbackRedirects'] ?? true) === true;
     }
 
     public function entityCrudEnabled(): bool

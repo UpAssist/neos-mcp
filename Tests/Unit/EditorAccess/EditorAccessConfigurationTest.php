@@ -125,4 +125,29 @@ class EditorAccessConfigurationTest extends UnitTestCase
         self::assertSame(['https://example.com/cb'], $configuration->allowedRedirectUris());
         self::assertFalse($configuration->allowLoopbackRedirects());
     }
+
+    public function testLoopbackRedirectsAreOnByDefault(): void
+    {
+        self::assertTrue(EditorAccessConfiguration::fromSettings([])->allowLoopbackRedirects());
+    }
+
+    /**
+     * @dataProvider nonTrueLoopbackValues
+     */
+    public function testLoopbackRedirectsOnlyOnForStrictBooleanTrue(mixed $value): void
+    {
+        $configuration = EditorAccessConfiguration::fromSettings(['oauth' => ['allowLoopbackRedirects' => $value]]);
+        self::assertFalse($configuration->allowLoopbackRedirects());
+    }
+
+    public static function nonTrueLoopbackValues(): array
+    {
+        return [
+            'false' => [false],
+            'string false' => ['false'],
+            'string 0' => ['0'],
+            'string true' => ['true'],
+            'int 1' => [1],
+        ];
+    }
 }

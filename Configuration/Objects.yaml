@@ -17,3 +17,13 @@ UpAssist\Neos\Mcp\Http\Middleware\PreviewTokenMiddleware:
         arguments:
           1:
             value: 'UpAssist_Neos_Mcp_PreviewTokens'
+
+UpAssist\Neos\Mcp\EditorAccess\OAuth\ClientMetadataResolver:
+  properties:
+    cache:
+      object:
+        factoryObjectName: Neos\Flow\Cache\CacheManager
+        factoryMethodName: getCache
+        arguments:
+          1:
+            value: 'UpAssist_Neos_Mcp_ClientMetadata'
