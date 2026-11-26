@@ -339,7 +339,9 @@ class TokenRepositoryTest extends FunctionalTestCase
             ]), new Response());
             self::fail('a used refresh token must be rejected');
         } catch (OAuthServerException $e) {
-            self::assertSame('invalid_request', $e->getErrorType());
+            // spec section 5.5 / RFC 6749 section 5.2: Claude re-authorizes on invalid_grant
+            self::assertSame('invalid_grant', $e->getErrorType());
+            self::assertSame(400, $e->getHttpStatusCode());
             self::assertStringContainsString('revoked', $e->getHint() ?? '');
         }
 
@@ -354,7 +356,9 @@ class TokenRepositoryTest extends FunctionalTestCase
             ]), new Response());
             self::fail('a used code must be rejected');
         } catch (OAuthServerException $e) {
-            self::assertSame('invalid_request', $e->getErrorType());
+            // spec section 5.5 / RFC 6749 section 5.2: Claude re-authorizes on invalid_grant
+            self::assertSame('invalid_grant', $e->getErrorType());
+            self::assertSame(400, $e->getHttpStatusCode());
             self::assertStringContainsString('revoked', $e->getHint() ?? '');
         }
 
@@ -368,7 +372,9 @@ class TokenRepositoryTest extends FunctionalTestCase
             ]), new Response());
             self::fail('refresh after revokeAllForAccount must be rejected');
         } catch (OAuthServerException $e) {
-            self::assertSame('invalid_request', $e->getErrorType());
+            // spec section 5.5 / RFC 6749 section 5.2: Claude re-authorizes on invalid_grant
+            self::assertSame('invalid_grant', $e->getErrorType());
+            self::assertSame(400, $e->getHttpStatusCode());
             self::assertStringContainsString('revoked', $e->getHint() ?? '');
         }
     }

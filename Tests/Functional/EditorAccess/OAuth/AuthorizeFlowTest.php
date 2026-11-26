@@ -4,302 +4,15 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\OAuth;
 
-use GuzzleHttp\Psr7\Response;
-use Neos\Cache\Frontend\FrontendInterface;
-use Neos\ContentRepository\Domain\Model\Workspace;
-use Neos\ContentRepository\Domain\Repository\WorkspaceRepository;
-use Neos\Flow\Cache\CacheManager;
-use Neos\Flow\Security\Account;
-use Neos\Flow\Security\AccountRepository;
-use Neos\Flow\Security\Authentication\AuthenticationProviderManager;
-use Neos\Flow\Security\Authentication\TokenAndProviderFactoryInterface;
-use Neos\Flow\Security\Authentication\TokenInterface;
-use Neos\Flow\Security\Context as SecurityContext;
-use Neos\Flow\Security\Cryptography\HashService;
-use Neos\Flow\Tests\FunctionalTestCase;
-use Neos\Neos\Domain\Model\Site;
 use Neos\Neos\Domain\Repository\SiteRepository;
-use Neos\Neos\Domain\Service\UserService;
-use Neos\Utility\ObjectAccess;
-use Psr\Http\Client\ClientInterface;
-use Psr\Http\Message\RequestInterface;
 use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestFactoryInterface;
-use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
-use UpAssist\Neos\Mcp\EditorAccess\OAuth\ClientMetadataResolver;
 
 /**
  * The authorize flow over HTTP: metadata, Neos backend login and return to the authorize URL, the no-access page,
  * consent (CSRF, single-use pending authorization) and the redirects back to the client.
  */
-class AuthorizeFlowTest extends FunctionalTestCase
+class AuthorizeFlowTest extends OAuthFlowTestCase
 {
-    protected static $testablePersistenceEnabled = true;
-
-    protected $testableHttpEnabled = true;
-
-    private const BASE = 'http://localhost';
-    private const CLIENT_ID = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
-    private const REDIRECT = 'https://claude.ai/api/mcp/auth_callback';
-    private const ISSUER = 'https://neos.test';
-    private const PASSWORD = 'secret-password';
-    private const NO_ACCESS_NL = 'Je hebt geen toegang tot de AI-assistent. Vraag je beheerder om toegang.';
-    // a valid S256 challenge (43 chars, RFC 7636 alphabet)
-    private const CHALLENGE = 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM';
-
-    /** @var array<string, string> */
-    private array $cookies = [];
-
-    private string $clientName = 'Claude';
-
-    private ?array $originalSettings = null;
-
-    private ?FrontendInterface $originalCache = null;
-
-    /** @var list<array{object, mixed}> */
-    private array $originalEntryPoints = [];
-
-    /** @var array<class-string, int> */
-    private array $originalStrategies = [];
-
-    public function setUp(): void
-    {
-        parent::setUp();
-        $this->browser->setFollowRedirects(false);
-        $this->cookies = [];
-
-        $configuration = $this->objectManager->get(EditorAccessConfiguration::class);
-        $this->originalSettings = ObjectAccess::getProperty($configuration, 'settings', true);
-
-        $resolver = $this->objectManager->get(ClientMetadataResolver::class);
-        $this->originalCache = ObjectAccess::getProperty($resolver, 'cache', true);
-        $this->objectManager->get(CacheManager::class)->getCache('UpAssist_Neos_Mcp_ClientMetadata')->flush();
-        $test = $this;
-        $resolver->setHttpClient(new class($test) implements ClientInterface {
-            public function __construct(private AuthorizeFlowTest $test)
-            {
-            }
-
-            public function sendRequest(RequestInterface $request): ResponseInterface
-            {
-                return $this->test->metadataResponse((string)$request->getUri());
-            }
-        });
-
-        // Testing context: the TestingProvider has no request pattern and an entry point of its own, which would
-        // win over the Neos login. Production has no such provider.
-        $this->resetTokens();
-        foreach ($this->objectManager->get(TokenAndProviderFactoryInterface::class)->getTokens() as $token) {
-            if ($token->getAuthenticationProviderName() === 'TestingProvider') {
-                $this->originalEntryPoints[] = [$token, ObjectAccess::getProperty($token, 'entryPoint', true)];
-                ObjectAccess::setProperty($token, 'entryPoint', null, true);
-            }
-        }
-
-        // Testing context uses "anyToken", which never asks for a login; Neos runs with "oneToken".
-        foreach ([AuthenticationProviderManager::class, SecurityContext::class] as $className) {
-            $object = $this->objectManager->get($className);
-            $this->originalStrategies[$className] = ObjectAccess::getProperty($object, 'authenticationStrategy', true);
-            ObjectAccess::setProperty($object, 'authenticationStrategy', SecurityContext::AUTHENTICATE_ONE_TOKEN, true);
-        }
-
-        $this->createFixture();
-    }
-
-    /**
-     * The token objects live in a singleton for the whole test run; a login of an earlier test must not leak.
-     */
-    private function resetTokens(): void
-    {
-        foreach ($this->objectManager->get(TokenAndProviderFactoryInterface::class)->getTokens() as $token) {
-            $token->setAuthenticationStatus(TokenInterface::NO_CREDENTIALS_GIVEN);
-        }
-    }
-
-    public function tearDown(): void
-    {
-        $this->resetTokens();
-        $configuration = $this->objectManager->get(EditorAccessConfiguration::class);
-        ObjectAccess::setProperty($configuration, 'settings', $this->originalSettings, true);
-        $resolver = $this->objectManager->get(ClientMetadataResolver::class);
-        ObjectAccess::setProperty($resolver, 'httpClient', null, true);
-        ObjectAccess::setProperty($resolver, 'cache', $this->originalCache, true);
-        $this->objectManager->get(CacheManager::class)->getCache('UpAssist_Neos_Mcp_ClientMetadata')->flush();
-        foreach ($this->originalStrategies as $className => $strategy) {
-            $object = $this->objectManager->get($className);
-            ObjectAccess::setProperty($object, 'authenticationStrategy', $strategy, true);
-        }
-        foreach ($this->originalEntryPoints as [$token, $entryPoint]) {
-            ObjectAccess::setProperty($token, 'entryPoint', $entryPoint, true);
-        }
-        parent::tearDown();
-    }
-
-    /**
-     * Called by the stubbed HTTP client of the CIMD resolver.
-     */
-    public function metadataResponse(string $url): ResponseInterface
-    {
-        if ($url !== self::CLIENT_ID) {
-            return new Response(404);
-        }
-        return new Response(200, ['Content-Type' => 'application/json'], json_encode([
-            'client_id' => self::CLIENT_ID,
-            'client_name' => $this->clientName,
-            'redirect_uris' => [self::REDIRECT, 'http://localhost/callback', 'http://127.0.0.1/callback'],
-        ], JSON_THROW_ON_ERROR));
-    }
-
-    private function createFixture(): void
-    {
-        $workspaceRepository = $this->objectManager->get(WorkspaceRepository::class);
-        if ($workspaceRepository->findByIdentifier('live') === null) {
-            $workspaceRepository->add(new Workspace('live'));
-        }
-        foreach (['test-site' => 'Test Site', 'second-site' => 'Zulu Site'] as $nodeName => $name) {
-            $site = new Site($nodeName);
-            $site->setName($name);
-            $site->setSiteResourcesPackageKey('UpAssist.Neos.Mcp');
-            $this->objectManager->get(SiteRepository::class)->add($site);
-        }
-        $this->persistenceManager->persistAll();
-
-        $this->createUser('editor', 'Eva', 'Editor', ['Neos.Neos:Editor', 'UpAssist.Neos.Mcp:EditorAccess'], 'nl');
-        $this->createUser('plain', 'Piet', 'Plain', ['Neos.Neos:Editor'], 'nl');
-        $this->createUser('english', 'Emma', 'English', ['Neos.Neos:Editor'], 'en');
-    }
-
-    private function createUser(string $username, string $firstName, string $lastName, array $roles, string $language): void
-    {
-        $userService = $this->objectManager->get(UserService::class);
-        $user = $userService->createUser($username, self::PASSWORD, $firstName, $lastName, $roles, 'Neos.Neos:Backend');
-        $user->getPreferences()->setInterfaceLanguage($language);
-        $userService->updateUser($user);
-        // bcrypt is slow; pbkdf2 keeps the logins in this test fast
-        /** @var Account $account */
-        $account = $user->getAccounts()->first();
-        $account->setCredentialsSource($this->objectManager->get(HashService::class)->hashPassword(self::PASSWORD, 'pbkdf2'));
-        $this->objectManager->get(AccountRepository::class)->update($account);
-        $this->persistenceManager->persistAll();
-    }
-
-    // ---- HTTP helpers ----------------------------------------------------------------------------------------
-
-    /**
-     * @param array<string, mixed> $body
-     */
-    private function send(string $method, string $uri, array $body = []): ResponseInterface
-    {
-        if (!str_contains($uri, '://')) {
-            $uri = self::BASE . '/' . ltrim($uri, '/');
-        }
-        $request = $this->objectManager->get(ServerRequestFactoryInterface::class)->createServerRequest($method, $uri);
-        $query = [];
-        parse_str((string)parse_url($uri, PHP_URL_QUERY), $query);
-        $request = $request->withQueryParams($query)->withCookieParams($this->cookies);
-        if ($body !== []) {
-            $request = $request->withParsedBody($body)->withHeader('Content-Type', 'application/x-www-form-urlencoded');
-        }
-        $response = $this->browser->sendRequest($request);
-        foreach ($response->getHeader('Set-Cookie') as $line) {
-            [$pair] = explode(';', $line, 2);
-            [$name, $value] = array_map('trim', explode('=', $pair, 2)) + [1 => ''];
-            $this->cookies[urldecode($name)] = urldecode($value);
-        }
-        return $response;
-    }
-
-    /**
-     * @param array<string, string|null> $override null removes a parameter
-     */
-    private function authorizeUri(array $override = []): string
-    {
-        $params = array_merge([
-            'response_type' => 'code',
-            'client_id' => self::CLIENT_ID,
-            'redirect_uri' => self::REDIRECT,
-            'scope' => 'neos:read neos:write neos:publish',
-            'state' => 'state-123',
-            'code_challenge' => self::CHALLENGE,
-            'code_challenge_method' => 'S256',
-        ], $override);
-        return 'neos/mcp/oauth/authorize?' . http_build_query(array_filter($params, fn ($v) => $v !== null), '', '&', PHP_QUERY_RFC3986);
-    }
-
-    private function login(string $username): void
-    {
-        $response = $this->send('POST', 'neos/login', [
-            '__authentication' => ['Neos' => ['Flow' => ['Security' => ['Authentication' => ['Token' => ['UsernamePassword' => [
-                'username' => $username,
-                'password' => self::PASSWORD,
-            ]]]]]]],
-        ]);
-        self::assertSame(303, $response->getStatusCode(), 'login failed: ' . substr((string)$response->getBody(), 0, 500));
-    }
-
-    /**
-     * @return array<string, string> all hidden inputs and the action of the consent form
-     */
-    private function consentForm(string $html): array
-    {
-        self::assertSame(1, preg_match('#<form[^>]*action="([^"]*)"[^>]*>(.*?)</form>#s', $html, $form), 'no consent form');
-        preg_match_all('#<input[^>]*type="hidden"[^>]*>#', $form[2], $inputs);
-        $fields = ['__action' => html_entity_decode($form[1])];
-        foreach ($inputs[0] as $input) {
-            preg_match('#name="([^"]*)"#', $input, $name);
-            preg_match('#value="([^"]*)"#', $input, $value);
-            $fields[html_entity_decode($name[1])] = html_entity_decode($value[1] ?? '');
-        }
-        return $fields;
-    }
-
-    /**
-     * Turns flat form field names (a[b][c]) into the nested array a parsed body has.
-     *
-     * @param array<string, string> $fields
-     * @return array<string, mixed>
-     */
-    private function parsedBody(array $fields): array
-    {
-        unset($fields['__action']);
-        $body = [];
-        parse_str(http_build_query($fields), $body);
-        return $body;
-    }
-
-    /**
-     * @return array<string, string>
-     */
-    private function redirectQuery(ResponseInterface $response, string $expectedTarget): array
-    {
-        self::assertContains($response->getStatusCode(), [302, 303], 'expected a redirect, got ' . $response->getStatusCode() . ': ' . substr((string)$response->getBody(), 0, 800));
-        $location = $response->getHeaderLine('Location');
-        self::assertStringStartsWith($expectedTarget . '?', $location);
-        $query = [];
-        parse_str((string)parse_url($location, PHP_URL_QUERY), $query);
-        return $query;
-    }
-
-    private function assertNoCodeAnywhere(ResponseInterface $response): void
-    {
-        self::assertStringNotContainsString('code=', $response->getHeaderLine('Location'));
-        self::assertStringNotContainsString('code=', (string)$response->getBody());
-    }
-
-    private function openConsent(string $username = 'editor', array $override = []): array
-    {
-        $this->login($username);
-        $response = $this->send('GET', $this->authorizeUri($override));
-        self::assertSame(200, $response->getStatusCode(), substr((string)$response->getBody(), 0, 2000));
-        return [$response, $this->consentForm((string)$response->getBody())];
-    }
-
-    private function useSettings(array $editorAccess): void
-    {
-        $configuration = $this->objectManager->get(EditorAccessConfiguration::class);
-        ObjectAccess::setProperty($configuration, 'settings', $editorAccess, true);
-    }
-
     // ---- tests -------------------------------------------------------------------------------------------------
 
     /**
@@ -611,5 +324,78 @@ class AuthorizeFlowTest extends FunctionalTestCase
             self::assertStringStartsWith('application/json', $response->getHeaderLine('Content-Type'));
             self::assertSame($expected, json_decode((string)$response->getBody(), true, 512, JSON_THROW_ON_ERROR));
         }
+    }
+
+    /**
+     * Pages and redirects of the authorize endpoint are never cached and never framed (clickjacking on the consent).
+     */
+    private function assertNoStoreNoFrame(ResponseInterface $response): void
+    {
+        self::assertSame('no-store', $response->getHeaderLine('Cache-Control'), 'Cache-Control (' . $response->getStatusCode() . ')');
+        self::assertSame('DENY', $response->getHeaderLine('X-Frame-Options'), 'X-Frame-Options (' . $response->getStatusCode() . ')');
+        self::assertSame("frame-ancestors 'none'", $response->getHeaderLine('Content-Security-Policy'), 'CSP (' . $response->getStatusCode() . ')');
+    }
+
+    /**
+     * @test
+     */
+    public function testConsentPageAndCodeRedirectAreNotCachedOrFramed(): void
+    {
+        [$page, $form] = $this->openConsent();
+        $this->assertNoStoreNoFrame($page);
+
+        $response = $this->send('POST', $form['__action'], $this->parsedBody($form) + ['decision' => 'allow']);
+        self::assertArrayHasKey('code', $this->redirectQuery($response, self::REDIRECT));
+        $this->assertNoStoreNoFrame($response);
+    }
+
+    /**
+     * @test
+     */
+    public function testDenyRedirectIsNotCachedOrFramed(): void
+    {
+        [, $form] = $this->openConsent();
+
+        $response = $this->send('POST', $form['__action'], $this->parsedBody($form) + ['decision' => 'deny']);
+        $this->redirectQuery($response, self::REDIRECT);
+        $this->assertNoStoreNoFrame($response);
+    }
+
+    /**
+     * @test
+     */
+    public function testNoAccessErrorAndErrorRedirectAreNotCachedOrFramed(): void
+    {
+        $this->login('plain');
+        $noAccess = $this->send('GET', $this->authorizeUri());
+        self::assertSame(403, $noAccess->getStatusCode());
+        $this->assertNoStoreNoFrame($noAccess);
+
+        $error = $this->send('GET', $this->authorizeUri(['redirect_uri' => 'https://evil.example/callback']));
+        self::assertSame(400, $error->getStatusCode());
+        $this->assertNoStoreNoFrame($error);
+
+        $this->resetTokens();
+        $this->login('editor');
+        $errorRedirect = $this->send('GET', $this->authorizeUri(['code_challenge_method' => 'plain']));
+        self::assertSame('invalid_request', $this->redirectQuery($errorRedirect, self::REDIRECT)['error']);
+        $this->assertNoStoreNoFrame($errorRedirect);
+    }
+
+    /**
+     * Ruling "authenticated without role → NoAccess": also when the request itself is invalid (here: no PKCE), as
+     * long as client and redirect_uri are verified.
+     *
+     * @test
+     */
+    public function testUserWithoutRoleSeesNoAccessPageAlsoForAnInvalidRequest(): void
+    {
+        $this->login('plain');
+        $response = $this->send('GET', $this->authorizeUri(['code_challenge' => null, 'code_challenge_method' => null]));
+
+        self::assertSame(403, $response->getStatusCode(), $response->getHeaderLine('Location'));
+        self::assertSame('', $response->getHeaderLine('Location'));
+        self::assertStringContainsString(self::NO_ACCESS_NL, (string)$response->getBody());
+        $this->assertNoCodeAnywhere($response);
     }
 }

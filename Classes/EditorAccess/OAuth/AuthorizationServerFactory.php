@@ -7,7 +7,6 @@ namespace UpAssist\Neos\Mcp\EditorAccess\OAuth;
 use Defuse\Crypto\Exception\CryptoException;
 use Defuse\Crypto\Key;
 use League\OAuth2\Server\AuthorizationServer;
-use League\OAuth2\Server\Grant\RefreshTokenGrant;
 use League\OAuth2\Server\Repositories\ClientRepositoryInterface;
 use Neos\Flow\Annotations as Flow;
 use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
@@ -95,7 +94,7 @@ class AuthorizationServerFactory
         $authCodeGrant->setRefreshTokenTTL($refreshTokenTtl);
         $server->enableGrantType($authCodeGrant, $accessTokenTtl);
 
-        $refreshTokenGrant = new RefreshTokenGrant($this->refreshTokenRepository);
+        $refreshTokenGrant = new RotatingRefreshTokenGrant($this->refreshTokenRepository);
         $refreshTokenGrant->setRefreshTokenTTL($refreshTokenTtl);
         $server->enableGrantType($refreshTokenGrant, $accessTokenTtl);
 
@@ -103,9 +102,12 @@ class AuthorizationServerFactory
     }
 
     /**
-     * A Defuse key in its ASCII-safe form (what `mcp:generateKeys` prints) becomes a Key, anything else stays a string.
+     * The key league encrypts codes and refresh tokens with. A Defuse key in its ASCII-safe form (what
+     * `mcp:generateKeys` prints) becomes a Key, anything else stays a string (a password for Defuse).
+     *
+     * @throws \UpAssist\Neos\Mcp\EditorAccess\EditorAccessMisconfigured
      */
-    private function encryptionKey(): string|Key
+    public function encryptionKey(): string|Key
     {
         $value = $this->keyProvider->encryptionKey();
         try {

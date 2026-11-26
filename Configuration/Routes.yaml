@@ -34,6 +34,28 @@
   httpMethods: ['POST']
 
 -
+  name: 'MCP Editor access: token'
+  uriPattern: 'neos/mcp/oauth/token'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'OAuth'
+    '@action': 'token'
+    '@format': 'json'
+  httpMethods: ['POST']
+
+-
+  name: 'MCP Editor access: revoke (RFC 7009)'
+  uriPattern: 'neos/mcp/oauth/revoke'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'OAuth'
+    '@action': 'revoke'
+    '@format': 'json'
+  httpMethods: ['POST']
+
+-
   name: 'MCP Entity CRUD'
   uriPattern: 'neos/mcp/entity/{@action}'
   defaults:

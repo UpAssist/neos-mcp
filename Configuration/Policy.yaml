@@ -14,8 +14,10 @@ privilegeTargets:
     'UpAssist.Neos.Mcp:EditorAccessLogin':
       matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\OAuthController->(authorize|consent)Action())'
     # Public: Neos.Neos:AllControllerActions covers every controller action, so public endpoints need an explicit grant.
+    # token and revoke are called by Claude without a session (the code with PKCE, or the token, is the credential);
+    # they must never be in EditorAccessLogin.
     'UpAssist.Neos.Mcp:EditorAccessPublic':
-      matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\OAuthController->metadataAction())'
+      matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\OAuthController->(metadata|token|revoke)Action())'
 
 roles:
   'Neos.Flow:Everybody':

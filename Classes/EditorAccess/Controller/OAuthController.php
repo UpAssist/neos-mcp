@@ -22,17 +22,20 @@ use Neos\Neos\Domain\Model\Site;
 use Neos\Neos\Domain\Repository\SiteRepository;
 use Neos\Neos\Domain\Model\User;
 use Neos\Party\Domain\Service\PartyService;
+use Psr\Http\Message\ResponseInterface;
 use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
 use UpAssist\Neos\Mcp\EditorAccess\EditorAccessMisconfigured;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\AuthorizationServerFactory;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Entity\UserEntity;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\RedirectUriPolicy;
+use UpAssist\Neos\Mcp\EditorAccess\OAuth\TokenRevoker;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\ClientRepository;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\ValidatedRedirectClientRepository;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\UnknownClient;
 
 /**
- * Authorization server endpoints of Editor access: metadata (RFC 8414), authorize and consent.
+ * Authorization server endpoints of Editor access: metadata (RFC 8414), authorize and consent, token and revoke
+ * (RFC 7009).
  *
  * Security design:
  * - authorizeAction/consentAction are covered by two privilege targets (Policy.yaml). `EditorAccessLogin` (granted to
@@ -44,6 +47,9 @@ use UpAssist\Neos\Mcp\EditorAccess\OAuth\UnknownClient;
  *   errors are rendered (400) and never redirected (RFC 6749 section 4.1.2.1).
  * - The validated request waits in the session until the consent POST, which needs Flow's CSRF token and the id of
  *   that pending authorization. The pending authorization is removed on the first POST, whatever its outcome.
+ * - token and revoke are public (EditorAccessPublic, Neos.Flow:Everybody), without CSRF token and without session:
+ *   Claude calls them server to server. The authorization code itself (with PKCE) or the token is the credential.
+ * - Everything the authorize endpoint answers is no-store and may not be framed; token responses are no-store too.
  */
 class OAuthController extends ActionController
 {
@@ -82,6 +88,12 @@ class OAuthController extends ActionController
      * @var RedirectUriPolicy
      */
     protected $redirectUriPolicy;
+
+    /**
+     * @Flow\Inject
+     * @var TokenRevoker
+     */
+    protected $tokenRevoker;
 
     /**
      * @Flow\Inject
@@ -179,6 +191,7 @@ class OAuthController extends ActionController
      */
     public function authorizeAction(): string
     {
+        $this->noStoreNoFrame();
         $account = $this->backendAccount();
         $this->useInterfaceLanguageOf($account);
 
@@ -195,6 +208,11 @@ class OAuthController extends ActionController
             return $this->renderError();
         }
 
+        // Ruling "authenticated without role → NoAccess": before league looks at the rest of the request.
+        if ($account === null || !$this->hasEditorAccess($account)) {
+            return $this->renderNoAccess($clients->redirectUri(), $state);
+        }
+
         // From here on the redirect_uri is verified: errors go back to the client.
         try {
             $authorizationRequest = $this->authorizationServerFactory->create($clients)
@@ -209,10 +227,6 @@ class OAuthController extends ActionController
                 'error_description' => $exception->getMessage(),
                 'state' => $state,
             ]);
-        }
-
-        if ($account === null || !$this->hasEditorAccess($account)) {
-            return $this->renderNoAccess($clients->redirectUri(), $authorizationRequest->getState());
         }
 
         $pendingId = bin2hex(random_bytes(32));
@@ -240,6 +254,7 @@ class OAuthController extends ActionController
      */
     public function consentAction(string $pendingAuthorization = '', string $decision = ''): string
     {
+        $this->noStoreNoFrame();
         $account = $this->backendAccount();
         $this->useInterfaceLanguageOf($account);
 
@@ -300,6 +315,126 @@ class OAuthController extends ActionController
             return $this->renderError();
         }
         $this->redirectToUri($this->appendQuery($location, ['iss' => $this->editorAccessConfiguration->issuer()]), 0, 302);
+    }
+
+    /**
+     * POST /neos/mcp/oauth/token (application/x-www-form-urlencoded): authorization_code (PKCE) and refresh_token.
+     * Errors as JSON per RFC 6749 section 5.2; a bad code or refresh token is `invalid_grant` (InvalidGrantMapping).
+     *
+     * @Flow\SkipCsrfProtection
+     */
+    public function tokenAction(): string
+    {
+        $request = $this->request->getHttpRequest();
+        try {
+            $parameters = $this->formParameters();
+            $clients = null;
+            if (($parameters['grant_type'] ?? null) === 'authorization_code') {
+                $clients = $this->clientsForCodeExchange($parameters['client_id'] ?? '', $parameters['redirect_uri'] ?? '');
+            }
+            $response = $this->authorizationServerFactory->create($clients)->respondToAccessTokenRequest($request, new Response());
+        } catch (OAuthServerException $exception) {
+            $response = $exception->generateHttpResponse(new Response());
+        }
+        return $this->tokenEndpointResponse($response);
+    }
+
+    /**
+     * POST /neos/mcp/oauth/revoke (RFC 7009): 200 for every token, known or not; token_type_hint is optional.
+     *
+     * @Flow\SkipCsrfProtection
+     */
+    public function revokeAction(): string
+    {
+        try {
+            $parameters = $this->formParameters();
+            if (!isset($parameters['token'])) {
+                throw OAuthServerException::invalidRequest('token');
+            }
+            $this->tokenRevoker->revoke($parameters['token'], $parameters['token_type_hint'] ?? null, $parameters['client_id'] ?? null);
+        } catch (OAuthServerException $exception) {
+            return $this->tokenEndpointResponse($exception->generateHttpResponse(new Response()));
+        }
+        return $this->tokenEndpointResponse(new Response(200, ['Content-Type' => 'text/plain; charset=utf-8']));
+    }
+
+    /**
+     * The form parameters of a token or revoke request. Every value must be a string (`code[]=…` is malformed, and
+     * league would fail on it with a type error instead of an OAuth error).
+     *
+     * @return array<string, string>
+     * @throws OAuthServerException
+     */
+    private function formParameters(): array
+    {
+        $body = $this->request->getHttpRequest()->getParsedBody();
+        if ($body === null) {
+            return [];
+        }
+        if (!is_array($body)) {
+            throw OAuthServerException::invalidRequest('body', 'The request body must be application/x-www-form-urlencoded');
+        }
+        foreach ($body as $name => $value) {
+            if (!is_string($value)) {
+                throw OAuthServerException::invalidRequest((string)$name, sprintf('The `%s` parameter must be a string', $name));
+            }
+        }
+        return $body;
+    }
+
+    /**
+     * The code exchange gets the same client repository as the authorize request: league's own redirect URI check is
+     * port-strict for localhost, so a code issued for http://localhost:54321/callback could not be exchanged without
+     * it. league then still requires the redirect_uri to equal the one the code was issued for.
+     *
+     * @throws OAuthServerException
+     */
+    private function clientsForCodeExchange(string $clientId, string $redirectUri): ValidatedRedirectClientRepository
+    {
+        if ($clientId === '') {
+            throw OAuthServerException::invalidRequest('client_id');
+        }
+        if ($redirectUri === '') {
+            throw OAuthServerException::invalidRequest('redirect_uri');
+        }
+        try {
+            return ValidatedRedirectClientRepository::forRequest($this->clientRepository, $this->redirectUriPolicy, $clientId, $redirectUri);
+        } catch (UnknownClient) {
+            if ($this->clientRepository->getClientEntity($clientId) === null) {
+                throw OAuthServerException::invalidClient($this->request->getHttpRequest());
+            }
+            // no code can have been issued for a redirect URI the client never registered
+            throw OAuthServerException::invalidGrant('Invalid redirect URI');
+        }
+    }
+
+    /**
+     * Copies league's response into the action response; never cached (RFC 6749 section 5.1).
+     */
+    private function tokenEndpointResponse(ResponseInterface $response): string
+    {
+        $this->response->setStatusCode($response->getStatusCode());
+        foreach ($response->getHeaders() as $name => $values) {
+            $lowerName = strtolower((string)$name);
+            if ($lowerName === 'content-type') {
+                $this->response->setContentType($response->getHeaderLine((string)$name));
+            } elseif ($lowerName !== 'cache-control' && $lowerName !== 'pragma') {
+                $this->response->setHttpHeader((string)$name, $values);
+            }
+        }
+        $this->response->setHttpHeader('Cache-Control', 'no-store');
+        $this->response->setHttpHeader('Pragma', 'no-cache');
+        return (string)$response->getBody();
+    }
+
+    /**
+     * The authorize endpoint's pages and redirects carry codes or consent: never cached, never framed (clickjacking).
+     */
+    private function noStoreNoFrame(): void
+    {
+        $this->response->setHttpHeader('Cache-Control', 'no-store');
+        $this->response->setHttpHeader('X-Frame-Options', 'DENY');
+        $this->response->setHttpHeader('Content-Security-Policy', "frame-ancestors 'none'");
     }
 
     private function backendAccount(): ?Account

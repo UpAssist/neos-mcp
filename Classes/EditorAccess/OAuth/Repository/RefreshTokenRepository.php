@@ -72,6 +72,26 @@ class RefreshTokenRepository implements RefreshTokenRepositoryInterface
         return $record === null || $record->isRevoked() || $record->isExpired();
     }
 
+    /**
+     * Revokes every refresh token issued together with this access token (RFC 7009: revoking the access token ends
+     * the grant).
+     *
+     * @return int number of refresh tokens that were revoked
+     */
+    public function revokeForAccessToken(string $accessTokenId): int
+    {
+        $records = $this->entityManager->getRepository(RefreshTokenRecord::class)->findBy(['accessTokenId' => $accessTokenId, 'revokedAt' => null]);
+        foreach ($records as $record) {
+            $record->revoke();
+            // explicit change tracking (Flow)
+            $this->entityManager->persist($record);
+        }
+        if ($records !== []) {
+            $this->entityManager->flush();
+        }
+        return count($records);
+    }
+
     public function findRecord(string $tokenId): ?RefreshTokenRecord
     {
         return $this->entityManager->getRepository(RefreshTokenRecord::class)->findOneBy(['tokenId' => $tokenId]);
