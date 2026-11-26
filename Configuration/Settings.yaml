@@ -5,6 +5,20 @@ UpAssist:
       mcpWorkspaceName: 'mcp'
       mcpWorkspaceTitle: 'MCP Review'
       mcpWorkspaceDescription: 'Shared workspace for AI-assisted content changes, pending human review'
+      editorAccess:
+        enabled: false                      # off by default; developer access is independent of this
+        resourceUrl: ''                     # required when enabled, e.g. 'https://www.rwv.nl/neos/mcp/server'
+        tools:
+          entityCrud: false
+        oauth:
+          accessTokenTtl: 3600
+          refreshTokenTtl: 2592000
+          allowedClientMetadataHosts: ['claude.ai']
+          allowedRedirectUris: ['https://claude.ai/api/mcp/auth_callback']
+          allowLoopbackRedirects: true
+          privateKey: '%env:NEOS_MCP_OAUTH_PRIVATE_KEY%'   # PEM contents or a file path
+          publicKey: '%env:NEOS_MCP_OAUTH_PUBLIC_KEY%'
+          encryptionKey: '%env:NEOS_MCP_OAUTH_ENCRYPTION_KEY%'
 
 Neos:
   Neos:

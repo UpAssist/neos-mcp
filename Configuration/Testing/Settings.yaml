@@ -2,3 +2,10 @@ UpAssist:
   Neos:
     Mcp:
       apiToken: 'functional-test-token'
+      editorAccess:
+        enabled: true
+        resourceUrl: 'https://neos.test/neos/mcp/server'
+        oauth:
+          privateKey: '%FLOW_PATH_ROOT%Packages/Application/UpAssist.Neos.Mcp/Tests/Fixtures/Keys/private.key'
+          publicKey: '%FLOW_PATH_ROOT%Packages/Application/UpAssist.Neos.Mcp/Tests/Fixtures/Keys/public.key'
+          encryptionKey: 'dGVzdC1lbmNyeXB0aW9uLWtleS1vbmx5LWZvci10ZXN0cy0zMi1ieXRlcw=='

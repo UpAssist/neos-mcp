@@ -11,8 +11,11 @@
         }
     ],
     "require": {
+        "php": "^8.2",
         "neos/neos": "^8.3",
-        "neos/flow": "^8.3"
+        "neos/flow": "^8.3",
+        "mcp/sdk": "0.10.*",
+        "league/oauth2-server": "^8.5"
     },
     "autoload": {
         "psr-4": {

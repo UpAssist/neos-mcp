@@ -90,14 +90,14 @@ The AI will call `neos_get_site_context` and show you the site structure. From t
 | Package version | Branch | Neos CMS | Flow | PHP | Tested on |
 | --------------- | ------ | -------- | ---- | --- | --------- |
 | `^2.0` | `main` | `^9.0` | `^9.0` | 8.2+ | Neos 9.0, 9.1, 9.2 |
-| `^1.3` | `1.x` | `^8.3` | `^8.3` | 8.1+ | Neos 8.3, 8.4 |
+| `^1.3` | `1.x` | `^8.3` | `^8.3` | 8.2+ | Neos 8.3, 8.4 |
 
 The Neos 8 line (`1.x`, formerly the `neos-8` branch) gets bug fixes; new features land on `main` first. The MCP server ([`@upassist/neos-mcp`](https://github.com/UpAssist/neos-mcp-client), 2.x) works with both lines and needs Node.js 18+.
 
 ## Requirements
 
 - Neos CMS 8.3 or 8.4 (use `^2.0` for Neos 9)
-- PHP 8.1+
+- PHP 8.2+
 - Node.js 18+ (for the MCP server)
 
 ## Configuration
