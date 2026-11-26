@@ -17,8 +17,9 @@ use UpAssist\Neos\Mcp\Service\NodePropertyResolver;
 /**
  * Write operations on content nodes. Used by the REST bridge ("Developer access") and by the
  * MCP tools ("Editor access"). Every input is an explicit argument: the workspace name and the
- * requested dimensions (dimension name => preset name, [] = default dimensions). The workspace
- * has to exist; this service never creates one. Failures are thrown as BridgeException, carrying
+ * requested dimensions (dimension name => preset name, [] = default dimensions). Callers must pass
+ * an existing workspace: this service does not check it, and an unknown name is created implicitly
+ * by Neos 8's ContextFactory (as the REST bridge always behaved). Failures are thrown as BridgeException, carrying
  * the HTTP status code of the REST bridge.
  *
  * Each mutation emits the "nodeMutated" signal, which marks the page for review.

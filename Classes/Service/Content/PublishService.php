@@ -13,7 +13,8 @@ use UpAssist\Neos\Mcp\Service\SiteService;
 /**
  * Publishes the changes of a workspace to the live workspace. Used by the REST bridge
  * ("Developer access") and by the MCP tools ("Editor access"). Only the given workspace is
- * published; the site is an explicit argument too.
+ * published; the site is an explicit argument too. Unlike the write operations, an unknown
+ * workspace is answered with a 404 (the workspace is looked up, not implicitly created).
  *
  * @Flow\Scope("singleton")
  */

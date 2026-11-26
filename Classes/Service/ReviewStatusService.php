@@ -7,7 +7,7 @@ use Neos\ContentRepository\Domain\Model\NodeInterface;
 use Neos\Flow\Annotations as Flow;
 
 /**
- * Listens to McpBridgeController::nodeMutated signals and marks
+ * Listens to ContentWriteService::nodeMutated signals and marks
  * the closest Document ancestor as needing review.
  *
  * Only acts when the Document node type has a 'reviewStatus' property,

@@ -187,4 +187,23 @@ class ContentWriteServiceTest extends FunctionalTestCase
             }
         }
     }
+
+    /**
+     * Documents (does not endorse) the behaviour of the REST bridge: the service does not check the
+     * workspace, Neos 8's ContextFactory creates an unknown one implicitly. Callers pass an existing one.
+     *
+     * @test
+     */
+    public function anUnknownWorkspaceIsCreatedImplicitlyByTheContextFactory(): void
+    {
+        $repository = $this->objectManager->get(WorkspaceRepository::class);
+        self::assertNull($repository->findByIdentifier('not-yet'));
+
+        $this->service->updateNodeProperty('not-yet', '/sites/test-site/about', 'title', 'Changed');
+        $this->persistenceManager->persistAll();
+
+        self::assertNotNull($repository->findByIdentifier('not-yet'));
+        self::assertSame('Changed', $this->titleIn('not-yet', '/sites/test-site/about'));
+        self::assertSame('About', $this->titleIn('live', '/sites/test-site/about'));
+    }
 }

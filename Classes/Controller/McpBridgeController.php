@@ -256,6 +256,10 @@ class McpBridgeController extends ActionController
         }
     }
 
+    /**
+     * Note: the write actions call this before the services validate their arguments, so a 400
+     * for a missing argument can also create the `mcp` workspace (the responses are unchanged).
+     */
     private function ensureMcpWorkspace(): Workspace
     {
         $workspace = $this->workspaceRepository->findByIdentifier($this->mcpWorkspaceName);
