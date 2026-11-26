@@ -1,4 +1,39 @@
 -
+  name: 'MCP Editor access: authorization server metadata (RFC 8414)'
+  uriPattern: '.well-known/oauth-authorization-server'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'OAuth'
+    '@action': 'metadata'
+    '@format': 'json'
+  httpMethods: ['GET']
+
+-
+  name: 'MCP Editor access: authorize'
+  uriPattern: 'neos/mcp/oauth/authorize'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'OAuth'
+    '@action': 'authorize'
+    '@format': 'html'
+  # the Neos login sends the user back to the intercepted request with all its query parameters
+  appendExceedingArguments: true
+  httpMethods: ['GET']
+
+-
+  name: 'MCP Editor access: consent'
+  uriPattern: 'neos/mcp/oauth/authorize'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'OAuth'
+    '@action': 'consent'
+    '@format': 'html'
+  httpMethods: ['POST']
+
+-
   name: 'MCP Entity CRUD'
   uriPattern: 'neos/mcp/entity/{@action}'
   defaults:

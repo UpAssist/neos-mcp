@@ -40,6 +40,10 @@ Neos:
         'mcpPreviewToken':
           position: 'before routing'
           middleware: 'UpAssist\Neos\Mcp\Http\Middleware\PreviewTokenMiddleware'
+        # Editor access: 404 while off, 503 while misconfigured, before login, CSRF check and policy
+        'mcpEditorAccessAvailability':
+          position: 'after routing'
+          middleware: 'UpAssist\Neos\Mcp\EditorAccess\Http\EditorAccessAvailabilityMiddleware'
     security:
       authentication:
         providers:
@@ -54,3 +58,10 @@ Neos:
             providerOptions:
               authenticateRoles:
                 - 'Neos.Neos:Administrator'
+          # Editor access: the authorize and consent screens use the normal Neos backend login and session.
+          'Neos.Neos:Backend':
+            requestPatterns:
+              'UpAssist.Neos.Mcp:EditorAccessOAuth':
+                pattern: 'ControllerObjectName'
+                patternOptions:
+                  controllerObjectNamePattern: 'UpAssist\Neos\Mcp\EditorAccess\Controller\OAuthController'

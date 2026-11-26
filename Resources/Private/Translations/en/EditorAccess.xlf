@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+    <file original="" product-name="UpAssist.Neos.Mcp" source-language="en" datatype="plaintext">
+        <body>
+            <trans-unit id="consent.title" xml:space="preserve">
+                <source>Connect the AI assistant</source>
+            </trans-unit>
+            <trans-unit id="consent.text" xml:space="preserve">
+                <source>Claude wants to work on your behalf ({0}) on {1}: read content, make changes in your own AI workspace and publish when you ask for it.</source>
+            </trans-unit>
+            <trans-unit id="consent.client" xml:space="preserve">
+                <source>Requested by: {0} ({1})</source>
+            </trans-unit>
+            <trans-unit id="consent.allow" xml:space="preserve">
+                <source>Allow</source>
+            </trans-unit>
+            <trans-unit id="consent.deny" xml:space="preserve">
+                <source>Deny</source>
+            </trans-unit>
+            <trans-unit id="noAccess.title" xml:space="preserve">
+                <source>No access</source>
+            </trans-unit>
+            <trans-unit id="noAccess.text" xml:space="preserve">
+                <source>You do not have access to the AI assistant. Ask your administrator for access.</source>
+            </trans-unit>
+            <trans-unit id="noAccess.back" xml:space="preserve">
+                <source>Back to Claude</source>
+            </trans-unit>
+            <trans-unit id="error.title" xml:space="preserve">
+                <source>Invalid request</source>
+            </trans-unit>
+            <trans-unit id="error.text" xml:space="preserve">
+                <source>This connection request is invalid or has expired. Start connecting again from Claude.</source>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>

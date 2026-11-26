@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="{f:if(condition: language, then: language, else: 'en')}">
+<head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title><f:render section="title" /></title>
+    <link rel="stylesheet" href="{f:uri.resource(path: 'Styles/Login.css', package: 'Neos.Neos')}" />
+    <link rel="icon" type="image/png" sizes="32x32" href="{f:uri.resource(path: 'Images/Icons/favicon-32x32.png', package: 'Neos.Neos')}" />
+    <style>
+        .upassist-mcp-text { color: #fff; font-size: 14px; line-height: 1.5; margin: 0 0 16px; }
+        .upassist-mcp-meta { color: #adadad; font-size: 13px; margin: 0 0 24px; }
+        .upassist-mcp-actions { display: flex; gap: 8px; justify-content: flex-end; }
+        .upassist-mcp-actions .neos-button { float: none; text-decoration: none; display: inline-block; text-align: center; }
+    </style>
+</head>
+<body class="neos">
+<div class="neos-modal-centered">
+    <main class="neos-login-main">
+        <div class="neos-login-box">
+            <figure class="neos-login-box-logo">
+                <img class="neos-login-box-logo-resource" src="{f:uri.resource(path: 'Images/Login/Logo.svg', package: 'Neos.Neos')}" width="200" height="200" alt="Neos" />
+            </figure>
+            <h1 class="neos-login-heading"><f:render section="title" /></h1>
+            <div class="neos-login-body neos">
+                <f:render section="content" />
+            </div>
+        </div>
+    </main>
+</div>
+</body>
+</html>

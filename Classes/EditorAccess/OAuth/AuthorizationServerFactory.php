@@ -8,6 +8,7 @@ use Defuse\Crypto\Exception\CryptoException;
 use Defuse\Crypto\Key;
 use League\OAuth2\Server\AuthorizationServer;
 use League\OAuth2\Server\Grant\RefreshTokenGrant;
+use League\OAuth2\Server\Repositories\ClientRepositoryInterface;
 use Neos\Flow\Annotations as Flow;
 use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\AccessTokenRepository;
@@ -20,6 +21,9 @@ use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\ScopeRepository;
  * Builds the league authorization server: authorization code (PKCE S256 required, code lives 10 minutes) and refresh
  * token with rotation (league revokes the used refresh token and issues a new one in the same response).
  *
+ * The injections are not lazy: league type-checks its constructor arguments, and a lazy DependencyProxy is not a
+ * repository.
+ *
  * @Flow\Scope("singleton")
  */
 class AuthorizationServerFactory
@@ -27,54 +31,56 @@ class AuthorizationServerFactory
     public const AUTH_CODE_TTL = 'PT10M';
 
     /**
-     * @Flow\Inject
+     * @Flow\Inject(lazy=false)
      * @var EditorAccessConfiguration
      */
     protected $configuration;
 
     /**
-     * @Flow\Inject
+     * @Flow\Inject(lazy=false)
      * @var KeyProvider
      */
     protected $keyProvider;
 
     /**
-     * @Flow\Inject
+     * @Flow\Inject(lazy=false)
      * @var ClientRepository
      */
     protected $clientRepository;
 
     /**
-     * @Flow\Inject
+     * @Flow\Inject(lazy=false)
      * @var AccessTokenRepository
      */
     protected $accessTokenRepository;
 
     /**
-     * @Flow\Inject
+     * @Flow\Inject(lazy=false)
      * @var RefreshTokenRepository
      */
     protected $refreshTokenRepository;
 
     /**
-     * @Flow\Inject
+     * @Flow\Inject(lazy=false)
      * @var AuthCodeRepository
      */
     protected $authCodeRepository;
 
     /**
-     * @Flow\Inject
+     * @Flow\Inject(lazy=false)
      * @var ScopeRepository
      */
     protected $scopeRepository;
 
     /**
+     * @param ClientRepositoryInterface|null $clientRepository the client repository of this request, by default the
+     *        CIMD-based ClientRepository (the authorize endpoint passes a ValidatedRedirectClientRepository)
      * @throws \UpAssist\Neos\Mcp\EditorAccess\EditorAccessMisconfigured
      */
-    public function create(): AuthorizationServer
+    public function create(?ClientRepositoryInterface $clientRepository = null): AuthorizationServer
     {
         $server = new AuthorizationServer(
-            $this->clientRepository,
+            $clientRepository ?? $this->clientRepository,
             $this->accessTokenRepository,
             $this->scopeRepository,
             $this->keyProvider->privateKey(),

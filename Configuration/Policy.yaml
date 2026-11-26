@@ -4,11 +4,37 @@ privilegeTargets:
       matcher: 'within(UpAssist\Neos\Mcp\Controller\McpBridgeController) && method(public .*->.*Action())'
     'UpAssist.Neos.Mcp:EntityCrud':
       matcher: 'within(UpAssist\Neos\Mcp\Controller\EntityCrudController) && method(public .*->.*Action())'
+    # Editor access. Only the role UpAssist.Neos.Mcp:EditorAccess is granted this target. For the OAuth actions
+    # OAuthController checks it explicitly (for the Neos.Neos:Backend account), so that a logged-in user without the
+    # role sees the no-access page instead of a Flow "access denied".
+    'UpAssist.Neos.Mcp:EditorAccess':
+      matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\OAuthController->(authorize|consent)Action())'
+    # Login required for the OAuth actions: makes Flow authenticate the Neos backend session, and sends a user who is
+    # not logged in to the Neos login (and back to the authorize URL afterwards). Grants nothing by itself.
+    'UpAssist.Neos.Mcp:EditorAccessLogin':
+      matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\OAuthController->(authorize|consent)Action())'
+    # Public: Neos.Neos:AllControllerActions covers every controller action, so public endpoints need an explicit grant.
+    'UpAssist.Neos.Mcp:EditorAccessPublic':
+      matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\OAuthController->metadataAction())'
 
 roles:
+  'Neos.Flow:Everybody':
+    privileges:
+      - privilegeTarget: 'UpAssist.Neos.Mcp:EditorAccessPublic'
+        permission: GRANT
   'Neos.Neos:Administrator':
     privileges:
       - privilegeTarget: 'UpAssist.Neos.Mcp:McpBridge'
         permission: GRANT
       - privilegeTarget: 'UpAssist.Neos.Mcp:EntityCrud'
+        permission: GRANT
+  'Neos.Flow:AuthenticatedUser':
+    privileges:
+      - privilegeTarget: 'UpAssist.Neos.Mcp:EditorAccessLogin'
+        permission: GRANT
+  'UpAssist.Neos.Mcp:EditorAccess':
+    label: 'AI assistant (Editor access)'
+    description: 'May connect Claude to Neos with their own account (Editor access).'
+    privileges:
+      - privilegeTarget: 'UpAssist.Neos.Mcp:EditorAccess'
         permission: GRANT
