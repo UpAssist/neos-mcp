@@ -1,0 +1,37 @@
+{
+    "status": 200,
+    "body": {
+        "nodeTypes": [
+            {
+                "name": "UpAssist.Neos.Mcp:Test.Site",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "defaultValue": null,
+                        "label": "Neos.Neos:NodeTypes.Document:properties.title"
+                    },
+                    "uriPathSegment": {
+                        "type": "string",
+                        "defaultValue": null,
+                        "label": "Neos.Neos:NodeTypes.Document:properties.uriPathSegment"
+                    }
+                }
+            },
+            {
+                "name": "UpAssist.Neos.Mcp:Test.Page",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "defaultValue": null,
+                        "label": "Neos.Neos:NodeTypes.Document:properties.title"
+                    },
+                    "uriPathSegment": {
+                        "type": "string",
+                        "defaultValue": null,
+                        "label": "Neos.Neos:NodeTypes.Document:properties.uriPathSegment"
+                    }
+                }
+            }
+        ]
+    }
+}

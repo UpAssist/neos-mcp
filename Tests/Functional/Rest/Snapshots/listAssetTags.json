@@ -1,0 +1,11 @@
+{
+    "status": 200,
+    "body": {
+        "tags": [
+            {
+                "identifier": "<id>",
+                "label": "rest-tag"
+            }
+        ]
+    }
+}

@@ -1,0 +1,12 @@
+{
+    "status": 200,
+    "body": {
+        "previewUrl": "http://test-site.localhost/about?_mcpPreview=<token>",
+        "site": "test-site",
+        "token": "<token>",
+        "workspace": "mcp",
+        "nodePath": "/sites/test-site/about",
+        "dimensions": null,
+        "expiresAt": "<date>"
+    }
+}

@@ -1,0 +1,7 @@
+{
+    "status": 200,
+    "body": {
+        "success": true,
+        "removedContextPath": "/sites/test-site/about/main/intro"
+    }
+}

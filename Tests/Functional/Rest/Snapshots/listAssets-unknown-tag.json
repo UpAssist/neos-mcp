@@ -1,0 +1,11 @@
+{
+    "status": 200,
+    "body": {
+        "assets": [],
+        "total": 0,
+        "limit": 50,
+        "offset": 0,
+        "mediaTypeFilter": "image",
+        "tagFilter": "no-such-tag"
+    }
+}

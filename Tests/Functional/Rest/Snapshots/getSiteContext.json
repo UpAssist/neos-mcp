@@ -1,0 +1,206 @@
+{
+    "status": 200,
+    "body": {
+        "dimensions": [
+            {
+                "name": "language",
+                "default": "en_US",
+                "values": [
+                    {
+                        "value": "en_US",
+                        "label": "English (US)",
+                        "fallback": []
+                    },
+                    {
+                        "value": "en_UK",
+                        "label": "English (UK)",
+                        "fallback": [
+                            "en_US"
+                        ]
+                    },
+                    {
+                        "value": "de",
+                        "label": "German",
+                        "fallback": [
+                            "en_UK",
+                            "en_US"
+                        ]
+                    },
+                    {
+                        "value": "nl",
+                        "label": "Dutch",
+                        "fallback": [
+                            "en_US"
+                        ]
+                    },
+                    {
+                        "value": "fr",
+                        "label": "French",
+                        "fallback": [
+                            "de",
+                            "en_US"
+                        ]
+                    },
+                    {
+                        "value": "dk",
+                        "label": "Danish",
+                        "fallback": [
+                            "en_US"
+                        ]
+                    },
+                    {
+                        "value": "lv",
+                        "label": "Latvian",
+                        "fallback": [
+                            "en_US"
+                        ]
+                    }
+                ]
+            },
+            {
+                "name": "country",
+                "default": "nl",
+                "values": [
+                    {
+                        "value": "nl",
+                        "label": "Nederland",
+                        "fallback": []
+                    },
+                    {
+                        "value": "be",
+                        "label": "België",
+                        "fallback": [
+                            "nl"
+                        ]
+                    }
+                ]
+            }
+        ],
+        "siteName": "Test Site",
+        "siteNodeName": "test-site",
+        "siteNodePath": "/sites/test-site",
+        "sites": [
+            {
+                "name": "Test Site",
+                "nodeName": "test-site",
+                "online": true,
+                "default": true,
+                "primaryDomain": "test-site.localhost"
+            }
+        ],
+        "mcpWorkspace": "mcp",
+        "nodeTypes": [
+            {
+                "name": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                "isContent": true,
+                "isDocument": false,
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "defaultValue": null,
+                        "label": "title"
+                    },
+                    "image": {
+                        "type": "Neos\\Media\\Domain\\Model\\ImageInterface",
+                        "defaultValue": null,
+                        "label": "image"
+                    }
+                }
+            },
+            {
+                "name": "UpAssist.Neos.Mcp:Test.Site",
+                "isContent": false,
+                "isDocument": true,
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "defaultValue": null,
+                        "label": "Neos.Neos:NodeTypes.Document:properties.title"
+                    },
+                    "uriPathSegment": {
+                        "type": "string",
+                        "defaultValue": null,
+                        "label": "Neos.Neos:NodeTypes.Document:properties.uriPathSegment"
+                    }
+                }
+            },
+            {
+                "name": "UpAssist.Neos.Mcp:Test.Page",
+                "isContent": false,
+                "isDocument": true,
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "defaultValue": null,
+                        "label": "Neos.Neos:NodeTypes.Document:properties.title"
+                    },
+                    "uriPathSegment": {
+                        "type": "string",
+                        "defaultValue": null,
+                        "label": "Neos.Neos:NodeTypes.Document:properties.uriPathSegment"
+                    }
+                }
+            }
+        ],
+        "pages": [
+            {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site@live;language=en_US&country=nl",
+                "path": "/sites/test-site",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Site",
+                "name": "test-site",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "en_US"
+                },
+                "fallback": false,
+                "title": "Test Site",
+                "hidden": false,
+                "depth": 0,
+                "properties": {
+                    "title": "Test Site",
+                    "uriPathSegment": "test-site"
+                }
+            },
+            {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/about@live;language=en_US&country=nl",
+                "path": "/sites/test-site/about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "en_US"
+                },
+                "fallback": false,
+                "title": "About",
+                "hidden": false,
+                "depth": 1,
+                "properties": {
+                    "title": "About",
+                    "uriPathSegment": "about"
+                }
+            },
+            {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/contact@live;language=en_US&country=nl",
+                "path": "/sites/test-site/contact",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "contact",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "en_US"
+                },
+                "fallback": false,
+                "title": "Contact",
+                "hidden": false,
+                "depth": 1,
+                "properties": {
+                    "title": "Contact",
+                    "uriPathSegment": "contact"
+                }
+            }
+        ],
+        "workflowInstructions": "Always write content changes to the \"mcp\" workspace. Use neos_list_pending_changes to review staged changes. Use neos_get_preview_url to get a preview link without logging in to Neos. Only call neos_publish_changes after the user explicitly confirms they want to go live."
+    }
+}

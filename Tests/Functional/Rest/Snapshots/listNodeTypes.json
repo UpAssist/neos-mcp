@@ -1,0 +1,22 @@
+{
+    "status": 200,
+    "body": {
+        "nodeTypes": [
+            {
+                "name": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                "properties": {
+                    "title": {
+                        "type": "string",
+                        "defaultValue": null,
+                        "label": "title"
+                    },
+                    "image": {
+                        "type": "Neos\\Media\\Domain\\Model\\ImageInterface",
+                        "defaultValue": null,
+                        "label": "image"
+                    }
+                }
+            }
+        ]
+    }
+}

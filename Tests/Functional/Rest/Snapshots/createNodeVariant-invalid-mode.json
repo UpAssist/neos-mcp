@@ -1,0 +1,6 @@
+{
+    "status": 400,
+    "body": {
+        "error": "mode must be \"copy\" or \"empty\""
+    }
+}

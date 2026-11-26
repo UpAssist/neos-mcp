@@ -1,0 +1,18 @@
+{
+    "status": 200,
+    "body": {
+        "success": true,
+        "node": {
+            "identifier": "<id>",
+            "contextPath": "/sites/test-site/news@mcp;language=en_US&country=nl",
+            "path": "/sites/test-site/news",
+            "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+            "name": "news",
+            "dimensions": {
+                "country": "nl",
+                "language": "en_US"
+            },
+            "fallback": false
+        }
+    }
+}

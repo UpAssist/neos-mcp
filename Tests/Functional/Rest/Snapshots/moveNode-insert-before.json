@@ -1,0 +1,7 @@
+{
+    "status": 200,
+    "body": {
+        "success": true,
+        "contextPath": "/sites/test-site/about@mcp;language=en_US&country=nl"
+    }
+}

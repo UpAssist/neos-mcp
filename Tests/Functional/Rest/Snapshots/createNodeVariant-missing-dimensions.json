@@ -1,0 +1,6 @@
+{
+    "status": 400,
+    "body": {
+        "error": "dimensions is required: the dimensions to create the variant in"
+    }
+}

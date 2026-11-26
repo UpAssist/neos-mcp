@@ -1,0 +1,40 @@
+{
+    "status": 200,
+    "body": {
+        "page": {
+            "identifier": "<id>",
+            "contextPath": "/sites/test-site/about@mcp;language=en_US&country=nl",
+            "path": "/sites/test-site/about",
+            "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+            "name": "about",
+            "dimensions": {
+                "country": "nl",
+                "language": "en_US"
+            },
+            "fallback": false,
+            "title": "About",
+            "properties": {
+                "title": "About",
+                "uriPathSegment": "about"
+            }
+        },
+        "contentNodes": [
+            {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/about/main/intro@mcp;language=en_US&country=nl",
+                "path": "/sites/test-site/about/main/intro",
+                "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                "name": "intro",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "en_US"
+                },
+                "fallback": false,
+                "properties": {
+                    "title": "Intro",
+                    "image": null
+                }
+            }
+        ]
+    }
+}

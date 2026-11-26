@@ -1,0 +1,6 @@
+{
+    "status": 400,
+    "body": {
+        "error": "Workspace 'mcp' does not exist. Call setupWorkspace first."
+    }
+}

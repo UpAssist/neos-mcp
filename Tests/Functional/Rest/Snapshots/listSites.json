@@ -1,0 +1,21 @@
+{
+    "status": 200,
+    "body": {
+        "count": 1,
+        "sites": [
+            {
+                "name": "Test Site",
+                "nodeName": "test-site",
+                "online": true,
+                "default": true,
+                "primaryDomain": "test-site.localhost",
+                "domains": [
+                    {
+                        "domain": "test-site.localhost",
+                        "active": true
+                    }
+                ]
+            }
+        ]
+    }
+}

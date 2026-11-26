@@ -1,0 +1,23 @@
+{
+    "status": 200,
+    "body": {
+        "workspace": "mcp",
+        "site": null,
+        "dimensions": null,
+        "count": 1,
+        "pendingChanges": [
+            {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/about@mcp;language=en_US&country=nl",
+                "path": "/sites/test-site/about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "changeType": "modified",
+                "site": "test-site",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "en_US"
+                }
+            }
+        ]
+    }
+}

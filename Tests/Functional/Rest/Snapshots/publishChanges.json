@@ -1,0 +1,11 @@
+{
+    "status": 200,
+    "body": {
+        "success": true,
+        "publishedNodes": 1,
+        "workspace": "mcp",
+        "site": null,
+        "dimensions": null,
+        "targetWorkspace": "live"
+    }
+}

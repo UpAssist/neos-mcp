@@ -1,0 +1,23 @@
+{
+    "status": 200,
+    "body": {
+        "success": true,
+        "duplicate": true,
+        "asset": {
+            "identifier": "<id>",
+            "title": "Pixel",
+            "caption": "",
+            "filename": "pixel.png",
+            "mediaType": "image/png",
+            "fileSize": 70,
+            "assetType": "Image",
+            "publicUri": "http://localhost/_Resources/Testing/Persistent/<sha1>/pixel.png",
+            "tags": [
+                "rest-tag"
+            ],
+            "collections": [
+                "rest-collection"
+            ]
+        }
+    }
+}
