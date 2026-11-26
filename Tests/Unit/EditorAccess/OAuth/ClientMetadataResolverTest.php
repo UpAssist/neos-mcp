@@ -31,7 +31,7 @@ class ClientMetadataResolverTest extends UnitTestCase
         return array_replace([
             'client_id' => self::CLIENT_ID,
             'client_name' => 'Claude Code',
-            'redirect_uris' => ['http://localhost:3118/callback', 'http://127.0.0.1:3118/callback'],
+            'redirect_uris' => ['http://localhost/callback', 'http://127.0.0.1/callback'],
         ], $override);
     }
 
@@ -80,7 +80,7 @@ class ClientMetadataResolverTest extends UnitTestCase
         self::assertInstanceOf(ClientEntity::class, $client);
         self::assertSame(self::CLIENT_ID, $client->getIdentifier());
         self::assertSame('Claude Code', $client->getName());
-        self::assertSame(['http://localhost:3118/callback', 'http://127.0.0.1:3118/callback'], $client->getRedirectUri());
+        self::assertSame(['http://localhost/callback', 'http://127.0.0.1/callback'], $client->getRedirectUri());
         self::assertFalse($client->isConfidential());
         self::assertCount(1, $this->requests);
         self::assertSame('GET', $this->requests[0]->getMethod());
@@ -136,8 +136,12 @@ class ClientMetadataResolverTest extends UnitTestCase
 
     public function testRejectsHttpClientId(): void
     {
-        $this->expectException(UnknownClient::class);
-        $this->resolver($this->jsonResponse($this->document()))->resolve('http://claude.ai/oauth/claude-code-client-metadata');
+        try {
+            $this->resolver($this->jsonResponse($this->document()))->resolve('http://claude.ai/oauth/claude-code-client-metadata');
+            self::fail('Expected UnknownClient');
+        } catch (UnknownClient) {
+            self::assertSame([], $this->requests);
+        }
     }
 
     public function testRejectsMismatchingClientIdInDocument(): void
@@ -149,7 +153,7 @@ class ClientMetadataResolverTest extends UnitTestCase
     public function testRejectsDisallowedRedirectUri(): void
     {
         $resolver = $this->resolver($this->jsonResponse($this->document([
-            'redirect_uris' => ['http://localhost:3118/callback', 'https://evil.example/cb'],
+            'redirect_uris' => ['http://localhost/callback', 'https://evil.example/cb'],
         ])));
         $this->expectException(UnknownClient::class);
         $resolver->resolve(self::CLIENT_ID);
@@ -256,17 +260,31 @@ class ClientMetadataResolverTest extends UnitTestCase
 
     public function testCachedRedirectUrisAreCheckedAgainstCurrentPolicy(): void
     {
-        $resolver = $this->resolver($this->jsonResponse($this->document()));
-        $resolver->resolve(self::CLIENT_ID);
+        $this->resolver($this->jsonResponse($this->document()))->resolve(self::CLIENT_ID);
+        self::assertCount(1, $this->requests);
 
-        $configuration = EditorAccessConfiguration::fromSettings(['oauth' => ['allowLoopbackRedirects' => false]]);
-        $strict = new ClientMetadataResolver($configuration, new RedirectUriPolicy($configuration));
-        $cache = $this->getMockBuilder(VariableFrontend::class)->disableOriginalConstructor()->getMock();
-        $cache->method('has')->willReturnCallback(fn ($k) => array_key_exists($k, $this->cacheData));
-        $cache->method('get')->willReturnCallback(fn ($k) => $this->cacheData[$k] ?? false);
-        $strict->setCache($cache);
+        // same cache, but loopback redirects are now switched off: the cached entry must not be trusted,
+        // so the resolver refetches (through the stub, never the network) and rejects the document
+        $strict = $this->resolver($this->jsonResponse($this->document()), ['allowLoopbackRedirects' => false]);
+        try {
+            $strict->resolve(self::CLIENT_ID);
+            self::fail('Expected UnknownClient');
+        } catch (UnknownClient) {
+            self::assertCount(2, $this->requests);
+        }
+    }
 
-        $this->expectException(UnknownClient::class);
-        $strict->resolve(self::CLIENT_ID);
+    public function testClientNameIsCappedAndStrippedOfControlCharacters(): void
+    {
+        $name = "Evil\n\x1b[31m" . str_repeat('x', 300);
+        $client = $this->resolver($this->jsonResponse($this->document(['client_name' => $name])))->resolve(self::CLIENT_ID);
+        self::assertSame(100, mb_strlen($client->getName()));
+        self::assertDoesNotMatchRegularExpression('/[\x00-\x1f\x7f]/', $client->getName());
+    }
+
+    public function testControlOnlyNameFallsBackToHost(): void
+    {
+        $client = $this->resolver($this->jsonResponse($this->document(['client_name' => "\n\t"])))->resolve(self::CLIENT_ID);
+        self::assertSame('claude.ai', $client->getName());
     }
 }

@@ -192,6 +192,11 @@ class ClientMetadataResolver
             }
         }
         $name = $document['client_name'] ?? null;
+        if (is_string($name)) {
+            // shown on the consent screen: no control characters, at most 100 characters
+            $name = trim((string)preg_replace('/[\x00-\x1f\x7f]+/u', ' ', $name));
+            $name = mb_substr($name, 0, 100);
+        }
         $name = is_string($name) && trim($name) !== '' ? trim($name) : $host;
 
         return new ClientEntity($clientId, $name, $redirectUris);

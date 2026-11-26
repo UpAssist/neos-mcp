@@ -21,6 +21,8 @@ class RedirectUriPolicyTest extends UnitTestCase
             'claude.ai' => ['https://claude.ai/api/mcp/auth_callback'],
             'localhost' => ['http://localhost:3118/callback'],
             'loopback ip' => ['http://127.0.0.1:1/callback'],
+            'portless localhost' => ['http://localhost/callback'],
+            'portless 127.0.0.1' => ['http://127.0.0.1/callback'],
             'max port' => ['http://127.0.0.1:65535/callback'],
         ];
     }
@@ -49,7 +51,6 @@ class RedirectUriPolicyTest extends UnitTestCase
             'loopback other path' => ['http://localhost:3118/other'],
             'loopback path prefix' => ['http://localhost:3118/callback/extra'],
             'loopback trailing slash' => ['http://localhost:3118/callback/'],
-            'loopback no port' => ['http://localhost/callback'],
             'loopback empty port' => ['http://localhost:/callback'],
             'loopback non numeric port' => ['http://localhost:abc/callback'],
             'loopback port zero' => ['http://localhost:0/callback'],
@@ -103,5 +104,39 @@ class RedirectUriPolicyTest extends UnitTestCase
         self::assertFalse($policy->isAllowed('https://app.example.com/cb/'));
         self::assertFalse($policy->isAllowed('https://app.example.com/cb?x=1'));
         self::assertFalse($policy->isAllowed('https://claude.ai/api/mcp/auth_callback'));
+    }
+
+    public static function matchCases(): array
+    {
+        $claudeCode = ['http://localhost/callback', 'http://127.0.0.1/callback'];
+        return [
+            'port ignored' => ['http://localhost:54321/callback', ['http://localhost/callback'], true],
+            'port ignored 127' => ['http://127.0.0.1:5/callback', $claudeCode, true],
+            'registered with port' => ['http://localhost:54321/callback', ['http://localhost:1/callback'], true],
+            'other loopback host' => ['http://127.0.0.1:5/callback', ['http://localhost/callback'], false],
+            'other loopback host reversed' => ['http://localhost:5/callback', ['http://127.0.0.1/callback'], false],
+            'requested without port' => ['http://localhost/callback', ['http://localhost/callback'], false],
+            'requested port zero' => ['http://localhost:0/callback', ['http://localhost/callback'], false],
+            'claude.ai itself' => ['https://claude.ai/api/mcp/auth_callback', ['https://claude.ai/api/mcp/auth_callback'], true],
+            'claude.ai vs empty' => ['https://claude.ai/api/mcp/auth_callback', [], false],
+            'claude.ai vs loopback' => ['https://claude.ai/api/mcp/auth_callback', $claudeCode, false],
+            'loopback vs claude.ai' => ['http://localhost:5/callback', ['https://claude.ai/api/mcp/auth_callback'], false],
+            'not allowed even if registered' => ['https://evil.example/cb', ['https://evil.example/cb'], false],
+            'userinfo' => ['http://user@localhost:5/callback', $claudeCode, false],
+        ];
+    }
+
+    /**
+     * @dataProvider matchCases
+     */
+    public function testMatchesRegistered(string $requested, array $registered, bool $expected): void
+    {
+        self::assertSame($expected, $this->policy()->matchesRegistered($requested, $registered));
+    }
+
+    public function testMatchesRegisteredRespectsLoopbackSwitch(): void
+    {
+        self::assertFalse($this->policy(['allowLoopbackRedirects' => false])
+            ->matchesRegistered('http://localhost:5/callback', ['http://localhost/callback']));
     }
 }
