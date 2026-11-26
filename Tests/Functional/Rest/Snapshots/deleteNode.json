@@ -1,7 +1,60 @@
 {
     "status": 200,
+    "contentType": "application/json",
     "body": {
         "success": true,
         "removedContextPath": "/sites/test-site/about/main/intro"
-    }
+    },
+    "after": [
+        {
+            "request": "GET getPageContent {\"nodePath\":\"/sites/test-site/about\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "page": {
+                    "identifier": "<id>",
+                    "contextPath": "/sites/test-site/about@mcp;language=en_US&country=nl",
+                    "path": "/sites/test-site/about",
+                    "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                    "name": "about",
+                    "dimensions": {
+                        "country": "nl",
+                        "language": "en_US"
+                    },
+                    "fallback": false,
+                    "title": "About",
+                    "properties": {
+                        "title": "About",
+                        "uriPathSegment": "about"
+                    }
+                },
+                "contentNodes": []
+            }
+        },
+        {
+            "request": "GET listPendingChanges []",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "workspace": "mcp",
+                "site": null,
+                "dimensions": null,
+                "count": 1,
+                "pendingChanges": [
+                    {
+                        "identifier": "<id>",
+                        "contextPath": "/sites/test-site/about/main/intro@mcp;language=en_US&country=nl",
+                        "path": "/sites/test-site/about/main/intro",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                        "changeType": "removed",
+                        "site": "test-site",
+                        "dimensions": {
+                            "country": "nl",
+                            "language": "en_US"
+                        }
+                    }
+                ]
+            }
+        }
+    ]
 }

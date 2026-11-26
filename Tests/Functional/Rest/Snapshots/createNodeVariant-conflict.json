@@ -1,0 +1,7 @@
+{
+    "status": 409,
+    "contentType": "",
+    "body": {
+        "error": "Node /sites/test-site/about already exists in {\"language\":\"de\",\"country\":\"nl\"}"
+    }
+}

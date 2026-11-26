@@ -1,0 +1,58 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "contextPath": "/sites/test-site/about@mcp;language=de,en_UK,en_US&country=nl",
+        "property": "title",
+        "newValue": "Über uns"
+    },
+    "after": [
+        {
+            "request": "GET getDocumentProperties {\"nodePath\":\"/sites/test-site/about\",\"dimensions\":{\"language\":\"de\"}}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/about@mcp;language=de,en_UK,en_US&country=nl",
+                "path": "/sites/test-site/about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "de"
+                },
+                "fallback": false,
+                "title": "Über uns",
+                "hidden": false,
+                "properties": {
+                    "title": "Über uns",
+                    "uriPathSegment": "about"
+                }
+            }
+        },
+        {
+            "request": "GET getDocumentProperties {\"nodePath\":\"/sites/test-site/about\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/about@mcp;language=en_US&country=nl",
+                "path": "/sites/test-site/about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "en_US"
+                },
+                "fallback": false,
+                "title": "About",
+                "hidden": false,
+                "properties": {
+                    "title": "About",
+                    "uriPathSegment": "about"
+                }
+            }
+        }
+    ]
+}

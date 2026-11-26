@@ -1,5 +1,6 @@
 {
     "status": 400,
+    "contentType": "",
     "body": {
         "error": "content is not valid base64"
     }

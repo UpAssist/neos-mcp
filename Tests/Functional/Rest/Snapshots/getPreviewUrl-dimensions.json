@@ -1,0 +1,16 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "previewUrl": "http://test-site.localhost/de_nl/about?_mcpPreview=<token>",
+        "site": "test-site",
+        "token": "<token>",
+        "workspace": "mcp",
+        "nodePath": "/sites/test-site/about",
+        "dimensions": {
+            "language": "de",
+            "country": "nl"
+        },
+        "expiresAt": "<date>"
+    }
+}

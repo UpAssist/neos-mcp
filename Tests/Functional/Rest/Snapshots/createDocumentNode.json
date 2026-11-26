@@ -1,5 +1,6 @@
 {
     "status": 200,
+    "contentType": "application/json",
     "body": {
         "success": true,
         "node": {
@@ -14,5 +15,92 @@
             },
             "fallback": false
         }
-    }
+    },
+    "after": [
+        {
+            "request": "GET listPages []",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "pages": [
+                    {
+                        "identifier": "<id>",
+                        "contextPath": "/sites/test-site@mcp;language=en_US&country=nl",
+                        "path": "/sites/test-site",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Site",
+                        "name": "test-site",
+                        "dimensions": {
+                            "country": "nl",
+                            "language": "en_US"
+                        },
+                        "fallback": false,
+                        "title": "Test Site",
+                        "hidden": false,
+                        "depth": 0,
+                        "properties": {
+                            "title": "Test Site",
+                            "uriPathSegment": "test-site"
+                        }
+                    },
+                    {
+                        "identifier": "<id>",
+                        "contextPath": "/sites/test-site/about@mcp;language=en_US&country=nl",
+                        "path": "/sites/test-site/about",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "name": "about",
+                        "dimensions": {
+                            "country": "nl",
+                            "language": "en_US"
+                        },
+                        "fallback": false,
+                        "title": "About",
+                        "hidden": false,
+                        "depth": 1,
+                        "properties": {
+                            "title": "About",
+                            "uriPathSegment": "about"
+                        }
+                    },
+                    {
+                        "identifier": "<id>",
+                        "contextPath": "/sites/test-site/contact@mcp;language=en_US&country=nl",
+                        "path": "/sites/test-site/contact",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "name": "contact",
+                        "dimensions": {
+                            "country": "nl",
+                            "language": "en_US"
+                        },
+                        "fallback": false,
+                        "title": "Contact",
+                        "hidden": false,
+                        "depth": 1,
+                        "properties": {
+                            "title": "Contact",
+                            "uriPathSegment": "contact"
+                        }
+                    },
+                    {
+                        "identifier": "<id>",
+                        "contextPath": "/sites/test-site/news@mcp;language=en_US&country=nl",
+                        "path": "/sites/test-site/news",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "name": "news",
+                        "dimensions": {
+                            "country": "nl",
+                            "language": "en_US"
+                        },
+                        "fallback": false,
+                        "title": "News",
+                        "hidden": false,
+                        "depth": 1,
+                        "properties": {
+                            "title": "News",
+                            "uriPathSegment": "news"
+                        }
+                    }
+                ]
+            }
+        }
+    ]
 }

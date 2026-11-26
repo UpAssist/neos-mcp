@@ -1,9 +1,35 @@
 {
     "status": 200,
+    "contentType": "application/json",
     "body": {
         "success": true,
         "contextPath": "/sites/test-site/about@mcp;language=en_US&country=nl",
         "property": "title",
         "newValue": "About us"
-    }
+    },
+    "after": [
+        {
+            "request": "GET getDocumentProperties {\"nodePath\":\"/sites/test-site/about\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/about@mcp;language=en_US&country=nl",
+                "path": "/sites/test-site/about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "en_US"
+                },
+                "fallback": false,
+                "title": "About us",
+                "hidden": false,
+                "properties": {
+                    "title": "About us",
+                    "uriPathSegment": "about"
+                }
+            }
+        }
+    ]
 }

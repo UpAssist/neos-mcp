@@ -1,5 +1,6 @@
 {
     "status": 400,
+    "contentType": "",
     "body": {
         "error": "filename and content (base64) are required"
     }

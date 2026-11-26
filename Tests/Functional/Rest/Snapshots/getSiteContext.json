@@ -1,5 +1,6 @@
 {
     "status": 200,
+    "contentType": "application/json",
     "body": {
         "dimensions": [
             {
@@ -86,6 +87,13 @@
                 "online": true,
                 "default": true,
                 "primaryDomain": "test-site.localhost"
+            },
+            {
+                "name": "Zulu Site",
+                "nodeName": "second-site",
+                "online": true,
+                "default": false,
+                "primaryDomain": "second-site.localhost"
             }
         ],
         "mcpWorkspace": "mcp",
@@ -201,6 +209,6 @@
                 }
             }
         ],
-        "workflowInstructions": "Always write content changes to the \"mcp\" workspace. Use neos_list_pending_changes to review staged changes. Use neos_get_preview_url to get a preview link without logging in to Neos. Only call neos_publish_changes after the user explicitly confirms they want to go live."
+        "workflowInstructions": "Always write content changes to the \"mcp\" workspace. Use neos_list_pending_changes to review staged changes. Use neos_get_preview_url to get a preview link without logging in to Neos. Only call neos_publish_changes after the user explicitly confirms they want to go live. This Neos instance has 2 sites; this context is for \"test-site\". Pass \"site\" (a site node name from \"sites\") to work on another site."
     }
 }

@@ -1,0 +1,49 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "mode": "copy",
+        "sourceDimensions": {
+            "language": "en_US",
+            "country": "nl"
+        },
+        "node": {
+            "identifier": "<id>",
+            "contextPath": "/sites/test-site/about@mcp;language=en_US&country=be,nl",
+            "path": "/sites/test-site/about",
+            "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+            "name": "about",
+            "dimensions": {
+                "country": "be",
+                "language": "en_US"
+            },
+            "fallback": false
+        }
+    },
+    "after": [
+        {
+            "request": "GET getDocumentProperties {\"nodePath\":\"/sites/test-site/about\",\"dimensions\":{\"country\":\"be\"}}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/about@mcp;language=en_US&country=be,nl",
+                "path": "/sites/test-site/about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "dimensions": {
+                    "country": "be",
+                    "language": "en_US"
+                },
+                "fallback": false,
+                "title": "About",
+                "hidden": false,
+                "properties": {
+                    "title": "About",
+                    "uriPathSegment": "about"
+                }
+            }
+        }
+    ]
+}

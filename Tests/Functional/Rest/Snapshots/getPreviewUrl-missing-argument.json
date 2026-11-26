@@ -1,5 +1,6 @@
 {
     "status": 400,
+    "contentType": "",
     "body": {
         "error": "nodePath is required"
     }

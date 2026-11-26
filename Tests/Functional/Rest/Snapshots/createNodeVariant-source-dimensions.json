@@ -1,0 +1,24 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "mode": "copy",
+        "sourceDimensions": {
+            "language": "de",
+            "country": "nl"
+        },
+        "node": {
+            "identifier": "<id>",
+            "contextPath": "/sites/test-site/about@mcp;language=fr,de,en_US&country=nl",
+            "path": "/sites/test-site/about",
+            "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+            "name": "about",
+            "dimensions": {
+                "country": "nl",
+                "language": "fr"
+            },
+            "fallback": false
+        }
+    }
+}

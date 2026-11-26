@@ -1,7 +1,76 @@
 {
     "status": 200,
+    "contentType": "application/json",
     "body": {
         "success": true,
         "contextPath": "/sites/test-site/about/contact@mcp;language=en_US&country=nl"
-    }
+    },
+    "after": [
+        {
+            "request": "GET listPages []",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "pages": [
+                    {
+                        "identifier": "<id>",
+                        "contextPath": "/sites/test-site@mcp;language=en_US&country=nl",
+                        "path": "/sites/test-site",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Site",
+                        "name": "test-site",
+                        "dimensions": {
+                            "country": "nl",
+                            "language": "en_US"
+                        },
+                        "fallback": false,
+                        "title": "Test Site",
+                        "hidden": false,
+                        "depth": 0,
+                        "properties": {
+                            "title": "Test Site",
+                            "uriPathSegment": "test-site"
+                        }
+                    },
+                    {
+                        "identifier": "<id>",
+                        "contextPath": "/sites/test-site/about@mcp;language=en_US&country=nl",
+                        "path": "/sites/test-site/about",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "name": "about",
+                        "dimensions": {
+                            "country": "nl",
+                            "language": "en_US"
+                        },
+                        "fallback": false,
+                        "title": "About",
+                        "hidden": false,
+                        "depth": 1,
+                        "properties": {
+                            "title": "About",
+                            "uriPathSegment": "about"
+                        }
+                    },
+                    {
+                        "identifier": "<id>",
+                        "contextPath": "/sites/test-site/about/contact@mcp;language=en_US&country=nl",
+                        "path": "/sites/test-site/about/contact",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "name": "contact",
+                        "dimensions": {
+                            "country": "nl",
+                            "language": "en_US"
+                        },
+                        "fallback": false,
+                        "title": "Contact",
+                        "hidden": false,
+                        "depth": 2,
+                        "properties": {
+                            "title": "Contact",
+                            "uriPathSegment": "contact"
+                        }
+                    }
+                ]
+            }
+        }
+    ]
 }

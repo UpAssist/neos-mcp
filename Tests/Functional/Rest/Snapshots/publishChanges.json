@@ -1,5 +1,6 @@
 {
     "status": 200,
+    "contentType": "application/json",
     "body": {
         "success": true,
         "publishedNodes": 1,
@@ -7,5 +8,42 @@
         "site": null,
         "dimensions": null,
         "targetWorkspace": "live"
-    }
+    },
+    "after": [
+        {
+            "request": "GET listPendingChanges []",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "workspace": "mcp",
+                "site": null,
+                "dimensions": null,
+                "count": 0,
+                "pendingChanges": []
+            }
+        },
+        {
+            "request": "GET getDocumentProperties {\"nodePath\":\"/sites/test-site/about\",\"workspace\":\"live\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/about@live;language=en_US&country=nl",
+                "path": "/sites/test-site/about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "en_US"
+                },
+                "fallback": false,
+                "title": "Changed",
+                "hidden": false,
+                "properties": {
+                    "title": "Changed",
+                    "uriPathSegment": "about"
+                }
+            }
+        }
+    ]
 }

@@ -1,0 +1,24 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "workspace": "mcp",
+        "site": "second-site",
+        "dimensions": null,
+        "count": 1,
+        "pendingChanges": [
+            {
+                "identifier": "<id>",
+                "contextPath": "/sites/second-site/blog@mcp;language=en_US&country=nl",
+                "path": "/sites/second-site/blog",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "changeType": "modified",
+                "site": "second-site",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "en_US"
+                }
+            }
+        ]
+    }
+}

@@ -1,5 +1,6 @@
 {
     "status": 200,
+    "contentType": "application/json",
     "body": {
         "identifier": "<id>",
         "contextPath": "/sites/test-site/about@mcp;language=en_US&country=nl",

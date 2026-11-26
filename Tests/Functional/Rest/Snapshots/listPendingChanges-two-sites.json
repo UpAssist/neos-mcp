@@ -1,0 +1,36 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "workspace": "mcp",
+        "site": null,
+        "dimensions": null,
+        "count": 2,
+        "pendingChanges": [
+            {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/about@mcp;language=en_US&country=nl",
+                "path": "/sites/test-site/about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "changeType": "modified",
+                "site": "test-site",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "en_US"
+                }
+            },
+            {
+                "identifier": "<id>",
+                "contextPath": "/sites/second-site/blog@mcp;language=en_US&country=nl",
+                "path": "/sites/second-site/blog",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "changeType": "modified",
+                "site": "second-site",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "en_US"
+                }
+            }
+        ]
+    }
+}

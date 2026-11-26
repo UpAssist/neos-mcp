@@ -1,0 +1,15 @@
+{
+    "status": 409,
+    "contentType": "",
+    "body": {
+        "error": "Node /sites/test-site/about only exists in {\"country\":\"nl\",\"language\":\"en_US\"} and is visible in {\"language\":\"de\",\"country\":\"nl\"} through a dimension fallback. Create a variant first with createNodeVariant.",
+        "dimensions": {
+            "country": "nl",
+            "language": "en_US"
+        },
+        "requestedDimensions": {
+            "language": "de",
+            "country": "nl"
+        }
+    }
+}

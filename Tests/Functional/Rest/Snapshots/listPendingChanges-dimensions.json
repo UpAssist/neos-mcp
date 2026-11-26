@@ -1,0 +1,51 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "workspace": "mcp",
+        "site": null,
+        "dimensions": {
+            "language": "de",
+            "country": "nl"
+        },
+        "count": 3,
+        "pendingChanges": [
+            {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/about@mcp;language=de,en_UK,en_US&country=nl",
+                "path": "/sites/test-site/about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "changeType": "modified",
+                "site": "test-site",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "de"
+                }
+            },
+            {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/about/main@mcp;language=de,en_UK,en_US&country=nl",
+                "path": "/sites/test-site/about/main",
+                "nodeType": "Neos.Neos:ContentCollection",
+                "changeType": "modified",
+                "site": "test-site",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "de"
+                }
+            },
+            {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/about/main/intro@mcp;language=de,en_UK,en_US&country=nl",
+                "path": "/sites/test-site/about/main/intro",
+                "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                "changeType": "modified",
+                "site": "test-site",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "de"
+                }
+            }
+        ]
+    }
+}

@@ -1,7 +1,8 @@
 {
     "status": 200,
+    "contentType": "application/json",
     "body": {
-        "count": 1,
+        "count": 2,
         "sites": [
             {
                 "name": "Test Site",
@@ -12,6 +13,19 @@
                 "domains": [
                     {
                         "domain": "test-site.localhost",
+                        "active": true
+                    }
+                ]
+            },
+            {
+                "name": "Zulu Site",
+                "nodeName": "second-site",
+                "online": true,
+                "default": false,
+                "primaryDomain": "second-site.localhost",
+                "domains": [
+                    {
+                        "domain": "second-site.localhost",
                         "active": true
                     }
                 ]

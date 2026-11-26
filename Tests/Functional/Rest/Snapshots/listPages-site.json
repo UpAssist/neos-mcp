@@ -1,0 +1,46 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "pages": [
+            {
+                "identifier": "<id>",
+                "contextPath": "/sites/second-site@mcp;language=en_US&country=nl",
+                "path": "/sites/second-site",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Site",
+                "name": "second-site",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "en_US"
+                },
+                "fallback": false,
+                "title": "Zulu Site",
+                "hidden": false,
+                "depth": 0,
+                "properties": {
+                    "title": "Zulu Site",
+                    "uriPathSegment": "second-site"
+                }
+            },
+            {
+                "identifier": "<id>",
+                "contextPath": "/sites/second-site/blog@mcp;language=en_US&country=nl",
+                "path": "/sites/second-site/blog",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "blog",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "en_US"
+                },
+                "fallback": false,
+                "title": "Blog",
+                "hidden": false,
+                "depth": 1,
+                "properties": {
+                    "title": "Blog",
+                    "uriPathSegment": "blog"
+                }
+            }
+        ]
+    }
+}

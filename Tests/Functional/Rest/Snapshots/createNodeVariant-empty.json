@@ -1,0 +1,91 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "mode": "empty",
+        "sourceDimensions": {
+            "language": "en_US",
+            "country": "nl"
+        },
+        "node": {
+            "identifier": "<id>",
+            "contextPath": "/sites/test-site/about@mcp;language=de,en_UK,en_US&country=nl",
+            "path": "/sites/test-site/about",
+            "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+            "name": "about",
+            "dimensions": {
+                "country": "nl",
+                "language": "de"
+            },
+            "fallback": false
+        }
+    },
+    "after": [
+        {
+            "request": "GET getDocumentProperties {\"nodePath\":\"/sites/test-site/about\",\"dimensions\":{\"language\":\"de\"}}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/about@mcp;language=de,en_UK,en_US&country=nl",
+                "path": "/sites/test-site/about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "de"
+                },
+                "fallback": false,
+                "title": "about",
+                "hidden": false,
+                "properties": {
+                    "title": null,
+                    "uriPathSegment": "about"
+                }
+            }
+        },
+        {
+            "request": "GET getPageContent {\"nodePath\":\"/sites/test-site/about\",\"dimensions\":{\"language\":\"de\"}}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "page": {
+                    "identifier": "<id>",
+                    "contextPath": "/sites/test-site/about@mcp;language=de,en_UK,en_US&country=nl",
+                    "path": "/sites/test-site/about",
+                    "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                    "name": "about",
+                    "dimensions": {
+                        "country": "nl",
+                        "language": "de"
+                    },
+                    "fallback": false,
+                    "title": "about",
+                    "properties": {
+                        "title": null,
+                        "uriPathSegment": "about"
+                    }
+                },
+                "contentNodes": [
+                    {
+                        "identifier": "<id>",
+                        "contextPath": "/sites/test-site/about/main/intro@mcp;language=de,en_UK,en_US&country=nl",
+                        "path": "/sites/test-site/about/main/intro",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                        "name": "intro",
+                        "dimensions": {
+                            "country": "nl",
+                            "language": "en_US"
+                        },
+                        "fallback": true,
+                        "properties": {
+                            "title": "Intro",
+                            "image": null
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

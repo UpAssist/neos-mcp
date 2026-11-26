@@ -1,5 +1,6 @@
 {
     "status": 200,
+    "contentType": "application/json",
     "body": {
         "success": true,
         "mode": "copy",
@@ -19,5 +20,82 @@
             },
             "fallback": false
         }
-    }
+    },
+    "after": [
+        {
+            "request": "GET getDocumentProperties {\"nodePath\":\"/sites/test-site/about\",\"dimensions\":{\"language\":\"de\"}}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "identifier": "<id>",
+                "contextPath": "/sites/test-site/about@mcp;language=de,en_UK,en_US&country=nl",
+                "path": "/sites/test-site/about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "dimensions": {
+                    "country": "nl",
+                    "language": "de"
+                },
+                "fallback": false,
+                "title": "About",
+                "hidden": false,
+                "properties": {
+                    "title": "About",
+                    "uriPathSegment": "about"
+                }
+            }
+        },
+        {
+            "request": "GET listPendingChanges {\"dimensions\":{\"language\":\"de\"}}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "workspace": "mcp",
+                "site": null,
+                "dimensions": {
+                    "language": "de",
+                    "country": "nl"
+                },
+                "count": 3,
+                "pendingChanges": [
+                    {
+                        "identifier": "<id>",
+                        "contextPath": "/sites/test-site/about@mcp;language=de,en_UK,en_US&country=nl",
+                        "path": "/sites/test-site/about",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "changeType": "modified",
+                        "site": "test-site",
+                        "dimensions": {
+                            "country": "nl",
+                            "language": "de"
+                        }
+                    },
+                    {
+                        "identifier": "<id>",
+                        "contextPath": "/sites/test-site/about/main@mcp;language=de,en_UK,en_US&country=nl",
+                        "path": "/sites/test-site/about/main",
+                        "nodeType": "Neos.Neos:ContentCollection",
+                        "changeType": "modified",
+                        "site": "test-site",
+                        "dimensions": {
+                            "country": "nl",
+                            "language": "de"
+                        }
+                    },
+                    {
+                        "identifier": "<id>",
+                        "contextPath": "/sites/test-site/about/main/intro@mcp;language=de,en_UK,en_US&country=nl",
+                        "path": "/sites/test-site/about/main/intro",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                        "changeType": "modified",
+                        "site": "test-site",
+                        "dimensions": {
+                            "country": "nl",
+                            "language": "de"
+                        }
+                    }
+                ]
+            }
+        }
+    ]
 }

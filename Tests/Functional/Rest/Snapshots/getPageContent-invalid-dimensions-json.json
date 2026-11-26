@@ -1,0 +1,7 @@
+{
+    "status": 400,
+    "contentType": "",
+    "body": {
+        "error": "dimensions must be a JSON object such as {\"language\":\"nl\"}"
+    }
+}

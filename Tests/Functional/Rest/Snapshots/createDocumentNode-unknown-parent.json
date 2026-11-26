@@ -1,5 +1,6 @@
 {
     "status": 404,
+    "contentType": "",
     "body": {
         "error": "Parent node not found: /sites/test-site/nope"
     }

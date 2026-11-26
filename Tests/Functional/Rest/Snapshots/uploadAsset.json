@@ -1,5 +1,6 @@
 {
     "status": 200,
+    "contentType": "application/json",
     "body": {
         "success": true,
         "duplicate": false,
@@ -19,5 +20,36 @@
                 "rest-collection"
             ]
         }
-    }
+    },
+    "after": [
+        {
+            "request": "GET listAssets {\"mediaType\":\"\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "assets": [
+                    {
+                        "identifier": "<id>",
+                        "title": "Pixel",
+                        "caption": "",
+                        "filename": "pixel.png",
+                        "mediaType": "image/png",
+                        "fileSize": "70",
+                        "tags": [
+                            "rest-tag"
+                        ],
+                        "collections": [
+                            "rest-collection"
+                        ],
+                        "lastModified": "<date>"
+                    }
+                ],
+                "total": 1,
+                "limit": 50,
+                "offset": 0,
+                "mediaTypeFilter": "",
+                "tagFilter": ""
+            }
+        }
+    ]
 }
