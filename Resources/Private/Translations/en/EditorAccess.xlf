@@ -35,6 +35,102 @@
             <trans-unit id="mcp.instructions" xml:space="preserve">
                 <source>This is editor access to Neos for {0} (roles: {1}). Changes go to the AI workspace '{2}'. The editor reviews them in the Neos UI by switching to that workspace. Only publish when the user explicitly asks for it.</source>
             </trans-unit>
+            <trans-unit id="module.label" xml:space="preserve">
+                <source>AI assistant</source>
+            </trans-unit>
+            <trans-unit id="module.description" xml:space="preserve">
+                <source>Connect Claude to Neos and manage your connections.</source>
+            </trans-unit>
+            <trans-unit id="module.title" xml:space="preserve">
+                <source>AI assistant</source>
+            </trans-unit>
+            <trans-unit id="module.intro" xml:space="preserve">
+                <source>Connect Claude to Neos with your own account. Claude can then read content, make changes in your own AI workspace and publish when you ask for it. Use the connector URL below.</source>
+            </trans-unit>
+            <trans-unit id="module.disabled" xml:space="preserve">
+                <source>Editor access is not enabled on this site. Ask your administrator to enable it.</source>
+            </trans-unit>
+            <trans-unit id="module.misconfigured" xml:space="preserve">
+                <source>Editor access is not completely configured on this site, so there is no connector URL yet. Ask your administrator to complete the setup.</source>
+            </trans-unit>
+            <trans-unit id="module.url.label" xml:space="preserve">
+                <source>Connector URL</source>
+            </trans-unit>
+            <trans-unit id="module.url.copy" xml:space="preserve">
+                <source>Copy</source>
+            </trans-unit>
+            <trans-unit id="module.url.copied" xml:space="preserve">
+                <source>Copied</source>
+            </trans-unit>
+            <trans-unit id="module.desktop.title" xml:space="preserve">
+                <source>Claude.ai and Claude Desktop</source>
+            </trans-unit>
+            <trans-unit id="module.desktop.step1" xml:space="preserve">
+                <source>Open Claude (claude.ai or Claude Desktop) and go to Customize → Connectors.</source>
+            </trans-unit>
+            <trans-unit id="module.desktop.step2" xml:space="preserve">
+                <source>Choose "Add custom connector", give it a name and paste the connector URL.</source>
+            </trans-unit>
+            <trans-unit id="module.desktop.step3" xml:space="preserve">
+                <source>Click Connect, sign in to Neos if asked and choose Allow.</source>
+            </trans-unit>
+            <trans-unit id="module.code.title" xml:space="preserve">
+                <source>Claude Code</source>
+            </trans-unit>
+            <trans-unit id="module.code.step1" xml:space="preserve">
+                <source>Run this command in a terminal (replace &lt;name&gt; by a name of your choice):</source>
+            </trans-unit>
+            <trans-unit id="module.code.command" xml:space="preserve">
+                <source>claude mcp add --transport http &lt;name&gt; {0}</source>
+            </trans-unit>
+            <trans-unit id="module.code.step2" xml:space="preserve">
+                <source>Start Claude Code and type /mcp.</source>
+            </trans-unit>
+            <trans-unit id="module.code.step3" xml:space="preserve">
+                <source>Select the connector, sign in to Neos in the browser and choose Allow.</source>
+            </trans-unit>
+            <trans-unit id="module.owner" xml:space="preserve">
+                <source>With a Claude Team or Enterprise account an Owner has to add the connector for the organization first. After that everyone can connect it with their own Neos account.</source>
+            </trans-unit>
+            <trans-unit id="module.connections.title" xml:space="preserve">
+                <source>Your connections</source>
+            </trans-unit>
+            <trans-unit id="module.connections.none" xml:space="preserve">
+                <source>You have no active connections.</source>
+            </trans-unit>
+            <trans-unit id="module.connections.client" xml:space="preserve">
+                <source>Client</source>
+            </trans-unit>
+            <trans-unit id="module.connections.since" xml:space="preserve">
+                <source>Since</source>
+            </trans-unit>
+            <trans-unit id="module.connections.lastUsed" xml:space="preserve">
+                <source>Last used</source>
+            </trans-unit>
+            <trans-unit id="module.connections.revoke" xml:space="preserve">
+                <source>Revoke</source>
+            </trans-unit>
+            <trans-unit id="module.dateFormat" xml:space="preserve">
+                <source>Y-m-d H:i</source>
+            </trans-unit>
+            <trans-unit id="module.admin.link" xml:space="preserve">
+                <source>All connections</source>
+            </trans-unit>
+            <trans-unit id="module.admin.title" xml:space="preserve">
+                <source>All connections</source>
+            </trans-unit>
+            <trans-unit id="module.admin.back" xml:space="preserve">
+                <source>Back to my connections</source>
+            </trans-unit>
+            <trans-unit id="module.admin.user" xml:space="preserve">
+                <source>User</source>
+            </trans-unit>
+            <trans-unit id="module.admin.none" xml:space="preserve">
+                <source>No user has an active connection.</source>
+            </trans-unit>
+            <trans-unit id="module.flash.revoked" xml:space="preserve">
+                <source>The connection has been revoked. Claude can no longer access Neos with it.</source>
+            </trans-unit>
         </body>
     </file>
 </xliff>

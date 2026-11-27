@@ -22,6 +22,18 @@ UpAssist:
 
 Neos:
   Neos:
+    # Editor access: the backend module "AI-assistent" in the management section of the menu (the user section is not
+    # listed in the menu). Visible only with the module privilege UpAssist.Neos.Mcp:Module.AiAssistant (Policy.yaml):
+    # the role UpAssist.Neos.Mcp:EditorAccess and administrators.
+    modules:
+      management:
+        submodules:
+          aiassistant:
+            label: 'UpAssist.Neos.Mcp:EditorAccess:module.label'
+            controller: 'UpAssist\Neos\Mcp\EditorAccess\Controller\Module\AiAssistantController'
+            description: 'UpAssist.Neos.Mcp:EditorAccess:module.description'
+            icon: 'fas fa-robot'
+            mainStylesheet: 'Lite'
     Ui:
       resources:
         javascript:

@@ -14,7 +14,8 @@ use Neos\Flow\Annotations as Flow;
  *
  * @Flow\Entity
  * @ORM\Table(name="upassist_neos_mcp_refreshtoken", indexes={
- *     @ORM\Index(name="upassist_neos_mcp_refreshtoken_account", columns={"accountidentifier"})
+ *     @ORM\Index(name="upassist_neos_mcp_refreshtoken_account", columns={"accountidentifier"}),
+ *     @ORM\Index(name="upassist_neos_mcp_refreshtoken_accesstoken", columns={"accesstokenid"})
  * }, uniqueConstraints={
  *     @ORM\UniqueConstraint(name="upassist_neos_mcp_refreshtoken_tokenid", columns={"tokenid"})
  * })

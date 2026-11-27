@@ -35,6 +35,13 @@ class AccessTokenRepository implements AccessTokenRepositoryInterface
     protected $entityManager;
 
     /**
+     * Connection start to hand on to the next access token that is persisted, per "account|client" (see rotateFrom()).
+     *
+     * @var array<string, \DateTimeImmutable>
+     */
+    private array $rotatedFrom = [];
+
+    /**
      * @param ClientEntityInterface $clientEntity
      * @param \League\OAuth2\Server\Entities\ScopeEntityInterface[] $scopes
      * @param string|null $userIdentifier
@@ -52,19 +59,41 @@ class AccessTokenRepository implements AccessTokenRepositoryInterface
         return $token;
     }
 
+    /**
+     * Called by the refresh token grant: the access token that is issued next for the same account and client
+     * continues the connection of the old one, so that "connected since" survives refreshes.
+     */
+    public function rotateFrom(string $oldAccessTokenId): void
+    {
+        $old = $this->findRecord($oldAccessTokenId);
+        if ($old !== null && $old->getGrantedAt() !== null) {
+            $this->rotatedFrom[$old->getAccountIdentifier() . '|' . $old->getClientId()] = $old->getGrantedAt();
+        }
+    }
+
+    public function endRotation(): void
+    {
+        $this->rotatedFrom = [];
+    }
+
     public function persistNewAccessToken(AccessTokenEntityInterface $accessTokenEntity): void
     {
         $tokenId = (string)$accessTokenEntity->getIdentifier();
         if ($this->findRecord($tokenId) !== null) {
             throw UniqueTokenIdentifierConstraintViolationException::create();
         }
+        $account = (string)$accessTokenEntity->getUserIdentifier();
+        $clientId = (string)$accessTokenEntity->getClient()->getIdentifier();
+        $rotationKey = $account . '|' . $clientId;
         $record = new AccessTokenRecord(
             $tokenId,
-            (string)$accessTokenEntity->getUserIdentifier(),
-            (string)$accessTokenEntity->getClient()->getIdentifier(),
+            $account,
+            $clientId,
             array_map(static fn ($scope) => (string)$scope->getIdentifier(), $accessTokenEntity->getScopes()),
-            $accessTokenEntity->getExpiryDateTime()
+            $accessTokenEntity->getExpiryDateTime(),
+            $this->rotatedFrom[$rotationKey] ?? null
         );
+        unset($this->rotatedFrom[$rotationKey]);
         $this->entityManager->persist($record);
         $this->entityManager->flush();
     }
@@ -101,11 +130,30 @@ class AccessTokenRepository implements AccessTokenRepositoryInterface
      */
     public function revokeAllForAccount(string $accountIdentifier): int
     {
+        return $this->revokeMatching(['accountIdentifier' => $accountIdentifier]);
+    }
+
+    /**
+     * Revokes the connection of one account with one client: its access tokens, their refresh tokens and unused
+     * authorization codes. Other clients of the account, and other accounts, are untouched.
+     *
+     * @return int number of access tokens that were revoked
+     */
+    public function revokeForAccountAndClient(string $accountIdentifier, string $clientId): int
+    {
+        return $this->revokeMatching(['accountIdentifier' => $accountIdentifier, 'clientId' => $clientId]);
+    }
+
+    /**
+     * @param array<string, string> $criteria
+     */
+    private function revokeMatching(array $criteria): int
+    {
         $now = new \DateTimeImmutable();
         $revoked = 0;
         // Load and flip (no bulk UPDATE): keeps the unit of work consistent, and the number of tokens per account is small.
         foreach ([AccessTokenRecord::class, RefreshTokenRecord::class, AuthCodeRecord::class] as $recordClass) {
-            $records = $this->entityManager->getRepository($recordClass)->findBy(['accountIdentifier' => $accountIdentifier, 'revokedAt' => null]);
+            $records = $this->entityManager->getRepository($recordClass)->findBy($criteria + ['revokedAt' => null]);
             foreach ($records as $record) {
                 $record->revoke($now);
                 // Explicit change tracking (Flow): persist the changed entity again.

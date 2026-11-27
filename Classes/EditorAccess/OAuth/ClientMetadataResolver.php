@@ -88,6 +88,17 @@ class ClientMetadataResolver
     }
 
     /**
+     * The name of a client from the cache of already validated documents, or null. Never fetches anything: for lists
+     * in the backend, where a slow or failing remote host must not hold up the page.
+     */
+    public function cachedClientName(string $clientId): ?string
+    {
+        $cached = $this->cache?->get('cimd_' . sha1($clientId));
+        $name = is_array($cached) ? ($cached['client_name'] ?? null) : null;
+        return is_string($name) && trim($name) !== '' ? $name : null;
+    }
+
+    /**
      * @return string the (lowercase) host
      * @throws UnknownClient
      */

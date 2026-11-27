@@ -60,10 +60,20 @@ class AccessTokenRecord
     protected ?\DateTimeImmutable $lastUsedAt = null;
 
     /**
-     * @param list<string> $scopes
+     * When the connection (the first access token of this account and client, carried over on refresh) was
+     * established. Null only for rows that were written before this column existed.
+     *
+     * @ORM\Column(type="datetime_immutable", nullable=true)
      */
-    public function __construct(string $tokenId, string $accountIdentifier, string $clientId, array $scopes, \DateTimeImmutable $expiresAt)
+    protected ?\DateTimeImmutable $grantedAt = null;
+
+    /**
+     * @param list<string> $scopes
+     * @param \DateTimeImmutable|null $grantedAt when the connection began; now for a new connection
+     */
+    public function __construct(string $tokenId, string $accountIdentifier, string $clientId, array $scopes, \DateTimeImmutable $expiresAt, ?\DateTimeImmutable $grantedAt = null)
     {
+        $this->grantedAt = $grantedAt ?? new \DateTimeImmutable();
         $this->tokenId = $tokenId;
         $this->accountIdentifier = $accountIdentifier;
         $this->clientId = $clientId;
@@ -117,6 +127,11 @@ class AccessTokenRecord
     public function revoke(?\DateTimeImmutable $at = null): void
     {
         $this->revokedAt ??= $at ?? new \DateTimeImmutable();
+    }
+
+    public function getGrantedAt(): ?\DateTimeImmutable
+    {
+        return $this->grantedAt;
     }
 
     public function getLastUsedAt(): ?\DateTimeImmutable

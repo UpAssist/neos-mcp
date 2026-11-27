@@ -22,6 +22,18 @@ privilegeTargets:
     # it has a token (RFC 9728); its handleAction must never be public.
     'UpAssist.Neos.Mcp:EditorAccessPublic':
       matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\OAuthController->(metadata|token|revoke)Action()) || method(UpAssist\Neos\Mcp\EditorAccess\Controller\McpServerController->protectedResourceMetadataAction())'
+    # The administrator part of the backend module "AI-assistent". The module privilege (below) also covers these
+    # actions, so AiAssistantController checks this target explicitly and answers 403 without it.
+    'UpAssist.Neos.Mcp:AiAssistantAdmin':
+      matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\Module\AiAssistantController->(admin|adminRevoke)Action())'
+
+  # Backend module "AI-assistent" (Neos.Neos.modules.management.submodules.aiassistant). A ModulePrivilege is visibility in the
+  # menu plus access to every action of the module controller; granted to the role EditorAccess and to administrators
+  # (who need the module for the overview of all connections).
+  'Neos\Neos\Security\Authorization\Privilege\ModulePrivilege':
+    'UpAssist.Neos.Mcp:Module.AiAssistant':
+      label: 'Access to the AI assistant module'
+      matcher: 'management/aiassistant'
 
 roles:
   'Neos.Flow:Everybody':
@@ -30,6 +42,10 @@ roles:
         permission: GRANT
   'Neos.Neos:Administrator':
     privileges:
+      - privilegeTarget: 'UpAssist.Neos.Mcp:Module.AiAssistant'
+        permission: GRANT
+      - privilegeTarget: 'UpAssist.Neos.Mcp:AiAssistantAdmin'
+        permission: GRANT
       - privilegeTarget: 'UpAssist.Neos.Mcp:McpBridge'
         permission: GRANT
       - privilegeTarget: 'UpAssist.Neos.Mcp:EntityCrud'
@@ -43,4 +59,6 @@ roles:
     description: 'May connect Claude to Neos with their own account (Editor access).'
     privileges:
       - privilegeTarget: 'UpAssist.Neos.Mcp:EditorAccess'
+        permission: GRANT
+      - privilegeTarget: 'UpAssist.Neos.Mcp:Module.AiAssistant'
         permission: GRANT

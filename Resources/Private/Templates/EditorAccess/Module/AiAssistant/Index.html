@@ -1,0 +1,90 @@
+{namespace neos=Neos\Neos\ViewHelpers}
+<f:layout name="BackendSubModule" />
+
+<f:section name="subtitle">
+	<h2>{neos:backend.translate(id: 'module.title', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</h2>
+</f:section>
+
+<f:section name="content">
+	<div class="neos-row-fluid neos-module-container">
+		<f:if condition="{isAdministrator}">
+			<p>
+				<f:link.action action="admin" class="neos-button"><i class="fas fa-users"></i> {neos:backend.translate(id: 'module.admin.link', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</f:link.action>
+			</p>
+		</f:if>
+
+		<f:if condition="{status} == 'disabled'">
+			<f:then>
+				<div class="neos-notice neos-notice-info">
+					{neos:backend.translate(id: 'module.disabled', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}
+				</div>
+			</f:then>
+			<f:else if="{status} == 'misconfigured'">
+				<div class="neos-notice neos-notice-warning">
+					{neos:backend.translate(id: 'module.misconfigured', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}
+				</div>
+			</f:else>
+			<f:else>
+				<p>{neos:backend.translate(id: 'module.intro', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</p>
+
+				<legend>{neos:backend.translate(id: 'module.url.label', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</legend>
+				<div class="neos-control-group">
+					<input type="text" id="upassist-mcp-url" class="neos-span8" readonly="readonly" value="{connectorUrl}" onfocus="this.select()" />
+					<button type="button" class="neos-button" onclick="var i=document.getElementById('upassist-mcp-url');i.select();if(navigator.clipboard){navigator.clipboard.writeText(i.value);}else{document.execCommand('copy');}this.textContent=this.getAttribute('data-copied');" data-copied="{neos:backend.translate(id: 'module.url.copied', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}">{neos:backend.translate(id: 'module.url.copy', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</button>
+				</div>
+
+				<legend>{neos:backend.translate(id: 'module.desktop.title', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</legend>
+				<ol>
+					<li>{neos:backend.translate(id: 'module.desktop.step1', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</li>
+					<li>{neos:backend.translate(id: 'module.desktop.step2', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</li>
+					<li>{neos:backend.translate(id: 'module.desktop.step3', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</li>
+				</ol>
+
+				<legend>{neos:backend.translate(id: 'module.code.title', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</legend>
+				<ol>
+					<li>{neos:backend.translate(id: 'module.code.step1', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}<br /><code>{neos:backend.translate(id: 'module.code.command', arguments: {0: connectorUrl}, source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</code></li>
+					<li>{neos:backend.translate(id: 'module.code.step2', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</li>
+					<li>{neos:backend.translate(id: 'module.code.step3', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</li>
+				</ol>
+
+				<div class="neos-notice neos-notice-info">
+					{neos:backend.translate(id: 'module.owner', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}
+				</div>
+			</f:else>
+		</f:if>
+
+		<legend>{neos:backend.translate(id: 'module.connections.title', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</legend>
+		<f:if condition="{connections}">
+			<f:then>
+				<table class="neos-table">
+					<thead>
+						<tr>
+							<th>{neos:backend.translate(id: 'module.connections.client', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</th>
+							<th>{neos:backend.translate(id: 'module.connections.since', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</th>
+							<th>{neos:backend.translate(id: 'module.connections.lastUsed', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</th>
+							<th>&nbsp;</th>
+						</tr>
+					</thead>
+					<tbody>
+						<f:for each="{connections}" as="connection">
+							<tr>
+								<td>{connection.clientName}</td>
+								<td><f:render partial="EditorAccess/Module/Date" arguments="{date: connection.since}" /></td>
+								<td><f:render partial="EditorAccess/Module/Date" arguments="{date: connection.lastUsed}" /></td>
+								<td class="neos-action">
+									<f:form action="revoke" method="post">
+										<f:form.hidden name="clientId" value="{connection.clientId}" />
+										<button type="submit" class="neos-button neos-button-danger"><i class="fas fa-trash icon-white"></i> {neos:backend.translate(id: 'module.connections.revoke', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</button>
+									</f:form>
+								</td>
+							</tr>
+						</f:for>
+					</tbody>
+				</table>
+			</f:then>
+			<f:else>
+				<p>{neos:backend.translate(id: 'module.connections.none', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</p>
+			</f:else>
+		</f:if>
+	</div>
+</f:section>

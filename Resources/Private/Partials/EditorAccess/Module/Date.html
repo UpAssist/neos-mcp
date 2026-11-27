@@ -1,0 +1,1 @@
+{namespace neos=Neos\Neos\ViewHelpers}<f:if condition="{date}"><f:then><f:format.date format="{neos:backend.translate(id: 'module.dateFormat', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}">{date}</f:format.date></f:then><f:else>&ndash;</f:else></f:if>

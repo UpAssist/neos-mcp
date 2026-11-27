@@ -111,6 +111,31 @@ class TokenRepositoryTest extends FunctionalTestCase
     /**
      * @test
      */
+    public function revokeForAccountAndClientOnlyTouchesThatConnection(): void
+    {
+        $other = 'https://claude.ai/oauth/other-client';
+        $this->persistAccessToken('at-a1', 'account-a');
+        $this->persistAccessToken('at-a2', 'account-a');
+        $this->persistAccessToken('at-ao', 'account-a', '+1 hour', $other);
+        $this->persistAccessToken('at-b1', 'account-b');
+        $this->persistRefreshToken('rt-a1', 'at-a1', 'account-a');
+        $this->persistRefreshToken('rt-b1', 'at-b1', 'account-b');
+
+        self::assertSame(2, $this->accessTokens->revokeForAccountAndClient('account-a', self::CLIENT_ID));
+
+        self::assertTrue($this->accessTokens->isAccessTokenRevoked('at-a1'));
+        self::assertTrue($this->accessTokens->isAccessTokenRevoked('at-a2'));
+        self::assertTrue($this->refreshTokens->isRefreshTokenRevoked('rt-a1'));
+        self::assertFalse($this->accessTokens->isAccessTokenRevoked('at-ao'), 'other client of the same account');
+        self::assertFalse($this->accessTokens->isAccessTokenRevoked('at-b1'), 'same client, other account');
+        self::assertFalse($this->refreshTokens->isRefreshTokenRevoked('rt-b1'));
+        self::assertSame(0, $this->accessTokens->revokeForAccountAndClient('account-a', self::CLIENT_ID), 'idempotent');
+        self::assertSame([$other], array_keys($this->accessTokens->findActiveGroupedByClient('account-a')));
+    }
+
+    /**
+     * @test
+     */
     public function testExpiredTokenIsNotActive(): void
     {
         $this->persistAccessToken('at-live', 'account-a', '+1 hour');
@@ -322,6 +347,14 @@ class TokenRepositoryTest extends FunctionalTestCase
         self::assertFalse($this->accessTokens->isAccessTokenRevoked($claims['jti']));
         self::assertStringNotContainsString($first['access_token'], json_encode($this->accessTokens->findRecord($claims['jti'])->getTokenId()));
 
+        // "Connected since" survives a refresh: move the first token's start into the past and compare after rotation.
+        $firstRecord = $this->accessTokens->findRecord($claims['jti']);
+        $start = new \DateTimeImmutable('-3 days 12:00:00');
+        ObjectAccess::setProperty($firstRecord, 'grantedAt', $start, true);
+        $entityManager = $this->objectManager->get(\Doctrine\ORM\EntityManagerInterface::class);
+        $entityManager->persist($firstRecord);
+        $entityManager->flush();
+
         // Refresh rotates: the old refresh token and access token stop working, the new ones work.
         $second = json_decode((string)$server->respondToAccessTokenRequest($tokenRequest([
             'grant_type' => 'refresh_token',
@@ -330,6 +363,14 @@ class TokenRepositoryTest extends FunctionalTestCase
         ]), new Response())->getBody(), true);
         self::assertNotSame($first['refresh_token'], $second['refresh_token']);
         self::assertTrue($this->accessTokens->isAccessTokenRevoked($claims['jti']));
+        $secondJwt = explode('.', $second['access_token']);
+        $secondClaims = json_decode((string)base64_decode(strtr($secondJwt[1], '-_', '+/')), true);
+        $entityManager->clear();
+        self::assertSame(
+            $start->format('Y-m-d H:i:s'),
+            $this->accessTokens->findRecord($secondClaims['jti'])->getGrantedAt()->format('Y-m-d H:i:s'),
+            'the refreshed access token continues the connection of the old one'
+        );
 
         try {
             $server->respondToAccessTokenRequest($tokenRequest([
