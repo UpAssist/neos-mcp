@@ -13,6 +13,7 @@
 			</p>
 		</f:if>
 
+		<f:if condition="{hasEditorAccess}">
 		<f:if condition="{status} == 'disabled'">
 			<f:then>
 				<div class="neos-notice neos-notice-info">
@@ -26,6 +27,7 @@
 			</f:else>
 			<f:else>
 				<p>{neos:backend.translate(id: 'module.intro', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</p>
+				<p>{neos:backend.translate(id: 'module.review', arguments: {0: aiWorkspaceTitle}, source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</p>
 
 				<legend>{neos:backend.translate(id: 'module.url.label', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</legend>
 				<div class="neos-control-group">
@@ -85,6 +87,7 @@
 			<f:else>
 				<p>{neos:backend.translate(id: 'module.connections.none', source: 'EditorAccess', package: 'UpAssist.Neos.Mcp')}</p>
 			</f:else>
+		</f:if>
 		</f:if>
 	</div>
 </f:section>

@@ -141,6 +141,9 @@ class AiAssistantModuleTest extends OAuthFlowTestCase
         self::assertStringContainsString('claude mcp add --transport http', $html);
         self::assertStringContainsString('Owner', $html);
         self::assertStringContainsString('AI-assistent', $html);
+        // where the editor reviews the AI changes (Neos 8: the Workspaces module, not switching workspaces)
+        self::assertStringContainsString('Beheer → Werkruimten (Workspaces) → &quot;AI – Eva Editor&quot; → Herziening (Review)', $html);
+        self::assertStringContainsString('niet als je eigen doel-workspace', $html);
         // client name from the cached metadata document, escaped
         self::assertStringContainsString('Claude &lt;i&gt;Desktop&lt;/i&gt;', $html);
         self::assertStringNotContainsString('<i>Desktop</i>', $html);
@@ -328,6 +331,46 @@ class AiAssistantModuleTest extends OAuthFlowTestCase
         $this->login('editor');
         $settings = $this->originalSettings;
         $settings['oauth']['privateKey'] = '';
+        $this->useSettings($settings);
+
+        $response = $this->page();
+        $html = (string)$response->getBody();
+
+        self::assertSame(200, $response->getStatusCode(), substr($html, 0, 1500));
+        self::assertStringContainsString('niet volledig ingesteld', $html);
+        self::assertStringNotContainsString('https://neos.test/neos/mcp/server', $html);
+    }
+
+    /**
+     * @test
+     */
+    public function testAdministratorWithoutRoleSeesNoConnectSectionAndNoOwnConnections(): void
+    {
+        $this->seed('at-admin', 'admin');
+        $this->login('admin');
+
+        $response = $this->page();
+        $html = (string)$response->getBody();
+
+        self::assertSame(200, $response->getStatusCode(), substr($html, 0, 1500));
+        // the overview of all connections stays reachable
+        self::assertStringContainsString('Alle verbindingen', $html);
+        // but no connector URL, no instructions and no "Your connections"
+        self::assertStringNotContainsString('https://neos.test/neos/mcp/server', $html);
+        self::assertStringNotContainsString('claude mcp add', $html);
+        self::assertStringNotContainsString('Je verbindingen', $html);
+        self::assertStringNotContainsString('Intrekken', $html);
+    }
+
+    /**
+     * @test
+     */
+    public function testUnusableKeyShowsMisconfiguredNotice(): void
+    {
+        $this->login('editor');
+        $settings = $this->originalSettings;
+        // the public key in the private slot: present, but not usable
+        $settings['oauth']['privateKey'] = $settings['oauth']['publicKey'];
         $this->useSettings($settings);
 
         $response = $this->page();

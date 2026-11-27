@@ -20,12 +20,15 @@ use UpAssist\Neos\Mcp\EditorAccess\EditorAccessMisconfigured;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\ClientMetadataResolver;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Domain\AccessTokenRecord;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\AccessTokenRepository;
+use UpAssist\Neos\Mcp\EditorAccess\Security\EditorAccessPermission;
+use UpAssist\Neos\Mcp\Service\AiWorkspaceService;
 
 /**
  * Backend module "AI-assistent" (management/aiassistant) of Editor access.
  *
  * Editors with the role UpAssist.Neos.Mcp:EditorAccess see the connector URL with instructions and their own
- * connections, and can revoke them. Administrators additionally see and revoke the connections of all users.
+ * connections, and can revoke them. Administrators additionally see and revoke the connections of all users; an
+ * administrator without the role sees only the link to that overview (they cannot connect themselves).
  *
  * Access: the module privilege `UpAssist.Neos.Mcp:Module.AiAssistant` covers every action of this controller, so the
  * administrator-only actions check their own privilege target (`UpAssist.Neos.Mcp:AiAssistantAdmin`) explicitly.
@@ -84,6 +87,18 @@ class AiAssistantController extends AbstractModuleController
 
     /**
      * @Flow\Inject
+     * @var EditorAccessPermission
+     */
+    protected $editorAccessPermission;
+
+    /**
+     * @Flow\Inject
+     * @var AiWorkspaceService
+     */
+    protected $aiWorkspaceService;
+
+    /**
+     * @Flow\Inject
      * @var Translator
      */
     protected $translator;
@@ -93,11 +108,15 @@ class AiAssistantController extends AbstractModuleController
      */
     public function indexAction(): void
     {
+        $hasEditorAccess = $this->hasEditorAccess();
         $this->view->assignMultiple([
             'status' => $this->status(),
             'connectorUrl' => $this->configuration->resourceUrl(),
-            'connections' => $this->connections($this->ownAccountIdentifier()),
+            // administrators without the role EditorAccess cannot connect: no connect section, no own connections
+            'hasEditorAccess' => $hasEditorAccess,
+            'connections' => $hasEditorAccess ? $this->connections($this->ownAccountIdentifier()) : [],
             'isAdministrator' => $this->isAdministrator(),
+            'aiWorkspaceTitle' => $this->aiWorkspaceTitle(),
         ]);
     }
 
@@ -157,7 +176,7 @@ class AiAssistantController extends AbstractModuleController
             return 'disabled';
         }
         try {
-            $this->configuration->assertComplete();
+            $this->configuration->assertReady();
         } catch (EditorAccessMisconfigured) {
             return 'misconfigured';
         }
@@ -171,6 +190,25 @@ class AiAssistantController extends AbstractModuleController
             throw new AccessDeniedException('No Neos backend account', 1764250001);
         }
         return $account->getAccountIdentifier();
+    }
+
+    /**
+     * The same decision as the authorize screen: the privilege target EditorAccess for the roles of the backend account.
+     */
+    private function hasEditorAccess(): bool
+    {
+        $account = $this->securityContext->getAccountByAuthenticationProviderName(self::BACKEND_PROVIDER);
+        return $account instanceof Account && $this->editorAccessPermission->isGrantedTo($account);
+    }
+
+    /**
+     * The title the Workspaces module lists the user's AI workspace under (also before it exists).
+     */
+    private function aiWorkspaceTitle(): string
+    {
+        $account = $this->securityContext->getAccountByAuthenticationProviderName(self::BACKEND_PROVIDER);
+        $user = $account instanceof Account ? $this->partyService->getAssignedPartyOfAccount($account) : null;
+        return $user instanceof User ? $this->aiWorkspaceService->workspaceTitleFor($user) : 'AI';
     }
 
     private function isAdministrator(): bool
