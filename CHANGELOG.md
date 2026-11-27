@@ -14,7 +14,14 @@ Not tagged yet: 1.4.0 ships together with 2.6.0 (Neos 9).
 * new requirements: PHP `^8.2`, `mcp/sdk` `0.10.*`, `league/oauth2-server` `^8.5`; run `./flow doctrine:migrate` (OAuth token tables)
 * CI runs on PHP 8.2; pull request template with the 1.x / main parity check
 
+### Changes that can affect existing sites
+
+* The `nodeMutated` signal moved from `McpBridgeController::nodeMutated` to `ContentWriteService::nodeMutated` (same arguments): every write, through the REST API or Editor access, now goes through `ContentWriteService`. A site that connects its own slot to the old signal must connect it to `UpAssist\Neos\Mcp\Service\Content\ContentWriteService`, `nodeMutated` instead.
+* `composer.json` now requires `ext-curl` and `ext-openssl`.
+
 ### Known limitations
+
+* Flow's session lock is a file lock on one machine: with several web servers the consent step needs sticky sessions or a shared session/lock backend.
 
 * The functional tests run on Flow's in-memory SQLite. The MySQL migrations were applied with `./flow doctrine:migrate` on the Neos 8 dev install (MariaDB/MySQL). The PostgreSQL migrations are hand-written and have not been run.
 * The `invalid_grant` mapping depends on the hint strings of `league/oauth2-server`; re-run `TokenFlowTest` after upgrading it.

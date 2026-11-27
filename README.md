@@ -546,6 +546,20 @@ NEOS_MCP_OAUTH_ENCRYPTION_KEY=...
 
 A private key **file** must be readable by its owner only (`0600`); `0640` and `0644` are rejected. If the web server user is not the owner (PHP-FPM user differs from the deploy user), put the PEM itself in the environment variable instead (a value starting with `-----BEGIN` is used as inline PEM). Keep both keys out of version control.
 
+**Release-based deploys (Deployer and the like):** without `--path` the keys go to `Data/Persistent/UpAssist.Neos.Mcp/` of the current release (`releases/N/...`), and a later deploy removes them. Generate them into the shared directory (`--path=/var/www/<site>/shared/Data/Persistent/UpAssist.Neos.Mcp`) or put them inline in `.env`. `mcp:generateKeys` warns, and `mcp:checkEditorAccess` reports `FAIL`, for a key path that contains `/releases/`.
+
+**Inline PEM in `.env`:** a PEM has several lines. Put the whole value in double quotes, with the real line breaks (most `.env` loaders, including the one Flow uses in Bedrock-style setups, keep them inside double quotes):
+
+```env
+NEOS_MCP_OAUTH_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----
+MIIEvQIBADANBgkqhkiG9w0BAQEFAASC...
+-----END PRIVATE KEY-----"
+```
+
+A value with a literal `\n` instead of line breaks is rejected (`503`, and `mcp:checkEditorAccess` says why). If your `.env` loader cannot do multi-line values, use key files in the shared directory instead.
+
+The keys are checked before every request: the private key must be an RSA private key, the public key its RSA public key (not swapped, the same pair), and the encryption key the Defuse key `mcp:generateKeys` prints (or a password of at least 32 characters). Anything else answers `503` and never `500`.
+
 ### 2. Settings
 
 ```yaml
@@ -565,7 +579,9 @@ UpAssist:
           allowLoopbackRedirects: true   # http://localhost:<port>/callback and http://127.0.0.1:<port>/callback (Claude Code)
 ```
 
-While `enabled` is `false` the endpoints answer `404`; with `enabled: true` but missing keys or `resourceUrl` they answer `503`. Scopes are `neos:read`, `neos:write` and `neos:publish`; PKCE (`S256` only) is required and there are no client secrets (`token_endpoint_auth_methods_supported: ["none"]`).
+`resourceUrl` must be `https://<host>/neos/mcp/server`: port 443, exactly that path, no user info, query or fragment.
+
+While `enabled` is `false` the endpoints answer `404`; with `enabled: true` but missing or unusable keys or an invalid `resourceUrl` they answer `503` with the names of the settings (`{"error":"editor_access_misconfigured","missing":[...]}`); the system log and `mcp:checkEditorAccess` say what is wrong with them. Scopes are `neos:read`, `neos:write` and `neos:publish`; PKCE (`S256` only) is required and there are no client secrets (`token_endpoint_auth_methods_supported: ["none"]`).
 
 ### 3. Server
 
@@ -575,6 +591,17 @@ While `enabled` is `false` the endpoints answer `404`; with `enabled: true` but 
 - **Request size:** limit request bodies for `/neos/mcp/server` to about 4 MiB at the web server (nginx: `client_max_body_size 4m;`, Apache: `LimitRequestBody 4194304`).
 - **Reverse proxy:** the `Host` header that reaches Neos must be the public host of `resourceUrl`, otherwise the endpoint answers `403`.
 - If another global authentication provider has its own entry point, it can replace the `401` challenge Claude needs to start the login. Check this with `mcp:checkEditorAccess`.
+- **Dotfile rules:** many server configurations deny every path that starts with a dot (`location ~ /\. { deny all; }`, also in Plesk's default nginx settings). That blocks `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`, and Claude cannot start the login. Allow them before the deny rule, for example in nginx (Plesk: *Apache & nginx Settings → Additional nginx directives*):
+
+  ```nginx
+  location ^~ /.well-known/oauth- {
+      try_files $uri /index.php?$args;
+  }
+  ```
+
+  In Apache, a `RewriteRule` or `<FilesMatch>` that denies dotfiles needs an exception for `^\.well-known/oauth-`.
+- **Several web servers:** the consent step keeps the pending authorization in the Neos session, and Flow's session lock is a file lock on one machine. Behind a load balancer use sticky sessions for `/neos/mcp/oauth/authorize` and `/neos/login`, or a session and lock backend that all servers share.
+- Failed OAuth requests are logged in the system log (`Data/Logs/System.log`): rejected clients with the host of their `client_id` and the reason (warning), error pages and token-endpoint errors (info). Codes, tokens and keys are never logged. The client metadata is fetched with the `User-Agent` `UpAssist.Neos.Mcp/<version>`.
 
 ### 4. Give editors the role
 
@@ -582,7 +609,7 @@ While `enabled` is `false` the endpoints answer `404`; with `enabled: true` but 
 ./flow user:addrole <username> UpAssist.Neos.Mcp:EditorAccess
 ```
 
-Only users with the role `UpAssist.Neos.Mcp:EditorAccess` can connect. They find the connector URL, a short manual for claude.ai, Claude Desktop and Claude Code, and their own connections (with a revoke button) in the backend module **AI-assistent** under *Beheer* (`management/aiassistant`). Administrators also see an overview of all connections there and can revoke them.
+Only users with the role `UpAssist.Neos.Mcp:EditorAccess` can connect. They find the connector URL, a short manual for claude.ai, Claude Desktop and Claude Code, and their own connections (with a revoke button) in the backend module **AI-assistent** under *Beheer* (`management/aiassistant`). Administrators also see an overview of all connections there and can revoke them; an administrator without the role sees only that overview (no connector URL, no own connections). When the role is removed or the account is deactivated, the access tokens stop working at once and refreshing fails with `invalid_grant`.
 
 ### 5. Check the setup
 
@@ -595,7 +622,8 @@ Pass the base URL with `--url`; without it the `resourceUrl` setting is used. Th
 ### What the assistant does in Editor access
 
 - All changes go to a private **AI workspace** per user, named `mcp-<hash>` (`AI – <full name>`), based on `live` and owned by the user. Other editors and administrators cannot open it.
-- The editor reviews the changes in the Neos UI by switching to that workspace. The assistant publishes only when the editor explicitly asks for it (`neos_publish_changes`, scope `neos:publish`); it publishes the AI workspace only. If the editor changed the same node in another workspace, whoever publishes last wins.
+- The editor reviews the changes in the Workspaces module: **Beheer → Werkruimten** (*Management → Workspaces*) → `AI – <full name>` → **Herziening** (*Review*). There each change can be published or discarded. In Neos 8 the editor should **not** select the AI workspace as their own target workspace in the content module: their own publishes would then go into the AI workspace instead of live. Publishing to live from there needs Neos' own privilege to publish to live (a Restricted Editor can review and discard, not publish).
+- The assistant publishes only when the editor explicitly asks for it (`neos_publish_changes`, scope `neos:publish`); it publishes the AI workspace only. If the editor changed the same node in another workspace, whoever publishes last wins.
 - There are no preview links in Editor access, and the tools have no `workspace` argument.
 
 Tools in Editor access:
@@ -603,11 +631,15 @@ Tools in Editor access:
 | Scope | Tools |
 |---|---|
 | `neos:read` | `neos_get_site_context`, `neos_list_sites`, `neos_list_pages`, `neos_get_page_content`, `neos_get_document_properties`, `neos_list_node_types`, `neos_list_pending_changes`, `neos_list_assets`, `neos_list_asset_tags` |
-| `neos:write` | `neos_create_content_node`, `neos_update_node_property`, `neos_delete_node`, `neos_create_document_node`, `neos_move_node`, `neos_create_node_variant`, `neos_upload_asset` (base64 or a public https URL; no local file paths) |
+| `neos:write` | `neos_create_content_node`, `neos_update_node_property`, `neos_delete_node`, `neos_create_document_node`, `neos_move_node`, `neos_create_node_variant`, `neos_upload_asset` (base64 up to about 3 MiB, or a public https URL up to 20 MiB; no local file paths) |
 | `neos:publish` | `neos_publish_changes` |
 | entity tools | `neos_entity_*`, only with `editorAccess.tools.entityCrud: true` and a role that grants `UpAssist.Neos.Mcp:EntityCrud` |
 
 Not offered: `neos_setup_workspace`, `neos_get_preview_url` and `neos_restart`.
+
+`neos_publish_changes` also follows Neos' own rules: without the privilege to publish to live (for example a Restricted Editor) it is refused, even with the `neos:publish` scope.
+
+Uploaded assets are not workspace content: `neos_upload_asset` puts the file into the shared Media Manager at once, where other editors see it and its resource URL is public, also before anything is published. Missing tags and asset collections are created for the whole site.
 
 ## Architecture
 

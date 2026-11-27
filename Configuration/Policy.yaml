@@ -19,7 +19,8 @@ privilegeTargets:
     # Public: Neos.Neos:AllControllerActions covers every controller action, so public endpoints need an explicit grant.
     # token and revoke are called by Claude without a session (the code with PKCE, or the token, is the credential);
     # they must never be in EditorAccessLogin. McpServerController's protectedResourceMetadata is read by Claude before
-    # it has a token (RFC 9728); its handleAction must never be public.
+    # it has a token (RFC 9728); its handleAction must never be public. DiagnosticsController's echoAuth tells
+    # mcp:checkEditorAccess whether the Authorization header reaches PHP (it only answers true/false, never the value).
     'UpAssist.Neos.Mcp:EditorAccessPublic':
       matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\OAuthController->(metadata|token|revoke)Action()) || method(UpAssist\Neos\Mcp\EditorAccess\Controller\McpServerController->protectedResourceMetadataAction()) || method(UpAssist\Neos\Mcp\EditorAccess\Controller\DiagnosticsController->echoAuthAction())'
     # The administrator part of the backend module "AI-assistent". The module privilege (below) also covers these
