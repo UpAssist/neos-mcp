@@ -92,7 +92,20 @@ class EditorAccessConfigurationTest extends UnitTestCase
             'http' => ['http://www.rwv.nl/neos/mcp/server'],
             'port' => ['https://x:8443/neos/mcp/server'],
             'garbage' => ['not a url'],
+            'other path' => ['https://www.rwv.nl/mcp'],
+            'trailing slash' => ['https://www.rwv.nl/neos/mcp/server/'],
+            'no path' => ['https://www.rwv.nl'],
+            'userinfo' => ['https://user:pass@www.rwv.nl/neos/mcp/server'],
+            'user only' => ['https://user@www.rwv.nl/neos/mcp/server'],
+            'query' => ['https://www.rwv.nl/neos/mcp/server?x=1'],
+            'empty query' => ['https://www.rwv.nl/neos/mcp/server?'],
+            'fragment' => ['https://www.rwv.nl/neos/mcp/server#x'],
         ];
+    }
+
+    public function testAcceptsTheMcpServerPathOnPort443(): void
+    {
+        self::assertTrue(EditorAccessConfiguration::fromSettings($this->complete(['resourceUrl' => 'https://www.rwv.nl/neos/mcp/server']))->hasValidResourceUrl());
     }
 
     public function testDefaults(): void

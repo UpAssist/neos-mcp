@@ -39,12 +39,34 @@ final class EditorAccessChecker
         if (!$configuration->isEnabled()) {
             $add('FAIL', 'Configuration: editor access is disabled (UpAssist.Neos.Mcp.editorAccess.enabled is not true)');
         } else {
+            if ($configuration->resourceUrl() !== '' && !$configuration->hasValidResourceUrl()) {
+                $add('FAIL', sprintf(
+                    'resourceUrl: must be https://<host>%s (port 443, no user info, query or fragment), not %s',
+                    EditorAccessConfiguration::RESOURCE_PATH,
+                    $configuration->resourceUrl()
+                ));
+            }
             try {
-                $configuration->assertComplete();
+                $configuration->assertReady();
                 $configurationOk = true;
-                $add('OK', 'Configuration: complete (resourceUrl, oauth.privateKey, oauth.publicKey, oauth.encryptionKey)');
+                $add('OK', 'Configuration: complete, and the keys are usable (resourceUrl, oauth.privateKey, oauth.publicKey, oauth.encryptionKey)');
             } catch (EditorAccessMisconfigured $exception) {
+                $reasons = $exception->getReasons();
                 $add('FAIL', 'Configuration: missing or invalid: ' . implode(', ', $exception->getMissingKeys()));
+                foreach ($exception->getMissingKeys() as $key) {
+                    if (isset($reasons[$key])) {
+                        $add('FAIL', sprintf('  %s: %s', $key, $reasons[$key]));
+                    }
+                }
+            }
+            foreach (['oauth.privateKey' => $configuration->privateKey(), 'oauth.publicKey' => $configuration->publicKey()] as $key => $setting) {
+                if ($setting !== '' && !str_starts_with($setting, '-----BEGIN') && str_contains($setting, '/releases/')) {
+                    $add('FAIL', sprintf(
+                        '%s: the key file is inside a release directory (%s); the next deploy removes it and every connection breaks. Use a shared directory (Deployer: shared/Data/...) or inline PEM.',
+                        $key,
+                        $setting
+                    ));
+                }
             }
         }
 

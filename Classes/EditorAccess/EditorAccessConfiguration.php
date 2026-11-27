@@ -13,6 +13,8 @@ use Neos\Flow\Annotations as Flow;
  */
 class EditorAccessConfiguration
 {
+    public const RESOURCE_PATH = '/neos/mcp/server';
+
     /**
      * @var array<string, mixed>
      */
@@ -63,6 +65,17 @@ class EditorAccessConfiguration
         if ($missing !== []) {
             throw new EditorAccessMisconfigured($missing);
         }
+    }
+
+    /**
+     * Complete AND usable: the keys parse and belong together (see EditorAccessReadiness). What every entry point of
+     * Editor access checks before it does anything, so that unusable keys give a 503 and never a 500.
+     *
+     * @throws EditorAccessMisconfigured
+     */
+    public function assertReady(): void
+    {
+        EditorAccessReadiness::assertReady($this);
     }
 
     public function resourceUrl(): string
@@ -135,9 +148,10 @@ class EditorAccessConfiguration
     }
 
     /**
-     * Claude only connects over HTTPS on port 443.
+     * `https://<host>/neos/mcp/server`: Claude only connects over HTTPS on port 443, the path is the route of the MCP
+     * server, and no userinfo, query or fragment (the URL is the OAuth resource identifier, RFC 9728/RFC 8707).
      */
-    private function hasValidResourceUrl(): bool
+    public function hasValidResourceUrl(): bool
     {
         $url = $this->resourceUrl();
         if ($url === '') {
@@ -147,7 +161,11 @@ class EditorAccessConfiguration
         return is_array($parts)
             && ($parts['scheme'] ?? '') === 'https'
             && ($parts['host'] ?? '') !== ''
-            && !isset($parts['port']);
+            && !isset($parts['port'])
+            && !isset($parts['user']) && !isset($parts['pass'])
+            && !isset($parts['query']) && !isset($parts['fragment'])
+            && !str_contains($url, '?') && !str_contains($url, '#')
+            && ($parts['path'] ?? '') === self::RESOURCE_PATH;
     }
 
     /**

@@ -10,6 +10,7 @@ use Neos\Flow\Security\Authentication\Token\BearerToken;
 use Neos\Flow\Security\Authentication\TokenInterface;
 use Neos\Flow\Security\Exception\UnsupportedAuthenticationTokenException;
 use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
+use UpAssist\Neos\Mcp\EditorAccess\EditorAccessMisconfigured;
 
 /**
  * Authentication provider `UpAssist.Neos.Mcp:EditorAccess`: authenticates the Bearer access token of an MCP request as
@@ -62,8 +63,13 @@ class EditorAccessTokenProvider extends AbstractProvider
         }
 
         try {
+            $this->configuration->assertReady();
             $verified = $this->accessTokenVerifier->verify($bearer);
         } catch (InvalidAccessToken) {
+            $authenticationToken->setAuthenticationStatus(TokenInterface::WRONG_CREDENTIALS);
+            return;
+        } catch (EditorAccessMisconfigured) {
+            // fail closed: the entry point (McpEndpoint::challenge) then answers 503, never a 500
             $authenticationToken->setAuthenticationStatus(TokenInterface::WRONG_CREDENTIALS);
             return;
         }

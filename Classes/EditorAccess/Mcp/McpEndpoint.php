@@ -228,7 +228,7 @@ class McpEndpoint
             return new Response(404, ['Content-Type' => 'text/plain; charset=utf-8'], 'Not Found');
         }
         try {
-            $this->configuration->assertComplete();
+            $this->configuration->assertReady();
             return $callback();
         } catch (EditorAccessMisconfigured $exception) {
             return new Response(503, ['Content-Type' => 'application/json'], json_encode([

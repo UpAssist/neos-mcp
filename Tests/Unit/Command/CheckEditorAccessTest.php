@@ -15,12 +15,18 @@ use UpAssist\Neos\Mcp\EditorAccess\OAuth\ClientMetadataFetchFailed;
 
 class CheckEditorAccessTest extends UnitTestCase
 {
+    private const FIXTURES = __DIR__ . '/../../Fixtures/Keys/';
+
     private function configuration(array $override = []): EditorAccessConfiguration
     {
         return EditorAccessConfiguration::fromSettings(array_replace_recursive([
             'enabled' => true,
             'resourceUrl' => 'https://www.rwv.nl/neos/mcp/server',
-            'oauth' => ['privateKey' => 'p', 'publicKey' => 'q', 'encryptionKey' => 'e'],
+            'oauth' => [
+                'privateKey' => trim((string)file_get_contents(self::FIXTURES . 'private.key')),
+                'publicKey' => trim((string)file_get_contents(self::FIXTURES . 'public.key')),
+                'encryptionKey' => 'an-encryption-password-of-at-least-32-characters',
+            ],
         ], $override));
     }
 
@@ -161,5 +167,51 @@ class CheckEditorAccessTest extends UnitTestCase
         (new EditorAccessChecker())->check($this->configuration(), $this->client($this->greenResponses(), $seen), 'https://staging.example.com');
         self::assertSame('staging.example.com', $seen[0]->getUri()->getHost());
         self::assertSame('www.rwv.nl', $seen[0]->getHeaderLine('Host'));
+    }
+
+    public function testKeyFileInsideAReleaseDirectoryFails(): void
+    {
+        $configuration = $this->configuration(['oauth' => [
+            // the public key file is not mode-checked, so this path stays "usable" until the next deploy
+            'publicKey' => '/var/www/site/releases/42/Data/Persistent/UpAssist.Neos.Mcp/public.key',
+        ]]);
+
+        $report = (new EditorAccessChecker())->check($configuration, $this->client($this->greenResponses()));
+
+        self::assertFalse($report['ok']);
+        $lines = array_values(array_filter($report['lines'], static fn (string $line): bool => str_starts_with($line, 'FAIL oauth.publicKey: the key file is inside a release directory')));
+        self::assertCount(1, $lines, implode("\n", $report['lines']));
+        self::assertStringContainsString('shared', $lines[0]);
+    }
+
+    public function testInlineKeysAreNeverReportedAsReleasePaths(): void
+    {
+        $report = (new EditorAccessChecker())->check($this->configuration(), $this->client($this->greenResponses()));
+
+        foreach ($report['lines'] as $line) {
+            self::assertStringNotContainsString('release directory', $line);
+        }
+    }
+
+    public function testResourceUrlWithAnotherPathFails(): void
+    {
+        $report = (new EditorAccessChecker())->check(
+            $this->configuration(['resourceUrl' => 'https://www.rwv.nl/neos/mcp/server?x=1']),
+            $this->client($this->greenResponses())
+        );
+
+        self::assertFalse($report['ok']);
+        self::assertContains('FAIL resourceUrl: must be https://<host>/neos/mcp/server (port 443, no user info, query or fragment), not https://www.rwv.nl/neos/mcp/server?x=1', $report['lines'], implode("\n", $report['lines']));
+    }
+
+    public function testShortEncryptionKeyFails(): void
+    {
+        $report = (new EditorAccessChecker())->check(
+            $this->configuration(['oauth' => ['encryptionKey' => 'short']]),
+            $this->client($this->greenResponses())
+        );
+
+        self::assertFalse($report['ok']);
+        self::assertContains('FAIL Configuration: missing or invalid: oauth.encryptionKey', $report['lines'], implode("\n", $report['lines']));
     }
 }

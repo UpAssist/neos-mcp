@@ -42,6 +42,14 @@
                 <source>This connection request is invalid or has expired. Start connecting again from Claude.</source>
                 <target>Deze koppelingsaanvraag is ongeldig of verlopen. Start het koppelen opnieuw vanuit Claude.</target>
             </trans-unit>
+            <trans-unit id="unavailable.title" xml:space="preserve">
+                <source>Temporarily unavailable</source>
+                <target>Tijdelijk niet beschikbaar</target>
+            </trans-unit>
+            <trans-unit id="unavailable.text" xml:space="preserve">
+                <source>The AI assistant cannot be connected right now because Editor access is not set up correctly on this site. Ask your administrator to run ./flow mcp:checkEditorAccess.</source>
+                <target>De AI-assistent kan nu niet gekoppeld worden, omdat redacteurtoegang op deze site niet goed is ingesteld. Vraag je beheerder om ./flow mcp:checkEditorAccess uit te voeren.</target>
+            </trans-unit>
             <trans-unit id="mcp.instructions" xml:space="preserve">
                 <source>This is editor access to Neos for {0} (roles: {1}). Changes go to the AI workspace '{2}'. The editor reviews them in the Neos UI by switching to that workspace. Only publish when the user explicitly asks for it.</source>
                 <target>Dit is redacteurtoegang tot Neos voor {0} (rollen: {1}). Wijzigingen komen in de AI-workspace '{2}'. De redacteur bekijkt ze in de Neos UI door naar die workspace te wisselen. Publiceer alleen als de gebruiker daar expliciet om vraagt.</target>

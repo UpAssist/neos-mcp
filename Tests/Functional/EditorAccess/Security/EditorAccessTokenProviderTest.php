@@ -303,4 +303,24 @@ class EditorAccessTokenProviderTest extends EditorAccessTestCase
         }
         return true;
     }
+
+    /**
+     * @test
+     */
+    public function testUnusableKeysFailClosedWithoutException(): void
+    {
+        $jwt = $this->issueToken('editor');
+        $this->persistAndForget();
+        $configuration = $this->objectManager->get(\UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration::class);
+        $original = \Neos\Utility\ObjectAccess::getProperty($configuration, 'settings', true);
+        $settings = $original;
+        $settings['oauth']['publicKey'] = "-----BEGIN PUBLIC KEY-----\\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA\\n-----END PUBLIC KEY-----";
+        \Neos\Utility\ObjectAccess::setProperty($configuration, 'settings', $settings, true);
+        try {
+            $this->assertRejected($this->authenticate('Bearer ' . $jwt));
+        } finally {
+            \Neos\Utility\ObjectAccess::setProperty($configuration, 'settings', $original, true);
+        }
+    }
 }
+

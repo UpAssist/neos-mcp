@@ -8,6 +8,7 @@ use League\OAuth2\Server\CryptKey;
 use Neos\Flow\Annotations as Flow;
 use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
 use UpAssist\Neos\Mcp\EditorAccess\EditorAccessMisconfigured;
+use UpAssist\Neos\Mcp\EditorAccess\EditorAccessReadiness;
 
 /**
  * Resolves the signing keys and the encryption key from the settings.
@@ -50,33 +51,19 @@ class KeyProvider
     {
         $key = $this->configuration->encryptionKey();
         if ($key === '') {
-            throw new EditorAccessMisconfigured(['oauth.encryptionKey']);
+            throw new EditorAccessMisconfigured(['oauth.encryptionKey'], ['oauth.encryptionKey' => 'not set']);
         }
         return $key;
     }
 
-    private function cryptKey(string $setting, string $settingName, bool $checkFileMode): CryptKey
+    private function cryptKey(string $setting, string $settingName, bool $isPrivate): CryptKey
     {
-        if ($setting === '') {
-            throw new EditorAccessMisconfigured([$settingName]);
-        }
-        $isInline = str_starts_with($setting, '-----BEGIN');
-        if (!$isInline) {
-            if (!is_file($setting) || !is_readable($setting)) {
-                throw new EditorAccessMisconfigured([$settingName]);
-            }
-            if ($checkFileMode) {
-                $mode = fileperms($setting);
-                if ($mode === false || ($mode & 0044) !== 0) {
-                    throw new EditorAccessMisconfigured([$settingName]);
-                }
-            }
-        }
+        // mode and readability are checked here (league's own mode check only raises a notice)
+        $pem = EditorAccessReadiness::loadPem($setting, $settingName, $isPrivate);
         try {
-            // The mode was checked above (league's own check only raises a notice).
-            return new CryptKey($setting, null, false);
+            return new CryptKey($pem, null, false);
         } catch (\LogicException) {
-            throw new EditorAccessMisconfigured([$settingName]);
+            throw new EditorAccessMisconfigured([$settingName], [$settingName => 'league/oauth2-server cannot read this key']);
         }
     }
 }

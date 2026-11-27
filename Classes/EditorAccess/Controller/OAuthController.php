@@ -19,7 +19,9 @@ use Neos\Neos\Domain\Model\Site;
 use Neos\Neos\Domain\Repository\SiteRepository;
 use Neos\Neos\Domain\Model\User;
 use Neos\Party\Domain\Service\PartyService;
+use Neos\Flow\Log\Utility\LogEnvironment;
 use Psr\Http\Message\ResponseInterface;
+use Psr\Log\LoggerInterface;
 use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
 use UpAssist\Neos\Mcp\EditorAccess\EditorAccessMisconfigured;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\AuthorizationServerFactory;
@@ -130,6 +132,12 @@ class OAuthController extends ActionController
     protected $i18nService;
 
     /**
+     * @Flow\Inject(name="Neos.Flow:SystemLogger")
+     * @var LoggerInterface
+     */
+    protected $logger;
+
+    /**
      * @Flow\InjectConfiguration(path="userInterface.defaultLanguage", package="Neos.Neos")
      * @var string|null
      */
@@ -146,14 +154,44 @@ class OAuthController extends ActionController
             $this->throwStatus(404);
         }
         try {
-            $this->editorAccessConfiguration->assertComplete();
+            $this->editorAccessConfiguration->assertReady();
         } catch (EditorAccessMisconfigured $exception) {
             $this->response->setContentType('application/json');
-            $this->throwStatus(503, null, json_encode([
-                'error' => 'editor_access_misconfigured',
-                'missing' => $exception->getMissingKeys(),
-            ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES));
+            $this->throwStatus(503, null, self::misconfiguredJson($exception));
         }
+    }
+
+    /**
+     * Keys that turn out unusable while an action runs (the middleware and initializeAction check them first, so this
+     * is the last line): 503, never a 500. The authorize/consent pages get an HTML page, the endpoints Claude calls
+     * server to server get JSON.
+     */
+    protected function callActionMethod(): void
+    {
+        try {
+            parent::callActionMethod();
+        } catch (EditorAccessMisconfigured $exception) {
+            $this->logger->warning('Editor access: ' . $exception->getMessage(), LogEnvironment::fromMethodName(__METHOD__));
+            $this->response->setStatusCode(503);
+            if (in_array($this->actionMethodName, ['authorizeAction', 'consentAction'], true)) {
+                $this->noStoreNoFrame();
+                $this->response->setContentType('text/html');
+                $this->view->setTemplatePathAndFilename(self::TEMPLATE_PATH . 'Unavailable.html');
+                $this->response->setContent($this->view->render());
+                return;
+            }
+            $this->response->setContentType('application/json');
+            $this->response->setHttpHeader('Cache-Control', 'no-store');
+            $this->response->setContent(self::misconfiguredJson($exception));
+        }
+    }
+
+    public static function misconfiguredJson(EditorAccessMisconfigured $exception): string
+    {
+        return json_encode([
+            'error' => 'editor_access_misconfigured',
+            'missing' => $exception->getMissingKeys(),
+        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
     }
 
     /**
@@ -192,12 +230,12 @@ class OAuthController extends ActionController
         $redirectUri = $query['redirect_uri'] ?? null;
         $state = isset($query['state']) && is_string($query['state']) ? $query['state'] : null;
         if (!is_string($clientId) || $clientId === '' || !is_string($redirectUri) || $redirectUri === '') {
-            return $this->renderError();
+            return $this->renderError('authorize request without client_id or redirect_uri');
         }
         try {
             $clients = ValidatedRedirectClientRepository::forRequest($this->clientRepository, $this->redirectUriPolicy, $clientId, $redirectUri);
-        } catch (UnknownClient) {
-            return $this->renderError();
+        } catch (UnknownClient $exception) {
+            return $this->renderError('unknown client or redirect_uri not registered: ' . $exception->getMessage(), $clientId);
         }
 
         // Ruling "authenticated without role → NoAccess": before league looks at the rest of the request.
@@ -211,8 +249,9 @@ class OAuthController extends ActionController
                 ->validateAuthorizationRequest($this->request->getHttpRequest());
         } catch (OAuthServerException $exception) {
             if ($exception->getErrorType() === 'invalid_client') {
-                return $this->renderError();
+                return $this->renderError('invalid_client from the authorization server: ' . $exception->getMessage(), $clientId);
             }
+            $this->logInfo(sprintf('authorize request rejected with %s: %s', $exception->getErrorType(), $exception->getHint() ?? $exception->getMessage()), $clientId);
             $error = $exception->getErrorType() === 'unsupported_grant_type' ? 'unsupported_response_type' : $exception->getErrorType();
             $this->redirectToClient($clients->redirectUri(), [
                 'error' => $error,
@@ -265,14 +304,14 @@ class OAuthController extends ActionController
             || !is_int($pending['createdAt'] ?? null)
             || time() - $pending['createdAt'] > self::PENDING_LIFETIME_SECONDS
         ) {
-            return $this->renderError();
+            return $this->renderError('consent without a matching, unexpired pending authorization of this account');
         }
 
         /** @var AuthorizationRequest $authorizationRequest */
         $authorizationRequest = $pending['authorizationRequest'];
         $redirectUri = $authorizationRequest->getRedirectUri();
         if (!is_string($redirectUri)) {
-            return $this->renderError();
+            return $this->renderError('pending authorization without a redirect_uri');
         }
         try {
             // verified again: the client's metadata may have changed since the GET
@@ -282,8 +321,8 @@ class OAuthController extends ActionController
                 $authorizationRequest->getClient()->getIdentifier(),
                 $redirectUri
             );
-        } catch (UnknownClient) {
-            return $this->renderError();
+        } catch (UnknownClient $exception) {
+            return $this->renderError('client no longer valid at consent: ' . $exception->getMessage(), $authorizationRequest->getClient()->getIdentifier());
         }
 
         if (!$this->hasEditorAccess($account)) {
@@ -294,7 +333,7 @@ class OAuthController extends ActionController
             $this->redirectToClient($clients->redirectUri(), ['error' => 'access_denied', 'state' => $authorizationRequest->getState()]);
         }
         if ($decision !== 'allow') {
-            return $this->renderError();
+            return $this->renderError('consent without a decision');
         }
 
         $authorizationRequest->setClient($clients->client());
@@ -304,7 +343,7 @@ class OAuthController extends ActionController
             ->completeAuthorizationRequest($authorizationRequest, new Response());
         $location = $response->getHeaderLine('Location');
         if (!str_starts_with($location, $clients->redirectUri() . '?')) {
-            return $this->renderError();
+            return $this->renderError('the authorization server redirected to another URI than the verified redirect_uri', $clients->client()->getIdentifier());
         }
         $this->redirectToUri($this->appendQuery($location, ['iss' => $this->editorAccessConfiguration->issuer()]), 0, 302);
     }
@@ -318,6 +357,7 @@ class OAuthController extends ActionController
     public function tokenAction(): string
     {
         $request = $this->request->getHttpRequest();
+        $parameters = [];
         try {
             $parameters = $this->formParameters();
             $clients = null;
@@ -326,6 +366,12 @@ class OAuthController extends ActionController
             }
             $response = $this->authorizationServerFactory->create($clients)->respondToAccessTokenRequest($request, new Response());
         } catch (OAuthServerException $exception) {
+            $this->logInfo(sprintf(
+                'token request (grant_type %s) failed with %s: %s',
+                isset($parameters['grant_type']) ? substr(preg_replace('/[^a-z_]/', '', $parameters['grant_type']) ?? '', 0, 40) : 'none',
+                $exception->getErrorType(),
+                $exception->getHint() ?? $exception->getMessage()
+            ), $parameters['client_id'] ?? null);
             $response = $exception->generateHttpResponse(new Response());
         }
         return $this->tokenEndpointResponse($response);
@@ -338,6 +384,7 @@ class OAuthController extends ActionController
      */
     public function revokeAction(): string
     {
+        $parameters = [];
         try {
             $parameters = $this->formParameters();
             if (!isset($parameters['token'])) {
@@ -345,6 +392,7 @@ class OAuthController extends ActionController
             }
             $this->tokenRevoker->revoke($parameters['token'], $parameters['token_type_hint'] ?? null, $parameters['client_id'] ?? null);
         } catch (OAuthServerException $exception) {
+            $this->logInfo(sprintf('revoke request failed with %s: %s', $exception->getErrorType(), $exception->getHint() ?? $exception->getMessage()), $parameters['client_id'] ?? null);
             return $this->tokenEndpointResponse($exception->generateHttpResponse(new Response()));
         }
         return $this->tokenEndpointResponse(new Response(200, ['Content-Type' => 'text/plain; charset=utf-8']));
@@ -429,6 +477,20 @@ class OAuthController extends ActionController
         $this->response->setHttpHeader('Content-Security-Policy', "frame-ancestors 'none'");
     }
 
+    /**
+     * Failed OAuth requests leave a trace (info): what went wrong and the host of the client_id. Never a code, token,
+     * verifier or the full request.
+     */
+    private function logInfo(string $message, ?string $clientId = null): void
+    {
+        $host = is_string($clientId) ? parse_url($clientId, PHP_URL_HOST) : null;
+        $host = is_string($host) ? substr((string)preg_replace('/[^A-Za-z0-9.\-\[\]:]/', '', $host), 0, 255) : null;
+        $this->logger->info(
+            'Editor access: ' . $message . ($host !== null && $host !== '' ? ' (client_id host ' . $host . ')' : ''),
+            LogEnvironment::fromMethodName(__METHOD__)
+        );
+    }
+
     private function backendAccount(): ?Account
     {
         return $this->securityContext->getAccountByAuthenticationProviderName(self::BACKEND_PROVIDER);
@@ -461,11 +523,12 @@ class OAuthController extends ActionController
         if ($user !== null) {
             $language = $user->getPreferences()->getInterfaceLanguage();
         }
-        $language = is_string($language) && $language !== '' ? $language : ($this->defaultInterfaceLanguage ?: 'en');
+        // same fallback as the MCP instructions (Instructions::locale())
+        $language = is_string($language) && $language !== '' ? $language : ($this->defaultInterfaceLanguage ?: 'nl');
         try {
             $locale = new Locale($language);
         } catch (\Neos\Flow\I18n\Exception\InvalidLocaleIdentifierException) {
-            $locale = new Locale('en');
+            $locale = new Locale('nl');
         }
         $this->i18nService->getConfiguration()->setCurrentLocale($locale);
         $this->view->assign('language', $locale->getLanguage());
@@ -498,8 +561,12 @@ class OAuthController extends ActionController
         return $names;
     }
 
-    private function renderError(): string
+    /**
+     * The error page (400). The cause goes to the log only: the page itself never says why.
+     */
+    private function renderError(string $cause, ?string $clientId = null): string
     {
+        $this->logInfo('authorize/consent error page: ' . $cause, $clientId);
         $this->response->setStatusCode(400);
         $this->view->setTemplatePathAndFilename(self::TEMPLATE_PATH . 'Error.html');
         return $this->view->render();
