@@ -50,9 +50,11 @@ class GetSiteContextTool extends AbstractTool
         return $this->contentReadService->getSiteContext(self::optionalString($arguments, 'site'), [], $workspace, sprintf(
             'This is Editor access: all content changes go to your own private AI workspace "%s"; the tools have no workspace argument. '
             . 'Use neos_list_pending_changes to review the staged changes. '
-            . 'The editor reviews them in the Neos UI by switching to that workspace. '
+            . 'The editor reviews them in the Neos backend under Management → Workspaces → "%s" → Review, where each change can be published or discarded. '
+            . 'Tell the editor not to select the AI workspace as their own target workspace in the Neos UI: their own publishes would then go into it. '
             . 'Only call neos_publish_changes when the user explicitly asks to publish.',
-            $workspace
+            $workspace,
+            $this->aiWorkspaceService->workspaceTitleFor($this->context->user)
         ));
     }
 

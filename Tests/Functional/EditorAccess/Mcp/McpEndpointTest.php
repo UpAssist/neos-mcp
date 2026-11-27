@@ -187,7 +187,8 @@ class McpEndpointTest extends McpTestCase
         self::assertSame(
             "Dit is redacteurtoegang tot Neos voor Editor Tester (rollen: Editor, AI assistant (Editor access)). "
             . "Wijzigingen komen in de AI-workspace '" . $this->workspaceName('editor') . "'. "
-            . 'De redacteur bekijkt ze in de Neos UI door naar die workspace te wisselen. '
+            . 'De redacteur bekijkt ze in de Neos-backend onder Beheer → Werkruimten (Workspaces) → "AI – Editor Tester" → Herziening (Review), waar elke wijziging gepubliceerd of verworpen kan worden. '
+            . 'De redacteur moet de AI-workspace niet als eigen doel-workspace kiezen: eigen publicaties komen daar dan in terecht. '
             . 'Publiceer alleen als de gebruiker daar expliciet om vraagt.',
             $result['instructions']
         );
@@ -205,9 +206,10 @@ class McpEndpointTest extends McpTestCase
         $result = $this->jsonRpcResult($this->mcp($jwt, $this->initializeMessage()), 1);
 
         self::assertSame(
-            "This is editor access to Neos for Editor Tester (roles: Editor, AI assistant (Editor access)). "
+            "This is Editor access to Neos for Editor Tester (roles: Editor, AI assistant (Editor access)). "
             . "Changes go to the AI workspace '" . $this->workspaceName('editor') . "'. "
-            . 'The editor reviews them in the Neos UI by switching to that workspace. '
+            . 'The editor reviews them in the Neos backend under Management → Workspaces → "AI – Editor Tester" → Review, where each change can be published or discarded. '
+            . 'The editor should not select the AI workspace as their own target workspace: their own publishes would then go into it. '
             . 'Only publish when the user explicitly asks for it.',
             $result['instructions']
         );

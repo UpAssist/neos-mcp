@@ -13,7 +13,8 @@ use Neos\Neos\Domain\Model\User;
 /**
  * The private AI workspace of a user (Editor access): all changes the AI makes for an editor go here, separate from
  * the editor's personal workspace. Base `live`, owner the user, so no other editor can read it (Neos' own rules);
- * the editor reviews it by switching to it in the Neos UI.
+ * the editor reviews it in the Workspaces module (Management → Workspaces → "AI – <name>" → Review). In Neos 8 the
+ * editor should not select it as their own target workspace: their own publishes would then go into it.
  *
  * @Flow\Scope("singleton")
  */
@@ -38,6 +39,15 @@ class AiWorkspaceService
     public function workspaceNameFor(User $user): string
     {
         return 'mcp-' . substr(hash('sha256', (string)$this->persistenceManager->getIdentifierByObject($user)), 0, 24);
+    }
+
+    /**
+     * `AI – <full name>` (the workspace name when the user has no name): the title the Workspaces module lists.
+     */
+    public function workspaceTitleFor(User $user): string
+    {
+        $fullName = trim((string)$user->getName()?->getFullName());
+        return "AI \u{2013} " . ($fullName !== '' ? $fullName : $this->workspaceNameFor($user));
     }
 
     /**
@@ -67,7 +77,7 @@ class AiWorkspaceService
             $fullName = $name;
         }
         $workspace = new Workspace($name, $live);
-        $workspace->setTitle("AI \u{2013} " . $fullName);
+        $workspace->setTitle($this->workspaceTitleFor($user));
         $workspace->setDescription('AI-assisted changes for ' . $fullName . ', pending review');
         $workspace->setOwner($user);
         $this->workspaceRepository->add($workspace);

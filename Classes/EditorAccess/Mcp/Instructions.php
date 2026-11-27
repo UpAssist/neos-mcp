@@ -54,6 +54,7 @@ class Instructions
                 $name !== '' ? $name : $context->account->getAccountIdentifier(),
                 implode(', ', $roles),
                 $this->aiWorkspaceService->workspaceNameFor($context->user),
+                $this->aiWorkspaceService->workspaceTitleFor($context->user),
             ],
             null,
             $this->locale($context),

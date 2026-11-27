@@ -28,7 +28,7 @@ class UploadAssetTool extends AbstractTool
     public static function description(): string
     {
         return 'Upload a file (image, PDF, video, …) into the Neos Media Manager. Provide exactly one source: a local file_path, a url to download, or base64_content. If a file with identical content already exists, the existing asset is returned (duplicate: true). The returned identifier can be used as value for image/asset properties via neos_update_node_property.'
-            . ' ' . 'Editor access: there is no file_path (the server cannot read your files); pass a url (https only, public hosts only, no redirects, at most 20 MiB) or base64_content.';
+            . ' ' . 'Editor access: there is no file_path (the server cannot read your files); pass a url (https only, public hosts only, no redirects, at most 20 MiB) or base64_content (at most about 3 MiB of file data: the request body is limited to about 4 MiB). The asset goes into the shared Media Manager at once, not into your AI workspace: other editors see it, and its resource URL is public, even before anything is published. Missing tags and asset collections are created for the whole site.';
     }
 
     public static function inputSchema(): array

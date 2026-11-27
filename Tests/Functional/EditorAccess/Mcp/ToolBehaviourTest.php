@@ -200,6 +200,29 @@ class ToolBehaviourTest extends McpTestCase
     }
 
     /**
+     * Neos 8's own rule decides as well: without the privilege Neos.Neos:Backend.PublishToLiveWorkspace (a
+     * RestrictedEditor) the publish tool is refused, even with the neos:publish scope, and nothing goes live.
+     *
+     * @test
+     */
+    public function testPublishIsRefusedWithoutThePublishToLivePrivilege(): void
+    {
+        $this->createUser('restricted', ['Neos.Neos:RestrictedEditor', 'UpAssist.Neos.Mcp:EditorAccess']);
+        $jwt = $this->issueToken('restricted', 'at-restricted', '+1 hour', self::ALL_SCOPES);
+        $this->persistAndForget();
+        $session = $this->initializedSession($jwt);
+        $this->callToolForData($jwt, $session, 'neos_update_node_property', ['node_id' => '/sites/site-a/about', 'property' => 'title', 'value' => 'From AI']);
+        self::assertSame(1, $this->pendingIn($this->workspaceName('restricted')));
+
+        $result = $this->callTool($jwt, $session, 'neos_publish_changes');
+
+        self::assertTrue($result['isError'] ?? false, json_encode($result));
+        self::assertStringContainsString('Neos refused this', self::errorText($result));
+        self::assertSame('About', $this->titleIn('live', '/sites/site-a/about'), 'nothing was published');
+        self::assertSame(1, $this->pendingIn($this->workspaceName('restricted')), 'the change is still pending');
+    }
+
+    /**
      * @test
      */
     public function testPublishRequiresPublishScope(): void
@@ -351,7 +374,9 @@ class ToolBehaviourTest extends McpTestCase
         $workspace = $this->workspaceName('editor');
         self::assertSame($workspace, $data['mcpWorkspace']);
         self::assertStringContainsString('"' . $workspace . '"', $data['workflowInstructions']);
-        self::assertStringContainsString('Neos UI', $data['workflowInstructions']);
+        self::assertStringContainsString('Management → Workspaces → "AI – ', $data['workflowInstructions']);
+        self::assertStringContainsString('→ Review', $data['workflowInstructions']);
+        self::assertStringContainsString('not to select the AI workspace as their own target workspace', $data['workflowInstructions']);
         self::assertStringContainsString('explicitly', $data['workflowInstructions']);
         self::assertStringNotContainsString('neos_get_preview_url', $data['workflowInstructions']);
         self::assertStringNotContainsString('"mcp" workspace', $data['workflowInstructions']);
