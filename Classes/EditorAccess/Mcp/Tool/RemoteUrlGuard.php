@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\EditorAccess\Mcp\Tool;
 
+use Psr\Log\LoggerInterface;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 use UpAssist\Neos\Mcp\Service\Content\UploadSource;
 
@@ -15,8 +16,10 @@ use UpAssist\Neos\Mcp\Service\Content\UploadSource;
  *   unique-local, CGNAT (100.64.0.0/10), "this network" (0.0.0.0/8), multicast, documentation, benchmarking or reserved
  *   ranges, and for IPv6 only global unicast (2000::/3) outside of 6to4, Teredo and documentation, which also rules out
  *   IPv4-mapped (::ffff:0:0/96), IPv4-compatible and NAT64 (64:ff9b::/96) addresses.
- * - The download connects to exactly that checked address (curl CURLOPT_RESOLVE), so a DNS answer that changes between
- *   the check and the connection (DNS rebinding) is never used. The URL keeps its host name, so TLS (SNI and
+ * - The download connects to exactly that checked address (curl CURLOPT_CONNECT_TO with an empty source host, which
+ *   matches whatever name curl parses from the URL), so a DNS answer that changes between the check and the connection
+ *   (DNS rebinding) is never used; after the transfer the address curl actually used (CURLINFO_PRIMARY_IP) must be
+ *   that address. Host names ending in a dot are refused, so the URL curl sees and the host that was checked agree. The URL keeps its host name, so TLS (SNI and
  *   certificate check) and the Host header are those of the host. Proxies from the environment are switched off: a
  *   proxy would resolve the host itself.
  * - No redirects (a 3xx is an error), TLS verification on, total timeout, and at most MAX_BYTES (the transfer is
@@ -66,7 +69,7 @@ final class RemoteUrlGuard
     /**
      * @param (\Closure(string): list<string>)|null $resolver host name => IP addresses
      */
-    public function __construct(?\Closure $resolver = null)
+    public function __construct(?\Closure $resolver = null, private readonly ?LoggerInterface $logger = null)
     {
         $this->resolver = $resolver ?? self::systemResolver(...);
     }
@@ -98,7 +101,11 @@ final class RemoteUrlGuard
         if ($port !== 443) {
             throw self::refused('url must use the standard https port 443');
         }
-        $host = strtolower(rtrim((string)$parts['host'], '.'));
+        $host = strtolower((string)$parts['host']);
+        if (str_ends_with($host, '.')) {
+            // "host." is the same name to DNS, but not to every parser: refuse rather than check one name and fetch another
+            throw self::refused('url host must not end with a dot');
+        }
         if (str_starts_with($host, '[') && str_ends_with($host, ']')) {
             $host = substr($host, 1, -1);
         }
@@ -154,14 +161,19 @@ final class RemoteUrlGuard
         curl_setopt_array($curl, $options);
         $ok = curl_exec($curl);
         $errno = curl_errno($curl);
+        $error = curl_error($curl);
+        $primaryIp = (string)curl_getinfo($curl, CURLINFO_PRIMARY_IP);
         curl_close($curl);
 
         if (strlen($body) > self::MAX_BYTES) {
             throw self::refused(sprintf('url content is larger than %d MiB', self::MAX_BYTES / 1048576));
         }
         if ($ok === false) {
-            throw self::refused('url could not be downloaded (curl error ' . $errno . ')');
+            // no details for the caller: connection errors would tell which internal ports are open
+            $this->logger?->info(sprintf('Editor access: download of %s from %s failed: curl error %d (%s)', $url, $target['ip'], $errno, $error));
+            throw self::refused('url could not be downloaded');
         }
+        self::assertConnectedTo($target['ip'], $primaryIp);
         if ($statusCode >= 300 && $statusCode < 400) {
             throw self::refused('url redirects (HTTP ' . $statusCode . '); redirects are not followed, pass the final URL');
         }
@@ -186,8 +198,9 @@ final class RemoteUrlGuard
         $ip = str_contains($target['ip'], ':') ? '[' . $target['ip'] . ']' : $target['ip'];
         return [
             CURLOPT_URL => $url,
-            // connect to exactly the checked address; SNI, certificate check and Host stay those of the host name
-            CURLOPT_RESOLVE => [$target['host'] . ':' . $target['port'] . ':' . $ip],
+            // connect to exactly the checked address, whatever host name curl reads from the URL (empty source host and
+            // port match any); SNI, certificate check and Host stay those of the URL's host name
+            CURLOPT_CONNECT_TO => ['::' . $ip . ':' . $target['port']],
             CURLOPT_HTTPGET => true,
             CURLOPT_FOLLOWLOCATION => false,
             CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
@@ -202,6 +215,20 @@ final class RemoteUrlGuard
             CURLOPT_ENCODING => '',
             CURLOPT_MAXFILESIZE => self::MAX_BYTES,
         ];
+    }
+
+    /**
+     * The address curl connected to must be the checked one; anything else (or none) fails the download.
+     *
+     * @throws BridgeException 400
+     */
+    public static function assertConnectedTo(string $pinnedIp, string $primaryIp): void
+    {
+        $pinned = @inet_pton($pinnedIp);
+        $used = @inet_pton(trim($primaryIp, '[]'));
+        if ($pinned === false || $used === false || $pinned !== $used) {
+            throw self::refused('url could not be downloaded');
+        }
     }
 
     public static function isPublicAddress(string $address): bool

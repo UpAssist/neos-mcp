@@ -133,7 +133,7 @@ class UploadAssetTool extends AbstractTool
 
     protected function remoteUrlGuard(): RemoteUrlGuard
     {
-        return new RemoteUrlGuard();
+        return new RemoteUrlGuard(null, $this->logger);
     }
 
     /**

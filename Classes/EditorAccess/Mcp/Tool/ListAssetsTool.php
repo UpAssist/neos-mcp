@@ -12,6 +12,9 @@ use UpAssist\Neos\Mcp\Service\Content\AssetService;
  */
 class ListAssetsTool extends AbstractTool
 {
+    /** At most this many assets per call (a larger limit is lowered silently; page with offset). */
+    public const MAX_LIMIT = 200;
+
     /**
      * @Flow\Inject
      * @var AssetService
@@ -65,7 +68,7 @@ class ListAssetsTool extends AbstractTool
         return $this->assetService->listAssets(
             self::string($arguments, 'mediaType', 'image'),
             self::string($arguments, 'tag'),
-            max(0, (int)($arguments['limit'] ?? 50)),
+            min(self::MAX_LIMIT, max(0, (int)($arguments['limit'] ?? 50))),
             max(0, (int)($arguments['offset'] ?? 0))
         );
     }

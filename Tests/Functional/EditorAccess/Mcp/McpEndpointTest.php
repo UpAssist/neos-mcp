@@ -342,6 +342,29 @@ class McpEndpointTest extends McpTestCase
     }
 
     /**
+     * The Host must be that of editorAccess.resourceUrl (port and case do not matter), so the SDK's same-origin rule
+     * cannot allow the origin of some other host name pointing at this server.
+     *
+     * @test
+     */
+    public function hostHeaderMustBeTheResourceHost(): void
+    {
+        $jwt = $this->issueToken('editor');
+        $this->persistAndForget();
+
+        foreach (['NEOS.test', 'neos.test:443'] as $host) {
+            self::assertSame(200, $this->mcp($jwt, $this->initializeMessage(), ['Host' => $host])->getStatusCode(), $host);
+        }
+        foreach (['evil.example', 'localhost'] as $host) {
+            $response = $this->mcp($jwt, $this->initializeMessage(), ['Host' => $host]);
+            self::assertSame(403, $response->getStatusCode(), $host . ': ' . $response->getBody());
+            // not even with an Origin equal to that host (the same-origin shortcut)
+            $response = $this->mcp($jwt, $this->initializeMessage(), ['Host' => $host, 'Origin' => 'http://' . $host]);
+            self::assertSame(403, $response->getStatusCode(), $host . ' same-origin');
+        }
+    }
+
+    /**
      * RFC 7235: the authentication scheme is case-insensitive. Flow's BearerToken only knows "Bearer ".
      *
      * @test

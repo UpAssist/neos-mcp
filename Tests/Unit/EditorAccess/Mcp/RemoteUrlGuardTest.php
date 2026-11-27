@@ -70,6 +70,9 @@ class RemoteUrlGuardTest extends UnitTestCase
             'userinfo' => ['https://user:secret@public.example/a.png'],
             'other port' => ['https://public.example:8443/a.png'],
             'empty' => [''],
+            'trailing dot' => ['https://public.example./a.png'],
+            'trailing dot on a private name' => ['https://rebind.example./a.png'],
+            'trailing dot on localhost' => ['https://localhost./a.png'],
         ];
     }
 
@@ -117,7 +120,8 @@ class RemoteUrlGuardTest extends UnitTestCase
         $options = $guard->curlOptions('https://public.example/a.png', $target);
 
         self::assertSame(1, $calls);
-        self::assertSame(['public.example:443:93.184.216.34'], $options[CURLOPT_RESOLVE]);
+        self::assertSame(['::93.184.216.34:443'], $options[CURLOPT_CONNECT_TO]);
+        self::assertArrayNotHasKey(CURLOPT_RESOLVE, $options, 'RESOLVE only applies to the exact host name it names');
     }
 
     /**
@@ -128,7 +132,7 @@ class RemoteUrlGuardTest extends UnitTestCase
         $guard = $this->guard();
         $options = $guard->curlOptions('https://v6.example/a.png', $guard->resolve('https://v6.example/a.png'));
 
-        self::assertSame(['v6.example:443:[2606:2800:220:1:248:1893:25c8:1946]'], $options[CURLOPT_RESOLVE]);
+        self::assertSame(['::[2606:2800:220:1:248:1893:25c8:1946]:443'], $options[CURLOPT_CONNECT_TO]);
         self::assertSame('https://v6.example/a.png', $options[CURLOPT_URL], 'the URL keeps the host name: SNI and Host stay right');
         self::assertFalse($options[CURLOPT_FOLLOWLOCATION]);
         self::assertSame(CURLPROTO_HTTPS, $options[CURLOPT_PROTOCOLS]);
@@ -139,6 +143,44 @@ class RemoteUrlGuardTest extends UnitTestCase
         self::assertSame('*', $options[CURLOPT_NOPROXY]);
         self::assertGreaterThan(0, $options[CURLOPT_TIMEOUT_MS]);
         self::assertGreaterThan(0, $options[CURLOPT_CONNECTTIMEOUT_MS]);
+    }
+
+    /**
+     * The pin has no source host, so it applies to whatever host name curl parses from the URL (case, IP literals).
+     *
+     * @test
+     */
+    public function pinDoesNotDependOnTheSpellingOfTheHost(): void
+    {
+        $guard = $this->guard();
+
+        $upper = $guard->resolve('https://PUBLIC.Example/a.png');
+        self::assertSame(['host' => 'public.example', 'port' => 443, 'ip' => '93.184.216.34'], $upper);
+        self::assertSame(['::93.184.216.34:443'], $guard->curlOptions('https://PUBLIC.Example/a.png', $upper)[CURLOPT_CONNECT_TO]);
+
+        $literal = $guard->resolve('https://[2606:2800:220:1:248:1893:25c8:1946]/a.png');
+        self::assertSame('2606:2800:220:1:248:1893:25c8:1946', $literal['ip']);
+        self::assertSame(['::[2606:2800:220:1:248:1893:25c8:1946]:443'], $guard->curlOptions('https://[2606:2800:220:1:248:1893:25c8:1946]/a.png', $literal)[CURLOPT_CONNECT_TO]);
+    }
+
+    /**
+     * After the transfer: the address curl used must be the pinned one.
+     *
+     * @test
+     */
+    public function connectionToAnotherAddressFails(): void
+    {
+        RemoteUrlGuard::assertConnectedTo('93.184.216.34', '93.184.216.34');
+        RemoteUrlGuard::assertConnectedTo('2606:2800:220:1:248:1893:25c8:1946', '2606:2800:0220:0001:0248:1893:25c8:1946');
+
+        foreach (['10.0.0.5', '', '127.0.0.1', 'garbage'] as $used) {
+            try {
+                RemoteUrlGuard::assertConnectedTo('93.184.216.34', $used);
+                self::fail('accepted ' . $used);
+            } catch (BridgeException $e) {
+                self::assertSame('url could not be downloaded', $e->getMessage(), 'no details for the caller');
+            }
+        }
     }
 
     /**

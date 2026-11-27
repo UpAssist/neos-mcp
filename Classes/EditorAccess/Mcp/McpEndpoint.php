@@ -122,9 +122,10 @@ class McpEndpoint
                 $factory,
                 $this->logger,
                 [
-                    // MCP Streamable HTTP: servers MUST validate Origin (browsers). Host is not used for anything
-                    // (the resource URL comes from the configuration), so any Host passes. No Origin: passes.
-                    new DnsRebindingProtectionMiddleware(['*'], $this->allowedOrigins(), $factory, $factory),
+                    // MCP Streamable HTTP: servers MUST validate Origin (browsers). Host must be the host of the resource
+                    // URL: the SDK also accepts an Origin equal to the request's own origin, which is then that host
+                    // only. No Origin header: passes (Claude calls server to server).
+                    new DnsRebindingProtectionMiddleware([$this->resourceHost()], $this->allowedOrigins(), $factory, $factory),
                     new ProtectedResourceMetadataMiddleware($metadata, $factory, $factory),
                     new AuthorizationMiddleware($this->tokenValidator, $metadata, $this->scopePolicy(), $factory, $factory, logger: $this->logger),
                 ],
@@ -257,6 +258,14 @@ class McpEndpoint
         $parts = parse_url($this->configuration->resourceUrl());
         $origin = strtolower(($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '')) . (isset($parts['port']) ? ':' . $parts['port'] : '');
         return array_values(array_unique([$origin, self::CLAUDE_ORIGIN]));
+    }
+
+    /**
+     * The host of the resource URL as the SDK compares Host headers (lower case, IPv6 in brackets, no port).
+     */
+    private function resourceHost(): string
+    {
+        return strtolower((string)parse_url($this->configuration->resourceUrl(), PHP_URL_HOST));
     }
 
     private function scopePolicy(): ScopePolicy

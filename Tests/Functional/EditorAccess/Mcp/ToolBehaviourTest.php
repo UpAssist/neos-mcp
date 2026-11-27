@@ -14,7 +14,11 @@ use UpAssist\Neos\Mcp\EditorAccess\Mcp\Tool\AbstractTool;
 use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures\BigSiteContextTestTool;
 use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures\BigTestTool;
 use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures\HalfWritingTestTool;
+use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures\ThrowingEntityCrudTestTool;
 use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures\ThrowingTestTool;
+use UpAssist\Neos\Mcp\EditorAccess\Mcp\Tool\ListAssetsTool;
+use UpAssist\Neos\Mcp\Service\Content\AssetService;
+use Neos\Utility\ObjectAccess;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 use UpAssist\Neos\Mcp\Service\Content\ContentReadService;
 use UpAssist\Neos\Mcp\Service\Content\ContentWriteService;
@@ -75,6 +79,66 @@ class ToolBehaviourTest extends McpTestCase
         self::assertSame('Hello from AI', $this->titleIn($this->workspaceName('editor'), $data['node']['path']));
         self::assertNull($this->titleIn('live', $data['node']['path']));
         self::assertSame(1, $this->pendingIn($this->workspaceName('editor')));
+    }
+
+    /**
+     * Neos 8 context paths name a workspace (`/path@live;…`); the tools ignore it and stay in the AI workspace.
+     *
+     * @test
+     */
+    public function workspaceInANodeIdIsIgnored(): void
+    {
+        [$jwt, $session] = $this->session();
+
+        foreach (['/sites/site-a/about@live' => 'Via live suffix', '/sites/site-a/about@user-editor;language=en_US' => 'Via user suffix'] as $nodeId => $title) {
+            $data = $this->callToolForData($jwt, $session, 'neos_update_node_property', ['node_id' => $nodeId, 'property' => 'title', 'value' => $title]);
+            self::assertStringContainsString('@' . $this->workspaceName('editor'), $data['contextPath'], $nodeId);
+            self::assertSame($title, $this->titleIn($this->workspaceName('editor'), '/sites/site-a/about'), $nodeId);
+            self::assertSame('About', $this->titleIn('live', '/sites/site-a/about'), $nodeId);
+            self::assertSame('About', $this->titleIn('user-editor', '/sites/site-a/about'), $nodeId);
+        }
+        self::assertSame(0, $this->pendingIn('user-editor'));
+    }
+
+    /**
+     * Entity CRUD: only the exceptions EntityCrudService throws on purpose reach the model; others are generic.
+     *
+     * @test
+     */
+    public function entityCrudErrorsOnlyShowIntendedMessages(): void
+    {
+        $context = new EditorContext($this->account('editor'), $this->user('editor'), self::ALL_SCOPES);
+        $gateway = new ClientGateway($this->createMock(SessionInterface::class));
+
+        $cases = [
+            [new \InvalidArgumentException('Unknown entity: x'), 'Unknown entity: x'],
+            [new \RuntimeException('Entity is read-only'), 'Entity is read-only'],
+            [new \PDOException('SQLSTATE[42S02]: secret table name'), 'unexpected error'],
+            [new \UnexpectedValueException('internal detail'), 'unexpected error'],
+        ];
+        foreach ($cases as [$exception, $expected]) {
+            $result = (new ThrowingEntityCrudTestTool($context, $exception))->execute([], $gateway);
+            self::assertTrue($result->isError, get_class($exception));
+            self::assertStringContainsString($expected, $result->content[0]->text, get_class($exception));
+            if ($expected === 'unexpected error') {
+                self::assertStringNotContainsString($exception->getMessage(), $result->content[0]->text);
+            }
+        }
+    }
+
+    /**
+     * @test
+     */
+    public function listAssetsLimitIsCappedAt200(): void
+    {
+        $context = new EditorContext($this->account('editor'), $this->user('editor'), self::ALL_SCOPES);
+        $gateway = new ClientGateway($this->createMock(SessionInterface::class));
+        $assetService = $this->createMock(AssetService::class);
+        $assetService->expects(self::once())->method('listAssets')->with('image', '', 200, 0)->willReturn(['assets' => []]);
+        $tool = new ListAssetsTool($context);
+        ObjectAccess::setProperty($tool, 'assetService', $assetService, true);
+
+        self::assertFalse($tool->execute(['limit' => 100000], $gateway)->isError);
     }
 
     /**

@@ -55,7 +55,7 @@ class ToolParityTest extends McpTestCase
      */
     public function testToolsMatchClientFixture(): void
     {
-        self::assertEquals($this->expectedTools(includeEntityCrud: false), $this->listTools('editor'));
+        self::assertSame(self::json($this->expectedTools(includeEntityCrud: false)), self::json($this->listTools('editor')));
     }
 
     /**
@@ -70,19 +70,45 @@ class ToolParityTest extends McpTestCase
         // on, but the editor's roles do not grant UpAssist.Neos.Mcp:EntityCrud
         self::assertSame([], array_intersect(self::ENTITY_CRUD, array_column($this->listTools('editor', asArrays: true), 'name')));
         // on and granted (Neos.Neos:Administrator)
-        self::assertEquals($this->expectedTools(includeEntityCrud: true), $this->listTools('admin'));
+        self::assertSame(self::json($this->expectedTools(includeEntityCrud: true)), self::json($this->listTools('admin')));
     }
 
     /**
+     * Every tool of the client is accounted for: it is in Editor access, or deliberately left out (or entity CRUD).
+     * A new tool in the client (a regenerated fixture) fails here until Editor access gets it or excludes it.
+     *
      * @test
      */
-    public function fixtureIsTheClientExport(): void
+    public function everyClientToolIsAccountedFor(): void
     {
-        $names = array_column($this->fixture(true), 'name');
-        // the fixture must contain everything this test relies on; regenerate it from the client when this fails
-        foreach (array_merge(self::NOT_IN_EDITOR_ACCESS, self::ENTITY_CRUD, array_keys(self::ADDITIONS)) as $name) {
-            self::assertContains($name, $names);
+        $this->setSetting('tools', ['entityCrud' => true]);
+        $offered = array_column($this->listTools('admin', asArrays: true), 'name');
+
+        $fixture = $this->fixture(true);
+        self::assertNotEmpty($fixture);
+        foreach ($fixture as $tool) {
+            self::assertIsString($tool['name']);
+            self::assertIsString($tool['description']);
+            self::assertSame('object', $tool['inputSchema']['type'] ?? null, $tool['name']);
+            self::assertTrue(
+                in_array($tool['name'], $offered, true) !== in_array($tool['name'], self::NOT_IN_EDITOR_ACCESS, true),
+                $tool['name'] . ' must be either offered or deliberately left out'
+            );
         }
+        self::assertSame(count($fixture) - count(self::NOT_IN_EDITOR_ACCESS), count($offered), 'no tool beyond the client');
+        foreach (array_keys(self::ADDITIONS) as $name) {
+            self::assertContains($name, $offered);
+        }
+    }
+
+    /**
+     * Strict comparison: key order, types, and {} versus [] all count.
+     *
+     * @param list<object> $tools
+     */
+    private static function json(array $tools): string
+    {
+        return json_encode($tools, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
     }
 
     /**

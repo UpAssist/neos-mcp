@@ -38,6 +38,7 @@ abstract class McpTestCase extends EditorAccessTestCase
 
     protected const ENDPOINT = 'http://localhost/neos/mcp/server';
     protected const RESOURCE = 'https://neos.test/neos/mcp/server';
+    protected const RESOURCE_HOST = 'neos.test';
     protected const METADATA_URL = 'https://neos.test/.well-known/oauth-protected-resource/neos/mcp/server';
     protected const PROTOCOL_VERSION = '2025-06-18';
 
@@ -140,6 +141,8 @@ abstract class McpTestCase extends EditorAccessTestCase
         if (isset($headers['Mcp-Session-Id'])) {
             $request = $request->withHeader('Mcp-Protocol-Version', self::PROTOCOL_VERSION);
         }
+        // the host of editorAccess.resourceUrl, as behind the site's own domain (the URI stays localhost for routing)
+        $request = $request->withHeader('Host', self::RESOURCE_HOST);
         foreach ($headers as $name => $value) {
             $request = $request->withHeader($name, $value);
         }
