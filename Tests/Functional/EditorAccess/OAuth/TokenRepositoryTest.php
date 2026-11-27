@@ -289,6 +289,15 @@ class TokenRepositoryTest extends FunctionalTestCase
      */
     public function authorizationCodeFlowWithPkceAndRefreshRotation(): void
     {
+        // the refresh grant checks the account: a real backend account with Editor access
+        $account = new \Neos\Flow\Security\Account();
+        $account->setAccountIdentifier('account-a');
+        $account->setAuthenticationProviderName('Neos.Neos:Backend');
+        $account->setCredentialsSource('no-password');
+        $account->setRoles([$this->objectManager->get(\Neos\Flow\Security\Policy\PolicyService::class)->getRole('UpAssist.Neos.Mcp:EditorAccess')]);
+        $this->objectManager->get(\Neos\Flow\Security\AccountRepository::class)->add($account);
+        $this->persistenceManager->persistAll();
+
         $factory = $this->objectManager->get(AuthorizationServerFactory::class);
         $client = $this->client();
         $clients = new class($client) implements ClientRepositoryInterface {

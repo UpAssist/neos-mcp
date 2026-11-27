@@ -112,7 +112,9 @@ class UnusableKeysTest extends OAuthFlowTestCase
             }
         };
 
-        $report = (new EditorAccessChecker())->check(EditorAccessConfiguration::fromSettings($settings), $client);
+        // the singleton with these settings: fromSettings() would replace the singleton in Flow (proxy constructor)
+        $this->useSettings($settings);
+        $report = (new EditorAccessChecker())->check($this->objectManager->get(EditorAccessConfiguration::class), $client);
 
         self::assertFalse($report['ok']);
         self::assertContains('FAIL Configuration: missing or invalid: ' . implode(', ', $expectedMissing), $report['lines'], implode("\n", $report['lines']));
