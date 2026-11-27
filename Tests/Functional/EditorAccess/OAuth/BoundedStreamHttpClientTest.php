@@ -72,6 +72,25 @@ class BoundedStreamHttpClientTest extends FunctionalTestCase
         return ($client ?? $this->client())->sendRequest($request);
     }
 
+    public function testSendsItsUserAgent(): void
+    {
+        $response = $this->get('/echo-user-agent');
+
+        $userAgent = json_decode((string)$response->getBody(), true)['userAgent'] ?? null;
+        self::assertIsString($userAgent);
+        self::assertMatchesRegularExpression('#^UpAssist\.Neos\.Mcp/[A-Za-z0-9.+_-]+$#', $userAgent);
+        self::assertSame(BoundedStreamHttpClient::userAgent(), $userAgent);
+    }
+
+    public function testKeepsAUserAgentTheRequestAlreadyHas(): void
+    {
+        $request = (new HttpFactory())->createRequest('GET', 'http://127.0.0.1:' . self::$port . '/echo-user-agent')->withHeader('User-Agent', 'Custom/1');
+
+        $response = $this->client()->sendRequest($request);
+
+        self::assertSame('Custom/1', json_decode((string)$response->getBody(), true)['userAgent'] ?? null);
+    }
+
     public function testReturnsSuccessfulJsonResponse(): void
     {
         $response = $this->get('/ok');

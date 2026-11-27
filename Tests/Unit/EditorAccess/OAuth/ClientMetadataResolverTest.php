@@ -150,13 +150,77 @@ class ClientMetadataResolverTest extends UnitTestCase
         $this->resolver($this->jsonResponse($this->document(['client_id'  => 'https://claude.ai/other'])))->resolve(self::CLIENT_ID);
     }
 
-    public function testRejectsDisallowedRedirectUri(): void
+    public function testDropsRedirectUrisThisSiteDoesNotAllow(): void
+    {
+        $client = $this->resolver($this->jsonResponse($this->document([
+            'redirect_uris' => ['https://evil.example/cb', 'http://localhost/callback', 42],
+        ])))->resolve(self::CLIENT_ID);
+
+        self::assertSame(['http://localhost/callback'], $client->getRedirectUri());
+        // the cache holds only the kept entry as well
+        self::assertSame(['http://localhost/callback'], array_values($this->cacheData)[0]['redirect_uris']);
+    }
+
+    public function testRejectsDocumentWithOnlyDisallowedRedirectUris(): void
     {
         $resolver = $this->resolver($this->jsonResponse($this->document([
-            'redirect_uris' => ['http://localhost/callback', 'https://evil.example/cb'],
+            'redirect_uris' => ['https://evil.example/cb', 'https://claude.com/api/mcp/auth_callback'],
         ])));
         $this->expectException(UnknownClient::class);
         $resolver->resolve(self::CLIENT_ID);
+    }
+
+    public function testRejectionIsLoggedWithHostAndReason(): void
+    {
+        $logger = new class extends \Psr\Log\AbstractLogger {
+            /** @var list<array{string, string}> */
+            public array $records = [];
+
+            public function log($level, \Stringable|string $message, array $context = []): void
+            {
+                $this->records[] = [(string)$level, (string)$message];
+            }
+        };
+        $resolver = $this->resolver(new \UpAssist\Neos\Mcp\EditorAccess\OAuth\ClientMetadataFetchFailed('Could not fetch claude.ai (curl error 28)'));
+        $resolver->setLogger($logger);
+
+        try {
+            $resolver->resolve(self::CLIENT_ID);
+            self::fail('Expected UnknownClient');
+        } catch (UnknownClient) {
+        }
+
+        self::assertCount(1, $logger->records);
+        [$level, $message] = $logger->records[0];
+        self::assertSame('warning', $level);
+        self::assertStringContainsString('client_id host claude.ai', $message);
+        self::assertStringContainsString('Could not fetch the client metadata document', $message);
+        self::assertStringContainsString('curl error 28', $message);
+    }
+
+    public function testRejectedClientIdIsLoggedWithoutTheFullValue(): void
+    {
+        $logger = new class extends \Psr\Log\AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log($level, \Stringable|string $message, array $context = []): void
+            {
+                $this->messages[] = (string)$message;
+            }
+        };
+        $resolver = $this->resolver($this->jsonResponse($this->document()));
+        $resolver->setLogger($logger);
+
+        try {
+            $resolver->resolve('https://evil.example/oauth/metadata?secret=1');
+            self::fail('Expected UnknownClient');
+        } catch (UnknownClient) {
+        }
+
+        self::assertCount(1, $logger->messages);
+        self::assertStringContainsString('client_id host evil.example', $logger->messages[0]);
+        self::assertStringNotContainsString('secret', $logger->messages[0]);
     }
 
     public function testRejectsMissingOrEmptyRedirectUris(): void

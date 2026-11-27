@@ -7,16 +7,19 @@ namespace UpAssist\Neos\Mcp\EditorAccess\OAuth;
 use Http\Discovery\Psr17FactoryDiscovery;
 use Neos\Cache\Frontend\FrontendInterface;
 use Neos\Flow\Annotations as Flow;
+use Neos\Flow\Log\Utility\LogEnvironment;
 use Psr\Http\Client\ClientExceptionInterface;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestFactoryInterface;
+use Psr\Log\LoggerInterface;
 use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Entity\ClientEntity;
 
 /**
  * Resolves a client_id (a Client ID Metadata Document URL) to a client.
  *
- * Only https URLs on an allowed host are fetched. Only validated documents are cached.
+ * Only https URLs on an allowed host are fetched (with the User-Agent of BoundedStreamHttpClient). Only validated
+ * documents are cached, with only the redirect URIs this site allows.
  *
  * @Flow\Scope("singleton")
  */
@@ -29,6 +32,12 @@ class ClientMetadataResolver
      * @var FrontendInterface|null
      */
     protected $cache;
+
+    /**
+     * @Flow\Inject(name="Neos.Flow:SystemLogger", lazy=false)
+     * @var LoggerInterface|null
+     */
+    protected $logger;
 
     private ?ClientInterface $httpClient = null;
     private ?RequestFactoryInterface $requestFactory = null;
@@ -55,9 +64,36 @@ class ClientMetadataResolver
     }
 
     /**
+     * Every rejection is logged (warning) with the host of the client_id and the reason: without that, a client that
+     * cannot connect leaves no trace. Never the document itself.
+     *
      * @throws UnknownClient
      */
     public function resolve(string $clientId): ClientEntity
+    {
+        try {
+            return $this->resolveUnlogged($clientId);
+        } catch (UnknownClient $exception) {
+            $previous = $exception->getPrevious();
+            $this->logger?->warning(sprintf(
+                'Editor access: client rejected (client_id host %s): %s%s',
+                self::hostForLog($clientId),
+                $exception->getMessage(),
+                $previous !== null ? ' (' . $previous->getMessage() . ')' : ''
+            ), LogEnvironment::fromMethodName(__METHOD__));
+            throw $exception;
+        }
+    }
+
+    public function setLogger(LoggerInterface $logger): void
+    {
+        $this->logger = $logger;
+    }
+
+    /**
+     * @throws UnknownClient
+     */
+    private function resolveUnlogged(string $clientId): ClientEntity
     {
         $host = $this->assertAllowedClientId($clientId);
         $cacheKey = 'cimd_' . sha1($clientId);
@@ -76,7 +112,7 @@ class ClientMetadataResolver
         }
         $client = $this->buildClient($clientId, $host, $document);
         if ($client === null) {
-            throw new UnknownClient('Invalid client metadata document');
+            throw new UnknownClient('Invalid client metadata document: redirect_uris is missing, empty, or has no redirect URI this site allows');
         }
 
         $this->cache?->set($cacheKey, [
@@ -96,6 +132,15 @@ class ClientMetadataResolver
         $cached = $this->cache?->get('cimd_' . sha1($clientId));
         $name = is_array($cached) ? ($cached['client_name'] ?? null) : null;
         return is_string($name) && trim($name) !== '' ? $name : null;
+    }
+
+    /**
+     * The host of a client_id for the log: printable, at most 255 characters, '(none)' when there is none.
+     */
+    private static function hostForLog(string $clientId): string
+    {
+        $host = preg_match('/\A[\x21-\x7e]+\z/', $clientId) === 1 ? parse_url($clientId, PHP_URL_HOST) : null;
+        return is_string($host) && $host !== '' ? substr($host, 0, 255) : '(none)';
     }
 
     /**
@@ -146,13 +191,13 @@ class ClientMetadataResolver
             $response = $httpClient->sendRequest(
                 $requestFactory->createRequest('GET', $clientId)->withHeader('Accept', 'application/json')
             );
-        } catch (ClientExceptionInterface) {
-            throw new UnknownClient('Could not fetch the client metadata document');
+        } catch (ClientExceptionInterface $exception) {
+            throw new UnknownClient('Could not fetch the client metadata document', 0, $exception);
         }
 
         // redirects are never followed: a 3xx is a failure, as is anything but 200
         if ($response->getStatusCode() !== 200) {
-            throw new UnknownClient('Client metadata document is not available');
+            throw new UnknownClient(sprintf('Client metadata document is not available (HTTP %d)', $response->getStatusCode()));
         }
         $mediaType = strtolower(trim(explode(';', $response->getHeaderLine('Content-Type'))[0]));
         if ($mediaType !== 'application/json') {
@@ -197,10 +242,15 @@ class ClientMetadataResolver
         if (!is_array($redirectUris) || $redirectUris === [] || !array_is_list($redirectUris)) {
             return null;
         }
-        foreach ($redirectUris as $uri) {
-            if (!is_string($uri) || !$this->redirectUriPolicy->isAllowed($uri)) {
-                return null;
-            }
+        // Only the entries this site allows are kept (a client may list callbacks for other servers or future
+        // versions); the client is rejected only when none remain. The requested redirect_uri must still match one
+        // of the kept entries (RedirectUriPolicy::matchesRegistered).
+        $redirectUris = array_values(array_filter(
+            $redirectUris,
+            fn (mixed $uri): bool => is_string($uri) && $this->redirectUriPolicy->isAllowed($uri)
+        ));
+        if ($redirectUris === []) {
+            return null;
         }
         $name = $document['client_name'] ?? null;
         if (is_string($name)) {

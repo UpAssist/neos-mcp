@@ -136,8 +136,14 @@ class RemoteUrlGuardTest extends UnitTestCase
         self::assertSame(['::[2606:2800:220:1:248:1893:25c8:1946]:443'], $options[CURLOPT_CONNECT_TO]);
         self::assertSame('https://v6.example/a.png', $options[CURLOPT_URL], 'the URL keeps the host name: SNI and Host stay right');
         self::assertFalse($options[CURLOPT_FOLLOWLOCATION]);
-        self::assertSame(CURLPROTO_HTTPS, $options[CURLOPT_PROTOCOLS]);
-        self::assertSame(CURLPROTO_HTTPS, $options[CURLOPT_REDIR_PROTOCOLS]);
+        if (defined('CURLOPT_PROTOCOLS_STR')) {
+            self::assertSame('https', $options[constant('CURLOPT_PROTOCOLS_STR')]);
+            self::assertSame('https', $options[constant('CURLOPT_REDIR_PROTOCOLS_STR')]);
+            self::assertArrayNotHasKey(CURLOPT_PROTOCOLS, $options);
+        } else {
+            self::assertSame(CURLPROTO_HTTPS, $options[CURLOPT_PROTOCOLS]);
+        }
+        self::assertStringStartsWith('UpAssist.Neos.Mcp/', $options[CURLOPT_USERAGENT]);
         self::assertTrue($options[CURLOPT_SSL_VERIFYPEER]);
         self::assertSame(2, $options[CURLOPT_SSL_VERIFYHOST]);
         self::assertSame('', $options[CURLOPT_PROXY], 'no proxy from the environment: it would resolve the host itself');

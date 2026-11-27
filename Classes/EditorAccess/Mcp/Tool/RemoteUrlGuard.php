@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace UpAssist\Neos\Mcp\EditorAccess\Mcp\Tool;
 
 use Psr\Log\LoggerInterface;
+use UpAssist\Neos\Mcp\EditorAccess\OAuth\BoundedStreamHttpClient;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 use UpAssist\Neos\Mcp\Service\Content\UploadSource;
 
@@ -162,7 +163,7 @@ final class RemoteUrlGuard
         $ok = curl_exec($curl);
         $errno = curl_errno($curl);
         $primaryIp = (string)curl_getinfo($curl, CURLINFO_PRIMARY_IP);
-        curl_close($curl);
+        unset($curl); // no curl_close(): a no-op since PHP 8.0, deprecated in 8.5
 
         if (strlen($body) > self::MAX_BYTES) {
             throw self::refused(sprintf('url content is larger than %d MiB', self::MAX_BYTES / 1048576));
@@ -202,8 +203,6 @@ final class RemoteUrlGuard
             CURLOPT_CONNECT_TO => ['::' . $ip . ':' . $target['port']],
             CURLOPT_HTTPGET => true,
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROTOCOLS => CURLPROTO_HTTPS,
-            CURLOPT_REDIR_PROTOCOLS => CURLPROTO_HTTPS,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_PROXY => '',
@@ -213,7 +212,8 @@ final class RemoteUrlGuard
             CURLOPT_NOSIGNAL => true,
             CURLOPT_ENCODING => '',
             CURLOPT_MAXFILESIZE => self::MAX_BYTES,
-        ];
+            CURLOPT_USERAGENT => BoundedStreamHttpClient::userAgent(),
+        ] + BoundedStreamHttpClient::protocolOptions(false);
     }
 
     /**

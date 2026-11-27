@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\EditorAccess\OAuth;
 
+use Composer\InstalledVersions;
 use Http\Discovery\Psr17FactoryDiscovery;
 use Psr\Http\Client\ClientInterface;
 use Psr\Http\Message\RequestInterface;
@@ -24,6 +25,9 @@ use Psr\Http\Message\StreamFactoryInterface;
  */
 final class BoundedStreamHttpClient implements ClientInterface
 {
+    public const PACKAGE_NAME = 'upassist/neos-mcp';
+    public const USER_AGENT_PRODUCT = 'UpAssist.Neos.Mcp';
+
     private ResponseFactoryInterface $responseFactory;
     private StreamFactoryInterface $streamFactory;
 
@@ -38,6 +42,39 @@ final class BoundedStreamHttpClient implements ClientInterface
         $this->streamFactory = $streamFactory ?? Psr17FactoryDiscovery::findStreamFactory();
     }
 
+    /**
+     * `UpAssist.Neos.Mcp/<installed version>`: identifies the fetches to the hosts we fetch from (CIMD, diagnostics).
+     */
+    public static function userAgent(): string
+    {
+        $version = null;
+        if (class_exists(InstalledVersions::class)) {
+            try {
+                $version = InstalledVersions::isInstalled(self::PACKAGE_NAME) ? InstalledVersions::getPrettyVersion(self::PACKAGE_NAME) : null;
+            } catch (\OutOfBoundsException) {
+                $version = null;
+            }
+        }
+        $version = is_string($version) ? preg_replace('/[^A-Za-z0-9.+_-]/', '', $version) : '';
+        return self::USER_AGENT_PRODUCT . '/' . ($version !== '' && $version !== null ? $version : 'unknown');
+    }
+
+    /**
+     * Protocols curl may use (and follow, although redirects are never followed): https only, http as well for the
+     * test server. The *_STR options where this curl has them (CURLOPT_PROTOCOLS is deprecated since curl 7.85).
+     *
+     * @return array<int, mixed>
+     */
+    public static function protocolOptions(bool $allowHttp): array
+    {
+        if (defined('CURLOPT_PROTOCOLS_STR') && defined('CURLOPT_REDIR_PROTOCOLS_STR')) {
+            $protocols = $allowHttp ? 'http,https' : 'https';
+            return [constant('CURLOPT_PROTOCOLS_STR') => $protocols, constant('CURLOPT_REDIR_PROTOCOLS_STR') => $protocols];
+        }
+        $protocols = $allowHttp ? (CURLPROTO_HTTP | CURLPROTO_HTTPS) : CURLPROTO_HTTPS;
+        return [CURLOPT_PROTOCOLS => $protocols, CURLOPT_REDIR_PROTOCOLS => $protocols];
+    }
+
     public function sendRequest(RequestInterface $request): ResponseInterface
     {
         $uri = $request->getUri();
@@ -50,6 +87,9 @@ final class BoundedStreamHttpClient implements ClientInterface
             throw new ClientMetadataFetchFailed('ext-curl is required');
         }
 
+        if (!$request->hasHeader('User-Agent')) {
+            $request = $request->withHeader('User-Agent', self::userAgent());
+        }
         $requestHeaders = [];
         foreach ($request->getHeaders() as $name => $values) {
             $requestHeaders[] = $name . ': ' . implode(', ', $values);
@@ -60,7 +100,6 @@ final class BoundedStreamHttpClient implements ClientInterface
         $body = '';
         $maxBytes = $this->maxBytes;
         $timeoutMs = max(1, (int)round($this->timeoutSeconds * 1000));
-        $protocols = $insecureOk ? (CURLPROTO_HTTP | CURLPROTO_HTTPS) : CURLPROTO_HTTPS;
 
         $curl = curl_init((string)$uri);
         curl_setopt_array($curl, [
@@ -69,8 +108,6 @@ final class BoundedStreamHttpClient implements ClientInterface
             CURLOPT_TIMEOUT_MS => $timeoutMs,
             CURLOPT_CONNECTTIMEOUT_MS => $timeoutMs,
             CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_PROTOCOLS => $protocols,
-            CURLOPT_REDIR_PROTOCOLS => $protocols,
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_ENCODING => '',
@@ -97,11 +134,12 @@ final class BoundedStreamHttpClient implements ClientInterface
                 // returning less than the chunk length aborts the transfer
                 return strlen($body) > $maxBytes ? 0 : strlen($chunk);
             },
-        ]);
+        ] + self::protocolOptions($insecureOk));
 
         $ok = curl_exec($curl);
         $errno = curl_errno($curl);
-        curl_close($curl);
+        // no curl_close(): a no-op since PHP 8.0 and deprecated in 8.5; the handle is freed when it goes out of scope
+        unset($curl);
 
         $tooLarge = strlen($body) > $maxBytes;
         if ($ok === false && !$tooLarge) {

@@ -26,6 +26,10 @@ switch ($path) {
         sleep(15);
         echo '}';
         break;
+    case '/echo-user-agent':
+        header('Content-Type: application/json');
+        echo json_encode(['userAgent' => $_SERVER['HTTP_USER_AGENT'] ?? null]);
+        break;
     case '/html':
         header('Content-Type: text/html');
         echo '<p>x</p>';
