@@ -9,20 +9,20 @@ use Mcp\Server\ClientGateway;
 use Mcp\Server\Session\SessionInterface;
 use Neos\Flow\Security\Exception\AccessDeniedException;
 use Neos\Media\Domain\Repository\AssetRepository;
+use Neos\Utility\ObjectAccess;
 use UpAssist\Neos\Mcp\EditorAccess\Mcp\EditorContext;
 use UpAssist\Neos\Mcp\EditorAccess\Mcp\Tool\AbstractTool;
+use UpAssist\Neos\Mcp\EditorAccess\Mcp\Tool\ListAssetsTool;
+use UpAssist\Neos\Mcp\Service\BridgeException;
+use UpAssist\Neos\Mcp\Service\Content\AssetService;
+use UpAssist\Neos\Mcp\Service\Content\ContentReadService;
+use UpAssist\Neos\Mcp\Service\Content\ContentWriteService;
+use UpAssist\Neos\Mcp\Service\SiteService;
 use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures\BigSiteContextTestTool;
 use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures\BigTestTool;
 use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures\HalfWritingTestTool;
 use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures\ThrowingEntityCrudTestTool;
 use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures\ThrowingTestTool;
-use UpAssist\Neos\Mcp\EditorAccess\Mcp\Tool\ListAssetsTool;
-use UpAssist\Neos\Mcp\Service\Content\AssetService;
-use Neos\Utility\ObjectAccess;
-use UpAssist\Neos\Mcp\Service\BridgeException;
-use UpAssist\Neos\Mcp\Service\Content\ContentReadService;
-use UpAssist\Neos\Mcp\Service\Content\ContentWriteService;
-use UpAssist\Neos\Mcp\Service\SiteService;
 
 /**
  * The tools of Editor access over HTTP: always the caller's own AI workspace, the caller's own Neos rights, errors as

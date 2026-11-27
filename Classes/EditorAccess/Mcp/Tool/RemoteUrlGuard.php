@@ -161,7 +161,6 @@ final class RemoteUrlGuard
         curl_setopt_array($curl, $options);
         $ok = curl_exec($curl);
         $errno = curl_errno($curl);
-        $error = curl_error($curl);
         $primaryIp = (string)curl_getinfo($curl, CURLINFO_PRIMARY_IP);
         curl_close($curl);
 
@@ -170,7 +169,7 @@ final class RemoteUrlGuard
         }
         if ($ok === false) {
             // no details for the caller: connection errors would tell which internal ports are open
-            $this->logger?->info(sprintf('Editor access: download of %s from %s failed: curl error %d (%s)', $url, $target['ip'], $errno, $error));
+            $this->logFailedDownload($url, $target['ip'], $errno);
             throw self::refused('url could not be downloaded');
         }
         self::assertConnectedTo($target['ip'], $primaryIp);
@@ -215,6 +214,32 @@ final class RemoteUrlGuard
             CURLOPT_ENCODING => '',
             CURLOPT_MAXFILESIZE => self::MAX_BYTES,
         ];
+    }
+
+    /**
+     * Logs a failed transfer without anything secret: the URL only as scheme, host, port and path (no user info,
+     * query or fragment, which can hold signatures or tokens), plus the pinned address and curl's error number.
+     * curl's error text is left out, it can repeat the URL.
+     */
+    public function logFailedDownload(string $url, string $pinnedIp, int $errno): void
+    {
+        $this->logger?->info(sprintf('Editor access: download of %s from %s failed: curl error %d', self::redactUrl($url), $pinnedIp, $errno));
+    }
+
+    /**
+     * scheme://host[:port]/path of a URL, for logs.
+     */
+    public static function redactUrl(string $url): string
+    {
+        $parts = parse_url($url);
+        if (!is_array($parts) || !isset($parts['host'])) {
+            return '(invalid url)';
+        }
+        $host = strtolower($parts['host']);
+        $host = str_contains($host, ':') && !str_starts_with($host, '[') ? '[' . $host . ']' : $host;
+        $scheme = strtolower($parts['scheme'] ?? 'https');
+        $port = isset($parts['port']) && !($scheme === 'https' && $parts['port'] === 443) && !($scheme === 'http' && $parts['port'] === 80) ? ':' . $parts['port'] : '';
+        return $scheme . '://' . $host . $port . ($parts['path'] ?? '');
     }
 
     /**

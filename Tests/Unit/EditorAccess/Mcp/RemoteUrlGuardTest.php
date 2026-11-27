@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace UpAssist\Neos\Mcp\Tests\Unit\EditorAccess\Mcp;
 
 use Neos\Flow\Tests\UnitTestCase;
+use Psr\Log\AbstractLogger;
 use UpAssist\Neos\Mcp\EditorAccess\Mcp\Tool\RemoteUrlGuard;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 
@@ -181,6 +182,47 @@ class RemoteUrlGuardTest extends UnitTestCase
                 self::assertSame('url could not be downloaded', $e->getMessage(), 'no details for the caller');
             }
         }
+    }
+
+    /**
+     * A failed download is logged without user info, query or fragment (signed URLs carry secrets there).
+     *
+     * @test
+     */
+    public function failureLogContainsNoSecretsOfTheUrl(): void
+    {
+        $logger = new class extends AbstractLogger {
+            /** @var list<string> */
+            public array $messages = [];
+
+            public function log($level, \Stringable|string $message, array $context = []): void
+            {
+                $this->messages[] = (string)$message . json_encode($context);
+            }
+        };
+        $guard = new RemoteUrlGuard(static fn (string $host): array => self::DNS[$host] ?? [], $logger);
+
+        $guard->logFailedDownload('https://user:pass@public.example:443/files/a.png?X-Amz-Signature=secret&token=abc#frag', '93.184.216.34', 7);
+
+        self::assertCount(1, $logger->messages);
+        $message = $logger->messages[0];
+        foreach (['secret', 'abc', 'frag', 'pass', 'user', 'X-Amz', '?', '#'] as $hidden) {
+            self::assertStringNotContainsString($hidden, $message);
+        }
+        self::assertStringContainsString('https://public.example/files/a.png', $message);
+        self::assertStringContainsString('93.184.216.34', $message);
+        self::assertStringContainsString('curl error 7', $message);
+    }
+
+    /**
+     * @test
+     */
+    public function redactUrlKeepsSchemeHostPortAndPathOnly(): void
+    {
+        self::assertSame('https://public.example/a.png', RemoteUrlGuard::redactUrl('https://u:p@PUBLIC.example/a.png?t=1#f'));
+        self::assertSame('https://public.example:8443/a', RemoteUrlGuard::redactUrl('https://public.example:8443/a?x'));
+        self::assertSame('https://[2606:2800::1]/a', RemoteUrlGuard::redactUrl('https://[2606:2800::1]/a?sig=s'));
+        self::assertSame('(invalid url)', RemoteUrlGuard::redactUrl('not a url ?secret'));
     }
 
     /**
