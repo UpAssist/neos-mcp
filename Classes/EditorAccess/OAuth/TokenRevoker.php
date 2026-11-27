@@ -4,13 +4,6 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\EditorAccess\OAuth;
 
-use Lcobucci\JWT\Encoding\JoseEncoder;
-use Lcobucci\JWT\Signer\Key\InMemory;
-use Lcobucci\JWT\Signer\Rsa\Sha256;
-use Lcobucci\JWT\Token\Parser;
-use Lcobucci\JWT\UnencryptedToken;
-use Lcobucci\JWT\Validation\Constraint\SignedWith;
-use Lcobucci\JWT\Validation\Validator;
 use League\OAuth2\Server\CryptTrait;
 use Neos\Flow\Annotations as Flow;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\AccessTokenRepository;
@@ -32,9 +25,9 @@ class TokenRevoker
 
     /**
      * @Flow\Inject(lazy=false)
-     * @var KeyProvider
+     * @var AccessTokenSignature
      */
-    protected $keyProvider;
+    protected $accessTokenSignature;
 
     /**
      * @Flow\Inject(lazy=false)
@@ -99,20 +92,8 @@ class TokenRevoker
      */
     private function verifiedAccessTokenId(string $token): ?string
     {
-        if (substr_count($token, '.') !== 2) {
-            return null;
-        }
-        try {
-            $jwt = (new Parser(new JoseEncoder()))->parse($token);
-            $publicKey = $this->keyProvider->publicKey();
-            $signedWith = new SignedWith(new Sha256(), InMemory::plainText($publicKey->getKeyContents(), $publicKey->getPassPhrase() ?? ''));
-            if (!$jwt instanceof UnencryptedToken || !(new Validator())->validate($jwt, $signedWith)) {
-                return null;
-            }
-        } catch (\Lcobucci\JWT\Exception | \InvalidArgumentException) {
-            return null;
-        }
-        $jti = $jwt->claims()->get('jti');
+        $jwt = $this->accessTokenSignature->parse($token);
+        $jti = $jwt?->claims()->get('jti');
         return is_string($jti) && $jti !== '' ? $jti : null;
     }
 

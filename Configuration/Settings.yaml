@@ -58,6 +58,16 @@ Neos:
             providerOptions:
               authenticateRoles:
                 - 'Neos.Neos:Administrator'
+          # Editor access: the Bearer access token (JWT) of an MCP request authenticates the editor's own Neos account.
+          # Only for the MCP server endpoint of Editor access; never for the developer controllers above (and vice versa).
+          'UpAssist.Neos.Mcp:EditorAccess':
+            provider: 'UpAssist\Neos\Mcp\EditorAccess\Security\EditorAccessTokenProvider'
+            token: 'Neos\Flow\Security\Authentication\Token\BearerToken'
+            requestPatterns:
+              'UpAssist.Neos.Mcp:EditorAccessMcpServer':
+                pattern: 'ControllerObjectName'
+                patternOptions:
+                  controllerObjectNamePattern: 'UpAssist\Neos\Mcp\EditorAccess\Controller\McpServerController'
           # Editor access: the authorize and consent screens use the normal Neos backend login and session.
           'Neos.Neos:Backend':
             requestPatterns:

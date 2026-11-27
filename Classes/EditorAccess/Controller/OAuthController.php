@@ -12,10 +12,7 @@ use Neos\Flow\I18n\Locale;
 use Neos\Flow\I18n\Service as I18nService;
 use Neos\Flow\Mvc\Controller\ActionController;
 use Neos\Flow\Security\Account;
-use Neos\Flow\Security\Authorization\PrivilegeManagerInterface;
 use Neos\Flow\Security\Context as SecurityContext;
-use Neos\Flow\Security\Policy\PolicyService;
-use Neos\Flow\Security\Policy\Role;
 use Neos\Flow\Session\SessionInterface;
 use Neos\Flow\Session\SessionManagerInterface;
 use Neos\Neos\Domain\Model\Site;
@@ -32,6 +29,7 @@ use UpAssist\Neos\Mcp\EditorAccess\OAuth\TokenRevoker;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\ClientRepository;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\ValidatedRedirectClientRepository;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\UnknownClient;
+use UpAssist\Neos\Mcp\EditorAccess\Security\EditorAccessPermission;
 
 /**
  * Authorization server endpoints of Editor access: metadata (RFC 8414), authorize and consent, token and revoke
@@ -54,7 +52,7 @@ use UpAssist\Neos\Mcp\EditorAccess\OAuth\UnknownClient;
 class OAuthController extends ActionController
 {
     public const PENDING_AUTHORIZATION_SESSION_KEY = 'UpAssist.Neos.Mcp.pendingAuthorization';
-    public const EDITOR_ACCESS_PRIVILEGE_TARGET = 'UpAssist.Neos.Mcp:EditorAccess';
+    public const EDITOR_ACCESS_PRIVILEGE_TARGET = EditorAccessPermission::PRIVILEGE_TARGET;
     public const BACKEND_PROVIDER = 'Neos.Neos:Backend';
     public const SCOPES = ['neos:read', 'neos:write', 'neos:publish'];
 
@@ -103,15 +101,9 @@ class OAuthController extends ActionController
 
     /**
      * @Flow\Inject
-     * @var PrivilegeManagerInterface
+     * @var EditorAccessPermission
      */
-    protected $privilegeManager;
-
-    /**
-     * @Flow\Inject
-     * @var PolicyService
-     */
-    protected $policyService;
+    protected $editorAccessPermission;
 
     /**
      * @Flow\Inject
@@ -447,17 +439,7 @@ class OAuthController extends ActionController
      */
     private function hasEditorAccess(Account $account): bool
     {
-        $roles = [];
-        foreach (['Neos.Flow:Everybody', 'Neos.Flow:AuthenticatedUser'] as $systemRole) {
-            $roles[$systemRole] = $this->policyService->getRole($systemRole);
-        }
-        foreach ($account->getRoles() as $role) {
-            $roles[$role->getIdentifier()] = $role;
-            foreach ($role->getAllParentRoles() as $parentRole) {
-                $roles[$parentRole->getIdentifier()] = $parentRole;
-            }
-        }
-        return $this->privilegeManager->isPrivilegeTargetGrantedForRoles(array_values($roles), self::EDITOR_ACCESS_PRIVILEGE_TARGET);
+        return $this->editorAccessPermission->isGrantedTo($account);
     }
 
     private function session(): SessionInterface
