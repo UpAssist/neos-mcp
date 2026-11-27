@@ -37,6 +37,9 @@ class McpCommandController extends CommandController
      *
      * Without --path the files go to Data/Persistent/UpAssist.Neos.Mcp/. The private key itself is never printed.
      *
+     * Release-based deploys (Deployer, releases/N): pass --path=<shared dir> (for example the shared/Data/Persistent
+     * directory) or put the keys inline in .env, otherwise the next deploy removes them.
+     *
      * @param string|null $path Directory to write private.key and public.key to
      * @param bool $force Replace existing key files
      * @return void
@@ -51,15 +54,40 @@ class McpCommandController extends CommandController
             $this->quit(1);
         }
 
-        $this->outputLine('Wrote %s (mode 0600) and %s (mode 0644).', [$result['privatePath'], $result['publicPath']]);
+        // the resolved paths go into .env: a path through releases/N/ breaks once that release is cleaned up
+        $privatePath = realpath($result['privatePath']) ?: $result['privatePath'];
+        $publicPath = realpath($result['publicPath']) ?: $result['publicPath'];
+        $this->outputLine('Wrote %s (mode 0600) and %s (mode 0644).', [$privatePath, $publicPath]);
+        $warning = self::releaseDirectoryWarning($privatePath);
+        if ($warning !== null) {
+            $this->outputLine();
+            $this->outputLine('<error>%s</error>', [$warning]);
+        }
         $this->outputLine();
         $this->outputLine('Add these lines to the .env of the environment:');
         $this->outputLine();
-        $this->outputLine('NEOS_MCP_OAUTH_PRIVATE_KEY=%s', [$result['privatePath']]);
-        $this->outputLine('NEOS_MCP_OAUTH_PUBLIC_KEY=%s', [$result['publicPath']]);
+        $this->outputLine('NEOS_MCP_OAUTH_PRIVATE_KEY=%s', [$privatePath]);
+        $this->outputLine('NEOS_MCP_OAUTH_PUBLIC_KEY=%s', [$publicPath]);
         $this->outputLine('NEOS_MCP_OAUTH_ENCRYPTION_KEY=%s', [$this->keyPairGenerator->generateEncryptionKey()]);
         $this->outputLine();
         $this->outputLine('Keep the private key and the encryption key secret and out of version control.');
+    }
+
+    /**
+     * A warning when a key file lies inside a release directory (`/releases/` in its resolved path, as Deployer and
+     * similar tools lay out a deploy): the next deploys remove it, and every connection breaks. Null otherwise. A path
+     * through a symlink into the shared directory (Deployer's shared Data/Persistent) is fine: only its resolved path
+     * goes into .env.
+     */
+    public static function releaseDirectoryWarning(string $resolvedPath): ?string
+    {
+        if (!str_contains($resolvedPath, '/releases/')) {
+            return null;
+        }
+        return sprintf(
+            'Warning: %s is inside a release directory: a later deploy removes it and every connection breaks. Run this command again with --path=<a shared directory> (Deployer: under shared/Data/Persistent) or put the keys inline in .env.',
+            $resolvedPath
+        );
     }
 
     /**
