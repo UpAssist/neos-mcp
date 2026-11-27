@@ -6,6 +6,7 @@ namespace UpAssist\Neos\Mcp\EditorAccess\Security;
 
 use Neos\Flow\Annotations as Flow;
 use Neos\Flow\Security\Account;
+use Neos\Flow\Security\AccountRepository;
 use Neos\Flow\Security\Authorization\PrivilegeManagerInterface;
 use Neos\Flow\Security\Policy\PolicyService;
 
@@ -14,7 +15,8 @@ use Neos\Flow\Security\Policy\PolicyService;
  * role `UpAssist.Neos.Mcp:EditorAccess`), evaluated for the roles of that account only (with their parent roles) and
  * never for whatever else happens to be authenticated in the current security context.
  *
- * Used by the authorize/consent screens and by the access-token check on every MCP request, so both decide the same.
+ * Used by the authorize/consent screens, the access-token check on every MCP request and the refresh grant, so they
+ * all decide the same.
  *
  * @Flow\Scope("singleton")
  */
@@ -33,6 +35,27 @@ class EditorAccessPermission
      * @var PolicyService
      */
     protected $policyService;
+
+    /**
+     * @Flow\Inject
+     * @var AccountRepository
+     */
+    protected $accountRepository;
+
+    public const ACCOUNT_PROVIDER = 'Neos.Neos:Backend';
+
+    /**
+     * The active (not expired) Neos backend account with this identifier, if it (still) has Editor access; else null.
+     * The one lookup behind every token check: the access token on each MCP request and the refresh grant.
+     */
+    public function activeAccountWithEditorAccess(string $accountIdentifier): ?Account
+    {
+        if ($accountIdentifier === '') {
+            return null;
+        }
+        $account = $this->accountRepository->findActiveByAccountIdentifierAndAuthenticationProviderName($accountIdentifier, self::ACCOUNT_PROVIDER);
+        return $account instanceof Account && $this->isGrantedTo($account) ? $account : null;
+    }
 
     public function isGrantedTo(Account $account): bool
     {

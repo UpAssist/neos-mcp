@@ -15,6 +15,7 @@ use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\AuthCodeRepository;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\ClientRepository;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\RefreshTokenRepository;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\ScopeRepository;
+use UpAssist\Neos\Mcp\EditorAccess\Security\EditorAccessPermission;
 
 /**
  * Builds the league authorization server: authorization code (PKCE S256 required, code lives 10 minutes) and refresh
@@ -72,6 +73,12 @@ class AuthorizationServerFactory
     protected $scopeRepository;
 
     /**
+     * @Flow\Inject(lazy=false)
+     * @var EditorAccessPermission
+     */
+    protected $editorAccessPermission;
+
+    /**
      * @param ClientRepositoryInterface|null $clientRepository the client repository of this request, by default the
      *        CIMD-based ClientRepository (the authorize endpoint passes a ValidatedRedirectClientRepository)
      * @throws \UpAssist\Neos\Mcp\EditorAccess\EditorAccessMisconfigured
@@ -95,6 +102,7 @@ class AuthorizationServerFactory
         $server->enableGrantType($authCodeGrant, $accessTokenTtl);
 
         $refreshTokenGrant = new RotatingRefreshTokenGrant($this->refreshTokenRepository);
+        $refreshTokenGrant->setEditorAccessPermission($this->editorAccessPermission);
         $refreshTokenGrant->setRefreshTokenTTL($refreshTokenTtl);
         $server->enableGrantType($refreshTokenGrant, $accessTokenTtl);
 

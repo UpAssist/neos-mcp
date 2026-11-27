@@ -271,6 +271,53 @@ class TokenFlowTest extends OAuthFlowTestCase
     }
 
     /**
+     * Changes the persisted account of "editor" (outside the request's security context).
+     *
+     * @param \Closure(\Neos\Flow\Security\Account): void $change
+     */
+    private function editorAccount(\Closure $change): void
+    {
+        $this->objectManager->get(\Neos\Flow\Security\Context::class)->withoutAuthorizationChecks(function () use ($change): void {
+            $accounts = $this->objectManager->get(\Neos\Flow\Security\AccountRepository::class);
+            $account = $accounts->findByAccountIdentifierAndAuthenticationProviderName('editor', 'Neos.Neos:Backend');
+            self::assertNotNull($account);
+            $change($account);
+            $accounts->update($account);
+            $this->persistenceManager->persistAll();
+        });
+    }
+
+    /**
+     * @test
+     */
+    public function testRefreshAfterTheRoleWasRemovedIsAnInvalidGrant(): void
+    {
+        $tokens = $this->tokens($this->exchange($this->obtainCode()));
+        $this->editorAccount(function (\Neos\Flow\Security\Account $account): void {
+            $this->objectManager->get(\Neos\Neos\Domain\Service\UserService::class)->removeRoleFromAccount($account, 'UpAssist.Neos.Mcp:EditorAccess');
+        });
+
+        $response = $this->refresh($tokens['refresh_token']);
+
+        $this->assertOAuthError('invalid_grant', $response);
+        self::assertStringNotContainsString('access_token', (string)$response->getBody());
+    }
+
+    /**
+     * @test
+     */
+    public function testRefreshForADeactivatedAccountIsAnInvalidGrant(): void
+    {
+        $tokens = $this->tokens($this->exchange($this->obtainCode()));
+        // what UserService::deactivateUser() does: the account expires
+        $this->editorAccount(function (\Neos\Flow\Security\Account $account): void {
+            $account->setExpirationDate(new \DateTime('-1 minute'));
+        });
+
+        $this->assertOAuthError('invalid_grant', $this->refresh($tokens['refresh_token']));
+    }
+
+    /**
      * @test
      */
     public function testUnsupportedGrantType(): void

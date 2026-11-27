@@ -10,7 +10,6 @@ use Lcobucci\JWT\Validation\Constraint\StrictValidAt;
 use Lcobucci\JWT\Validation\Validator;
 use Neos\Flow\Annotations as Flow;
 use Neos\Flow\Security\Account;
-use Neos\Flow\Security\AccountRepository;
 use Psr\Clock\ClockInterface;
 use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\AccessTokenSignature;
@@ -56,12 +55,6 @@ class AccessTokenVerifier
 
     /**
      * @Flow\Inject
-     * @var AccountRepository
-     */
-    protected $accountRepository;
-
-    /**
-     * @Flow\Inject
      * @var EditorAccessPermission
      */
     protected $editorAccessPermission;
@@ -92,8 +85,8 @@ class AccessTokenVerifier
             throw InvalidAccessToken::expired();
         }
 
-        $account = $this->accountRepository->findActiveByAccountIdentifierAndAuthenticationProviderName($accountIdentifier, self::ACCOUNT_PROVIDER);
-        if (!$account instanceof Account || !$this->editorAccessPermission->isGrantedTo($account)) {
+        $account = $this->editorAccessPermission->activeAccountWithEditorAccess($accountIdentifier);
+        if (!$account instanceof Account) {
             throw InvalidAccessToken::noAccess();
         }
 
