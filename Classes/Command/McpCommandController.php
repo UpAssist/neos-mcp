@@ -69,7 +69,7 @@ class McpCommandController extends CommandController
      * whether the Authorization header reaches PHP (sent as "Bearer test", never a real token) and port 443.
      * Prints one OK/FAIL line per check. Exit code 0 when everything is OK, 1 otherwise.
      *
-     * @param string|null $url Base URL to test, default is the resourceUrl setting
+     * @param string|null $url Base URL to test (pass it as --url), default is the resourceUrl setting
      * @return void
      */
     public function checkEditorAccessCommand(?string $url = null): void
