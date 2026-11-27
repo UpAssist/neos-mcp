@@ -2,6 +2,23 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## Unreleased – Editor access
+
+Not tagged yet: 1.4.0 ships together with 2.6.0 (Neos 9).
+
+### Features
+
+* **Editor access**: editors connect Claude (claude.ai, Claude Desktop, Claude Code) to Neos with their own account, through the remote MCP endpoint `/neos/mcp/server` (OAuth 2.1 with PKCE, Neos login and consent). The assistant acts with the roles of that user, in a private AI workspace `mcp-<hash>` per user; nothing is published unless the editor asks for it. Off by default (`UpAssist.Neos.Mcp.editorAccess.enabled: false`); Developer access (REST API, `NEOS_MCP_BRIDGE_TOKEN`, the stdio client) is unchanged.
+* role `UpAssist.Neos.Mcp:EditorAccess` and backend module "AI-assistent" (Beheer) with the connector URL, instructions, own connections and revoke; administrators see and revoke all connections
+* `./flow mcp:generateKeys` generates the OAuth keys, `./flow mcp:checkEditorAccess --url=<base>` checks the server setup (header, metadata, port, challenge)
+* new requirements: PHP `^8.2`, `mcp/sdk` `0.10.*`, `league/oauth2-server` `^8.5`; run `./flow doctrine:migrate` (OAuth token tables)
+* CI runs on PHP 8.2; pull request template with the 1.x / main parity check
+
+### Known limitations
+
+* The PostgreSQL migrations of Editor access are hand-written and have not been run; MySQL/MariaDB is tested.
+* The `invalid_grant` mapping depends on the hint strings of `league/oauth2-server`; re-run `TokenFlowTest` after upgrading it.
+
 ### [1.3.4](https://github.com/UpAssist/neos-mcp/compare/1.3.3...1.3.4) (2026-11-30)
 
 
