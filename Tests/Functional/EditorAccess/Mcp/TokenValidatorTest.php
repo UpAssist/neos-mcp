@@ -87,6 +87,7 @@ class TokenValidatorTest extends EditorAccessTestCase
         self::assertSame(403, $result->getStatusCode());
         self::assertSame('insufficient_scope', $result->getError());
         self::assertSame('no access', $result->getErrorDescription());
+        self::assertSame(['neos:read'], $result->getScopes(), 'the challenge asks for the basic scope, not all scopes');
         self::assertNull($result->getAccessToken());
     }
 }

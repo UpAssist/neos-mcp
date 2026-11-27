@@ -8,6 +8,7 @@ use GuzzleHttp\Psr7\HttpFactory;
 use GuzzleHttp\Psr7\Response;
 use Mcp\Server\Authorization\AccessToken;
 use Mcp\Server\Transport\Http\Middleware\AuthorizationMiddleware;
+use Mcp\Server\Transport\Http\Middleware\DnsRebindingProtectionMiddleware;
 use Mcp\Server\Transport\Http\Middleware\ProtectedResourceMetadataMiddleware;
 use Mcp\Server\Transport\Http\OAuth\AuthorizationResult;
 use Mcp\Server\Transport\Http\OAuth\AuthorizationTokenValidatorInterface;
@@ -48,6 +49,7 @@ class McpEndpoint
     public const BACKEND_PROVIDER = 'Neos.Neos:Backend';
     public const SCOPES = ['neos:read', 'neos:write', 'neos:publish'];
     public const DEFAULT_SCOPES = ['neos:read'];
+    public const CLAUDE_ORIGIN = 'https://claude.ai';
 
     /**
      * @Flow\Inject
@@ -120,6 +122,9 @@ class McpEndpoint
                 $factory,
                 $this->logger,
                 [
+                    // MCP Streamable HTTP: servers MUST validate Origin (browsers). Host is not used for anything
+                    // (the resource URL comes from the configuration), so any Host passes. No Origin: passes.
+                    new DnsRebindingProtectionMiddleware(['*'], $this->allowedOrigins(), $factory, $factory),
                     new ProtectedResourceMetadataMiddleware($metadata, $factory, $factory),
                     new AuthorizationMiddleware($this->tokenValidator, $metadata, $this->scopePolicy(), $factory, $factory, logger: $this->logger),
                 ],
@@ -191,7 +196,7 @@ class McpEndpoint
         $forbidden = new AuthorizationMiddleware(new class implements AuthorizationTokenValidatorInterface {
             public function validate(string $accessToken): AuthorizationResult
             {
-                return AuthorizationResult::forbidden('insufficient_scope', 'no access');
+                return AuthorizationResult::forbidden('insufficient_scope', 'no access', McpEndpoint::DEFAULT_SCOPES);
             }
         }, $metadata, null, $factory, $factory);
         $unreachable = new class implements RequestHandlerInterface {
@@ -239,6 +244,19 @@ class McpEndpoint
             authorizationServers: [$this->configuration->issuer()],
             scopesSupported: self::SCOPES,
         );
+    }
+
+    /**
+     * Browser origins that may call the endpoint: the origin of the resource URL and claude.ai. Requests without an
+     * Origin header (Claude calls server to server) are not affected.
+     *
+     * @return list<string>
+     */
+    private function allowedOrigins(): array
+    {
+        $parts = parse_url($this->configuration->resourceUrl());
+        $origin = strtolower(($parts['scheme'] ?? 'https') . '://' . ($parts['host'] ?? '')) . (isset($parts['port']) ? ':' . $parts['port'] : '');
+        return array_values(array_unique([$origin, self::CLAUDE_ORIGIN]));
     }
 
     private function scopePolicy(): ScopePolicy

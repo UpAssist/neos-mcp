@@ -1,0 +1,437 @@
+<?php
+
+declare(strict_types=1);
+
+namespace UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp;
+
+use Mcp\Schema\Result\CallToolResult;
+use Mcp\Server\ClientGateway;
+use Mcp\Server\Session\SessionInterface;
+use Neos\Flow\Security\Exception\AccessDeniedException;
+use Neos\Media\Domain\Repository\AssetRepository;
+use UpAssist\Neos\Mcp\EditorAccess\Mcp\EditorContext;
+use UpAssist\Neos\Mcp\EditorAccess\Mcp\Tool\AbstractTool;
+use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures\BigSiteContextTestTool;
+use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures\BigTestTool;
+use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures\HalfWritingTestTool;
+use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures\ThrowingTestTool;
+use UpAssist\Neos\Mcp\Service\BridgeException;
+use UpAssist\Neos\Mcp\Service\Content\ContentReadService;
+use UpAssist\Neos\Mcp\Service\Content\ContentWriteService;
+use UpAssist\Neos\Mcp\Service\SiteService;
+
+/**
+ * The tools of Editor access over HTTP: always the caller's own AI workspace, the caller's own Neos rights, errors as
+ * tool results (isError) instead of HTTP errors.
+ */
+class ToolBehaviourTest extends McpTestCase
+{
+    private const ALL_SCOPES = ['neos:read', 'neos:write', 'neos:publish'];
+
+    public function setUp(): void
+    {
+        parent::setUp();
+        $this->createSites(['editor']);
+    }
+
+    /**
+     * @test
+     */
+    public function testWritesGoToAiWorkspace(): void
+    {
+        [$jwt, $session] = $this->session();
+
+        $data = $this->callToolForData($jwt, $session, 'neos_update_node_property', [
+            'node_id' => '/sites/site-a/about',
+            'property' => 'title',
+            'value' => 'Written by AI',
+        ]);
+
+        self::assertTrue($data['success']);
+        self::assertStringContainsString('@' . $this->workspaceName('editor'), $data['contextPath']);
+        self::assertSame('Written by AI', $this->titleIn($this->workspaceName('editor'), '/sites/site-a/about'));
+        self::assertSame('About', $this->titleIn('user-editor', '/sites/site-a/about'));
+        self::assertSame('About', $this->titleIn('live', '/sites/site-a/about'));
+        self::assertSame(0, $this->pendingIn('mcp'), 'never the shared developer workspace');
+    }
+
+    /**
+     * Nested JSON objects (properties, dimensions) arrive from the SDK as objects; the services get arrays.
+     *
+     * @test
+     */
+    public function createContentNodeWithProperties(): void
+    {
+        [$jwt, $session] = $this->session();
+
+        $data = $this->callToolForData($jwt, $session, 'neos_create_content_node', [
+            'parent_id' => '/sites/site-a/about/main',
+            'node_type' => 'UpAssist.Neos.Mcp:Test.ContentWithImage',
+            'properties' => ['title' => 'Hello from AI'],
+            'dimensions' => new \stdClass(),
+        ]);
+
+        self::assertTrue($data['success']);
+        self::assertSame('Hello from AI', $this->titleIn($this->workspaceName('editor'), $data['node']['path']));
+        self::assertNull($this->titleIn('live', $data['node']['path']));
+        self::assertSame(1, $this->pendingIn($this->workspaceName('editor')));
+    }
+
+    /**
+     * @test
+     */
+    public function workspaceArgumentIsRejected(): void
+    {
+        [$jwt, $session] = $this->session();
+
+        $message = $this->callToolMessage($jwt, $session, 'neos_update_node_property', [
+            'node_id' => '/sites/site-a/about',
+            'property' => 'title',
+            'value' => 'Elsewhere',
+            'workspace' => 'live',
+        ]);
+
+        self::assertTrue(isset($message['error']) || ($message['result']['isError'] ?? false), json_encode($message));
+        self::assertSame('About', $this->titleIn('live', '/sites/site-a/about'));
+        self::assertSame('About', $this->titleIn($this->workspaceName('editor'), '/sites/site-a/about'));
+    }
+
+    /**
+     * @test
+     */
+    public function readsSeeTheAiWorkspace(): void
+    {
+        [$jwt, $session] = $this->session();
+        $this->callToolForData($jwt, $session, 'neos_update_node_property', ['node_id' => '/sites/site-a/about', 'property' => 'title', 'value' => 'Draft']);
+
+        $properties = $this->callToolForData($jwt, $session, 'neos_get_document_properties', ['node_id' => '/sites/site-a/about']);
+        self::assertSame('Draft', $properties['title']);
+
+        $pending = $this->callToolForData($jwt, $session, 'neos_list_pending_changes');
+        self::assertSame($this->workspaceName('editor'), $pending['workspace']);
+        self::assertSame(1, $pending['count']);
+    }
+
+    /**
+     * @test
+     */
+    public function testPublishPublishesOnlyAiWorkspace(): void
+    {
+        // the editor's own draft, made by hand in the Neos UI (personal workspace)
+        $this->withoutChecks(fn () => $this->objectManager->get(ContentWriteService::class)->updateNodeProperty('user-editor', '/sites/site-b/about', 'title', 'Manual draft'));
+        $this->persistAndForget();
+
+        [$jwt, $session] = $this->session(self::ALL_SCOPES);
+        $this->callToolForData($jwt, $session, 'neos_update_node_property', ['node_id' => '/sites/site-a/about', 'property' => 'title', 'value' => 'From AI']);
+
+        $data = $this->callToolForData($jwt, $session, 'neos_publish_changes');
+
+        self::assertSame(1, $data['publishedNodes']);
+        self::assertSame($this->workspaceName('editor'), $data['workspace']);
+        self::assertSame('From AI', $this->titleIn('live', '/sites/site-a/about'));
+        self::assertSame('About', $this->titleIn('live', '/sites/site-b/about'), 'the manual draft stays unpublished');
+        self::assertSame('Manual draft', $this->titleIn('user-editor', '/sites/site-b/about'));
+        self::assertSame(1, $this->pendingIn('user-editor'));
+        self::assertSame(0, $this->pendingIn($this->workspaceName('editor')));
+    }
+
+    /**
+     * @test
+     */
+    public function testPublishRequiresPublishScope(): void
+    {
+        [$jwt, $session] = $this->session(['neos:read', 'neos:write']);
+        $this->callToolForData($jwt, $session, 'neos_update_node_property', ['node_id' => '/sites/site-a/about', 'property' => 'title', 'value' => 'From AI']);
+
+        $response = $this->mcp($jwt, [
+            'jsonrpc' => '2.0',
+            'id' => 20,
+            'method' => 'tools/call',
+            'params' => ['name' => 'neos_publish_changes', 'arguments' => new \stdClass()],
+        ], ['Mcp-Session-Id' => $session]);
+
+        self::assertSame(403, $response->getStatusCode(), (string)$response->getBody());
+        $challenge = $response->getHeaderLine('WWW-Authenticate');
+        self::assertStringContainsString('error="insufficient_scope"', $challenge);
+        self::assertStringContainsString('neos:publish', $challenge);
+        self::assertSame('About', $this->titleIn('live', '/sites/site-a/about'));
+    }
+
+    /**
+     * @test
+     */
+    public function writeToolsRequireWriteScope(): void
+    {
+        [$jwt, $session] = $this->session(['neos:read']);
+
+        $response = $this->mcp($jwt, [
+            'jsonrpc' => '2.0',
+            'id' => 21,
+            'method' => 'tools/call',
+            'params' => ['name' => 'neos_update_node_property', 'arguments' => ['node_id' => '/sites/site-a/about', 'property' => 'title', 'value' => 'x']],
+        ], ['Mcp-Session-Id' => $session]);
+
+        self::assertSame(403, $response->getStatusCode(), (string)$response->getBody());
+        self::assertStringContainsString('neos:write', $response->getHeaderLine('WWW-Authenticate'));
+        // reading works with neos:read alone
+        self::assertSame('About', $this->callToolForData($jwt, $session, 'neos_get_document_properties', ['node_id' => '/sites/site-a/about'])['title']);
+    }
+
+    /**
+     * Review Focus 4: a node the editor may not edit (Testing Policy: EditNodePrivilege on /sites/site-a/locked).
+     *
+     * @test
+     */
+    public function testMissingEditPrivilegeReturnsToolError(): void
+    {
+        [$jwt, $session] = $this->session();
+
+        $result = $this->callTool($jwt, $session, 'neos_update_node_property', ['node_id' => '/sites/site-a/locked', 'property' => 'title', 'value' => 'Hacked']);
+
+        self::assertStringContainsString('not allowed', self::errorText($result));
+        self::assertSame('Locked', $this->titleIn($this->workspaceName('editor'), '/sites/site-a/locked'));
+        self::assertSame('Locked', $this->titleIn('live', '/sites/site-a/locked'));
+        self::assertSame(0, $this->pendingIn($this->workspaceName('editor')), 'nothing half-written');
+
+        // removing the locked page is refused as well, and leaves nothing behind
+        $result = $this->callTool($jwt, $session, 'neos_delete_node', ['node_id' => '/sites/site-a/locked']);
+        self::errorText($result);
+        self::assertSame(0, $this->pendingIn($this->workspaceName('editor')));
+
+        // and the session keeps working
+        self::assertSame('About', $this->callToolForData($jwt, $session, 'neos_get_document_properties', ['node_id' => '/sites/site-a/about'])['title']);
+    }
+
+    /**
+     * @test
+     */
+    public function bridgeExceptionIsToolError(): void
+    {
+        [$jwt, $session] = $this->session();
+
+        $result = $this->callTool($jwt, $session, 'neos_get_page_content', ['node_id' => '/sites/site-a/nope']);
+
+        self::assertSame('Node not found: /sites/site-a/nope', self::errorText($result));
+    }
+
+    /**
+     * @test
+     */
+    public function invalidDimensionsAreToolError(): void
+    {
+        [$jwt, $session] = $this->session();
+
+        $result = $this->callTool($jwt, $session, 'neos_list_pages', ['dimensions' => ['planet' => 'mars']]);
+
+        self::assertStringContainsString('Unknown dimension "planet"', self::errorText($result));
+    }
+
+    /**
+     * @test
+     */
+    public function testUploadAssetRejectsPath(): void
+    {
+        [$jwt, $session] = $this->session();
+        $before = $this->objectManager->get(AssetRepository::class)->countAll();
+
+        $message = $this->callToolMessage($jwt, $session, 'neos_upload_asset', ['file_path' => __FILE__]);
+
+        self::assertTrue(isset($message['error']) || ($message['result']['isError'] ?? false), json_encode($message));
+        self::assertStringNotContainsString('"success":true', json_encode($message));
+        self::assertSame($before, $this->objectManager->get(AssetRepository::class)->countAll());
+    }
+
+    /**
+     * @test
+     */
+    public function uploadAssetRefusesPrivateAndPlainHttpUrls(): void
+    {
+        [$jwt, $session] = $this->session();
+
+        foreach (['http://example.com/a.png', 'https://127.0.0.1/a.png', 'https://localhost/a.png', 'https://[::1]/a.png'] as $url) {
+            $result = $this->callTool($jwt, $session, 'neos_upload_asset', ['url' => $url]);
+            self::errorText($result);
+        }
+        self::assertSame(0, $this->objectManager->get(AssetRepository::class)->countAll());
+    }
+
+    /**
+     * @test
+     */
+    public function uploadAssetAcceptsBase64(): void
+    {
+        [$jwt, $session] = $this->session();
+
+        $data = $this->callToolForData($jwt, $session, 'neos_upload_asset', [
+            'base64_content' => 'data:text/plain;base64,' . base64_encode('hello editor access'),
+            'filename' => 'hello.txt',
+            'title' => 'Hello',
+        ]);
+
+        self::assertTrue($data['success']);
+        self::assertSame('hello.txt', $data['asset']['filename']);
+        self::assertSame('Hello', $data['asset']['title']);
+    }
+
+    /**
+     * Ruling 4: Editor-access wording; the REST output (snapshots) keeps the Developer-access wording.
+     *
+     * @test
+     */
+    public function siteContextNamesTheAiWorkspace(): void
+    {
+        [$jwt, $session] = $this->session();
+
+        $data = $this->callToolForData($jwt, $session, 'neos_get_site_context');
+
+        $workspace = $this->workspaceName('editor');
+        self::assertSame($workspace, $data['mcpWorkspace']);
+        self::assertStringContainsString('"' . $workspace . '"', $data['workflowInstructions']);
+        self::assertStringContainsString('Neos UI', $data['workflowInstructions']);
+        self::assertStringContainsString('explicitly', $data['workflowInstructions']);
+        self::assertStringNotContainsString('neos_get_preview_url', $data['workflowInstructions']);
+        self::assertStringNotContainsString('"mcp" workspace', $data['workflowInstructions']);
+        // multi-site hint is kept
+        self::assertStringContainsString('has 2 sites', $data['workflowInstructions']);
+        // the REST wording is unchanged (Tests/Functional/Rest snapshots pin it byte for byte)
+        $rest = $this->withoutChecks(fn () => $this->objectManager->get(ContentReadService::class)->getSiteContext(null));
+        self::assertSame('mcp', $rest['mcpWorkspace']);
+        self::assertStringStartsWith('Always write content changes to the "mcp" workspace.', $rest['workflowInstructions']);
+    }
+
+    /**
+     * Ruling 3: SiteService keeps the selected site in a singleton; every tool selects its own site (or none).
+     *
+     * @test
+     */
+    public function siteSelectionDoesNotLeakBetweenToolCalls(): void
+    {
+        [$jwt, $session] = $this->session();
+        $defaultSite = (string)$this->objectManager->get(SiteService::class)->getDefaultSite()?->getNodeName();
+        self::assertNotSame('', $defaultSite);
+        $otherSite = $defaultSite === 'site-a' ? 'site-b' : 'site-a';
+
+        $other = $this->callToolForData($jwt, $session, 'neos_list_pages', ['site' => $otherSite]);
+        self::assertNotSame([], $other['pages']);
+        foreach ($other['pages'] as $page) {
+            self::assertStringStartsWith('/sites/' . $otherSite, $page['path']);
+        }
+
+        $default = $this->callToolForData($jwt, $session, 'neos_list_pages');
+        self::assertNotSame([], $default['pages']);
+        foreach ($default['pages'] as $page) {
+            self::assertStringStartsWith('/sites/' . $defaultSite, $page['path']);
+        }
+
+        self::assertSame($otherSite, $this->callToolForData($jwt, $session, 'neos_get_site_context', ['site' => $otherSite])['siteNodeName']);
+        self::assertSame($defaultSite, $this->callToolForData($jwt, $session, 'neos_get_site_context')['siteNodeName']);
+    }
+
+    /**
+     * Ruling 10: exceptions inside a tool never become a 500 or a JSON-RPC internal error.
+     *
+     * @test
+     */
+    public function exceptionsBecomeToolErrors(): void
+    {
+        $context = new EditorContext($this->account('editor'), $this->user('editor'), self::ALL_SCOPES);
+        $gateway = new ClientGateway($this->createMock(SessionInterface::class));
+
+        $cases = [
+            [new BridgeException(404, 'Node not found: /x'), 'Node not found: /x', null],
+            [new AccessDeniedException('Access denied for method' . chr(10) . 'Method: Node::setProperty()'), 'not allowed', null],
+            [new \RuntimeException('secret internal detail'), 'unexpected error', 'secret internal detail'],
+        ];
+        foreach ($cases as [$exception, $expected, $hidden]) {
+            $result = (new ThrowingTestTool($context, $exception))->execute([], $gateway);
+            self::assertInstanceOf(CallToolResult::class, $result);
+            self::assertTrue($result->isError, get_class($exception));
+            $text = $result->content[0]->text;
+            self::assertStringContainsString($expected, $text);
+            if ($hidden !== null) {
+                self::assertStringNotContainsString($hidden, $text, 'unexpected exceptions are logged, not shown');
+            }
+        }
+    }
+
+    /**
+     * A tool that changed something in memory and then failed: Flow persists the unit of work after every POST, so
+     * the change would be saved halfway. The tool discards it.
+     *
+     * @test
+     */
+    public function failedToolLeavesNoHalfWrittenChanges(): void
+    {
+        $context = new EditorContext($this->account('editor'), $this->user('editor'), self::ALL_SCOPES);
+        $gateway = new ClientGateway($this->createMock(SessionInterface::class));
+
+        HalfWritingTestTool::$changed = false;
+        // outside of an HTTP request the security context cannot check privileges; not what this test is about
+        $result = $this->withoutChecks(fn () => (new HalfWritingTestTool($context))->execute([], $gateway));
+
+        self::assertTrue(HalfWritingTestTool::$changed, 'the tool changed the node before it failed');
+        self::assertTrue($result->isError);
+        $this->persistenceManager->persistAll(); // what Flow does after the request
+        self::assertSame('About', $this->titleIn($this->workspaceName('editor'), '/sites/site-a/about'));
+        self::assertSame(0, $this->pendingIn($this->workspaceName('editor')));
+    }
+
+    /**
+     * Ruling 12: results stay within Claude's limit (about 150,000 characters).
+     *
+     * @test
+     */
+    public function oversizedResultsAreTruncatedWithANote(): void
+    {
+        $context = new EditorContext($this->account('editor'), $this->user('editor'), self::ALL_SCOPES);
+        $gateway = new ClientGateway($this->createMock(SessionInterface::class));
+
+        $result = (new BigTestTool($context))->execute([], $gateway);
+
+        self::assertFalse($result->isError);
+        $text = $result->content[0]->text;
+        self::assertLessThanOrEqual(AbstractTool::MAX_RESULT_CHARACTERS, mb_strlen($text));
+        self::assertStringContainsString('[Result truncated', $text);
+    }
+
+    /**
+     * Ruling 12, neos_get_site_context: a big page tree is left out (neos_list_pages has it); the JSON stays valid.
+     *
+     * @test
+     */
+    public function bigSiteContextLeavesOutThePageTree(): void
+    {
+        $context = new EditorContext($this->account('editor'), $this->user('editor'), self::ALL_SCOPES);
+        $gateway = new ClientGateway($this->createMock(SessionInterface::class));
+
+        $result = (new BigSiteContextTestTool($context))->execute([], $gateway);
+
+        $text = $result->content[0]->text;
+        self::assertLessThanOrEqual(AbstractTool::MAX_RESULT_CHARACTERS, mb_strlen($text));
+        $data = json_decode($text, true, 512, JSON_THROW_ON_ERROR);
+        self::assertSame([], $data['pages']);
+        self::assertStringContainsString('5000 pages', $data['pagesOmitted']);
+        self::assertStringContainsString('neos_list_pages', $data['pagesOmitted']);
+        self::assertSame('Some:Type', $data['nodeTypes'][0]['name']);
+        self::assertArrayHasKey('properties', $data['nodeTypes'][0], 'node types stay complete when leaving out the pages is enough');
+        self::assertSame('kept', $data['workflowInstructions']);
+    }
+
+    // ---- helpers ------------------------------------------------------------------------------------------------
+
+    /**
+     * @param list<string> $scopes
+     * @return array{string, string}
+     */
+    private function session(array $scopes = ['neos:read', 'neos:write']): array
+    {
+        $jwt = $this->issueToken('editor', 'at-' . bin2hex(random_bytes(4)), '+1 hour', $scopes);
+        $this->persistAndForget();
+        return [$jwt, $this->initializedSession($jwt)];
+    }
+
+    private function pendingIn(string $workspace): int
+    {
+        return $this->withoutChecks(fn (): int => $this->objectManager->get(ContentReadService::class)->listPendingChanges($workspace, null)['count'] ?? 0);
+    }
+}

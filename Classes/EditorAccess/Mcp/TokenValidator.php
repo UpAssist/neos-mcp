@@ -33,7 +33,8 @@ class TokenValidator implements AuthorizationTokenValidatorInterface
             if ($exception->getReason() === InvalidAccessToken::NO_ACCESS) {
                 // A valid token, but its account may not use Editor access (any more): 403, not a new login (MCP
                 // authorization: 403 for insufficient permissions). A new authorization ends on the no-access page.
-                return AuthorizationResult::forbidden('insufficient_scope', $exception->getReason());
+                // The challenge asks for the basic scope only: no scope would help, so do not ask for all of them.
+                return AuthorizationResult::forbidden('insufficient_scope', $exception->getReason(), McpEndpoint::DEFAULT_SCOPES);
             }
             return AuthorizationResult::unauthorized('invalid_token', $exception->getReason());
         }

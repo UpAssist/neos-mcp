@@ -78,10 +78,14 @@ class ContentReadService
     /**
      * Site context of the (selected or default) site, read from the live workspace.
      *
+     * The wording is that of Developer access (the shared "mcp" workspace, the REST bridge's tools) unless a caller
+     * passes its own: $workspaceName replaces "mcpWorkspace", $workflowInstructions the instructions (the multi-site
+     * hint is appended to either). Editor access passes the user's AI workspace and its own instructions.
+     *
      * @param array<string, string> $dimensions requested dimensions, [] for the default dimensions
      * @throws BridgeException 404 unknown site, 500 no site at all
      */
-    public function getSiteContext(?string $site, array $dimensions = []): array
+    public function getSiteContext(?string $site, array $dimensions = [], ?string $workspaceName = null, ?string $workflowInstructions = null): array
     {
         $currentSite = $this->selectSite($site);
         $siteNodePath = $this->siteNodePath($currentSite);
@@ -133,16 +137,16 @@ class ContentReadService
             'siteNodeName' => $currentSite->getNodeName(),
             'siteNodePath' => $siteNodePath,
             'sites' => $sites,
-            'mcpWorkspace' => $this->mcpWorkspaceName,
+            'mcpWorkspace' => $workspaceName ?? $this->mcpWorkspaceName,
             'nodeTypes' => $nodeTypes,
             'pages' => $pages,
-            'workflowInstructions' => sprintf(
+            'workflowInstructions' => ($workflowInstructions ?? sprintf(
                 'Always write content changes to the "%s" workspace. ' .
                 'Use neos_list_pending_changes to review staged changes. ' .
                 'Use neos_get_preview_url to get a preview link without logging in to Neos. ' .
                 'Only call neos_publish_changes after the user explicitly confirms they want to go live.',
                 $this->mcpWorkspaceName
-            ) . $multiSiteHint,
+            )) . $multiSiteHint,
         ];
     }
 

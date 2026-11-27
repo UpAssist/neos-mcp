@@ -215,7 +215,8 @@ class EditorAccessTokenProviderTest extends EditorAccessTestCase
     public function testProviderIsConfiguredOnlyForTheMcpServerController(): void
     {
         self::assertInstanceOf(EditorAccessTokenProvider::class, $this->provider());
-        self::assertSame([BearerToken::class], $this->provider()->getTokenClassNames());
+        // a BearerToken subclass that reads the scheme case-insensitively (RFC 7235), see McpEndpointTest
+        self::assertSame([\UpAssist\Neos\Mcp\EditorAccess\Security\EditorAccessBearerToken::class], $this->provider()->getTokenClassNames());
 
         $editorPatterns = $this->requestPatternsOf(self::PROVIDER);
         $developerPatterns = $this->requestPatternsOf('UpAssist.Neos.Mcp:ApiToken');

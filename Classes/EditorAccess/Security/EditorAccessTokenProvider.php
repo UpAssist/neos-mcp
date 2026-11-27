@@ -39,7 +39,7 @@ class EditorAccessTokenProvider extends AbstractProvider
 
     public function getTokenClassNames(): array
     {
-        return [BearerToken::class];
+        return [EditorAccessBearerToken::class];
     }
 
     public function authenticate(TokenInterface $authenticationToken): void

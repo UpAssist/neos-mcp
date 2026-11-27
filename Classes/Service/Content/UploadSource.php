@@ -14,7 +14,8 @@ use UpAssist\Neos\Mcp\Service\BridgeException;
  */
 final class UploadSource
 {
-    private const MAX_URL_BYTES = 20971520;
+    /** The upload limit of the bridge for downloaded files (20 MiB); Editor access uses it too. */
+    public const MAX_URL_BYTES = 20971520;
 
     private function __construct(
         private readonly string $type,

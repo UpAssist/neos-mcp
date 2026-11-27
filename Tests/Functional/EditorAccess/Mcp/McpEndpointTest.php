@@ -4,82 +4,16 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp;
 
-use GuzzleHttp\Psr7\Utils;
-use Neos\Flow\Cache\CacheManager;
-use Neos\Flow\Security\Authentication\AuthenticationProviderManager;
-use Neos\Flow\Security\Authentication\Token\BearerToken;
-use Neos\Flow\Security\Authentication\TokenAndProviderFactoryInterface;
-use Neos\Flow\Security\Authentication\TokenInterface;
-use Neos\Flow\Security\Context as SecurityContext;
-use Neos\Neos\Domain\Model\User;
-use Neos\Party\Domain\Service\PartyService;
-use Neos\Utility\ObjectAccess;
-use Psr\Http\Message\ResponseInterface;
-use Psr\Http\Message\ServerRequestFactoryInterface;
-use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
-use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Security\EditorAccessTestCase;
-
 /**
  * The MCP endpoint of Editor access over HTTP, as Claude calls it: Streamable HTTP with a Bearer access token.
  */
-class McpEndpointTest extends EditorAccessTestCase
+class McpEndpointTest extends McpTestCase
 {
-    protected $testableHttpEnabled = true;
-
-    private const ENDPOINT = 'http://localhost/neos/mcp/server';
-    private const RESOURCE = 'https://neos.test/neos/mcp/server';
-    private const METADATA_URL = 'https://neos.test/.well-known/oauth-protected-resource/neos/mcp/server';
-    private const PROTOCOL_VERSION = '2025-06-18';
-
-    /** @var array<string, mixed>|null */
-    private ?array $originalSettings = null;
-
-    /** @var list<array{object, mixed}> */
-    private array $originalEntryPoints = [];
-
-    /** @var array<class-string, int> */
-    private array $originalStrategies = [];
-
     public function setUp(): void
     {
         parent::setUp();
         $this->createUser('other', ['Neos.Neos:Editor', 'UpAssist.Neos.Mcp:EditorAccess']);
         $this->setInterfaceLanguage('editor', 'nl');
-        $this->browser->setFollowRedirects(false);
-        $this->objectManager->get(CacheManager::class)->getCache('UpAssist_Neos_Mcp_Sessions')->flush();
-
-        $configuration = $this->objectManager->get(EditorAccessConfiguration::class);
-        $this->originalSettings = ObjectAccess::getProperty($configuration, 'settings', true);
-
-        // Testing context: the TestingProvider matches every request and has an entry point of its own (a redirect),
-        // and "anyToken" never asks for authentication. Production (Neos) has no such provider and uses "oneToken".
-        $this->resetTokens();
-        foreach ($this->objectManager->get(TokenAndProviderFactoryInterface::class)->getTokens() as $token) {
-            if ($token->getAuthenticationProviderName() === 'TestingProvider') {
-                $this->originalEntryPoints[] = [$token, ObjectAccess::getProperty($token, 'entryPoint', true)];
-                ObjectAccess::setProperty($token, 'entryPoint', null, true);
-            }
-        }
-        foreach ([AuthenticationProviderManager::class, SecurityContext::class] as $className) {
-            $object = $this->objectManager->get($className);
-            $this->originalStrategies[$className] = ObjectAccess::getProperty($object, 'authenticationStrategy', true);
-            ObjectAccess::setProperty($object, 'authenticationStrategy', SecurityContext::AUTHENTICATE_ONE_TOKEN, true);
-        }
-    }
-
-    public function tearDown(): void
-    {
-        $this->resetTokens();
-        $configuration = $this->objectManager->get(EditorAccessConfiguration::class);
-        ObjectAccess::setProperty($configuration, 'settings', $this->originalSettings, true);
-        foreach ($this->originalStrategies as $className => $strategy) {
-            $object = $this->objectManager->get($className);
-            ObjectAccess::setProperty($object, 'authenticationStrategy', $strategy, true);
-        }
-        foreach ($this->originalEntryPoints as [$token, $entryPoint]) {
-            ObjectAccess::setProperty($token, 'entryPoint', $entryPoint, true);
-        }
-        parent::tearDown();
     }
 
     // ---- authorization -----------------------------------------------------------------------------------------
@@ -162,6 +96,8 @@ class McpEndpointTest extends EditorAccessTestCase
         $challenge = $response->getHeaderLine('WWW-Authenticate');
         self::assertStringContainsString('error="insufficient_scope"', $challenge);
         self::assertStringContainsString('resource_metadata="' . self::METADATA_URL . '"', $challenge);
+        // no access at all: the challenge asks for the basic scope only, not for every scope the server knows
+        self::assertStringContainsString('scope="neos:read"', $challenge);
         self::assertStringNotContainsString('serverInfo', (string)$response->getBody());
     }
 
@@ -280,7 +216,7 @@ class McpEndpointTest extends EditorAccessTestCase
     /**
      * @test
      */
-    public function testToolsListIsEmptyRegistryForNow(): void
+    public function testToolsListNamesTheEditorAccessTools(): void
     {
         $jwt = $this->issueToken('editor');
         $this->persistAndForget();
@@ -289,7 +225,25 @@ class McpEndpointTest extends EditorAccessTestCase
         $response = $this->mcp($jwt, ['jsonrpc' => '2.0', 'id' => 2, 'method' => 'tools/list'], ['Mcp-Session-Id' => $sessionId]);
 
         self::assertSame(200, $response->getStatusCode(), (string)$response->getBody());
-        self::assertSame([], $this->jsonRpcResult($response, 2)['tools']);
+        self::assertSame([
+            'neos_get_site_context',
+            'neos_list_sites',
+            'neos_list_pages',
+            'neos_get_page_content',
+            'neos_get_document_properties',
+            'neos_list_node_types',
+            'neos_list_pending_changes',
+            'neos_create_content_node',
+            'neos_update_node_property',
+            'neos_delete_node',
+            'neos_publish_changes',
+            'neos_create_document_node',
+            'neos_move_node',
+            'neos_create_node_variant',
+            'neos_list_assets',
+            'neos_list_asset_tags',
+            'neos_upload_asset',
+        ], array_column($this->jsonRpcResult($response, 2)['tools'], 'name'));
     }
 
     /**
@@ -362,6 +316,48 @@ class McpEndpointTest extends EditorAccessTestCase
         self::assertSame(405, $this->mcp($jwt, null, [], 'GET')->getStatusCode());
     }
 
+    // ---- hardening -------------------------------------------------------------------------------------------
+
+    /**
+     * MCP Streamable HTTP: servers MUST validate the Origin header. A request without Origin (Claude calls us
+     * server to server) passes; a browser page of another origin gets 403.
+     *
+     * @test
+     */
+    public function originHeaderIsValidated(): void
+    {
+        $jwt = $this->issueToken('editor');
+        $this->persistAndForget();
+
+        self::assertSame(200, $this->mcp($jwt, $this->initializeMessage())->getStatusCode(), 'no Origin');
+        foreach (['https://claude.ai', 'https://neos.test'] as $origin) {
+            $response = $this->mcp($jwt, $this->initializeMessage(), ['Origin' => $origin]);
+            self::assertSame(200, $response->getStatusCode(), $origin . ': ' . $response->getBody());
+        }
+        foreach (['https://evil.example', 'https://claude.ai.evil.example', 'http://claude.ai', 'null'] as $origin) {
+            $response = $this->mcp($jwt, $this->initializeMessage(), ['Origin' => $origin]);
+            self::assertSame(403, $response->getStatusCode(), $origin . ': ' . $response->getBody());
+            self::assertStringNotContainsString('serverInfo', (string)$response->getBody(), $origin);
+        }
+    }
+
+    /**
+     * RFC 7235: the authentication scheme is case-insensitive. Flow's BearerToken only knows "Bearer ".
+     *
+     * @test
+     */
+    public function bearerSchemeIsCaseInsensitive(): void
+    {
+        $jwt = $this->issueToken('editor');
+        $this->persistAndForget();
+
+        foreach (['bearer', 'BEARER', 'Bearer'] as $scheme) {
+            $response = $this->mcp($jwt, $this->initializeMessage(), [], 'POST', $scheme);
+            self::assertSame(200, $response->getStatusCode(), $scheme . ': ' . $response->getBody());
+            self::assertSame('UpAssist.Neos.Mcp', $this->jsonRpcResult($response, 1)['serverInfo']['name'], $scheme);
+        }
+    }
+
     // ---- availability ------------------------------------------------------------------------------------------
 
     /**
@@ -389,115 +385,5 @@ class McpEndpointTest extends EditorAccessTestCase
             self::assertSame(503, $response->getStatusCode());
             self::assertSame(['error' => 'editor_access_misconfigured', 'missing' => ['resourceUrl']], json_decode((string)$response->getBody(), true));
         }
-    }
-
-    // ---- helpers -----------------------------------------------------------------------------------------------
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function initializeMessage(): array
-    {
-        return [
-            'jsonrpc' => '2.0',
-            'id' => 1,
-            'method' => 'initialize',
-            'params' => [
-                'protocolVersion' => self::PROTOCOL_VERSION,
-                'capabilities' => new \stdClass(),
-                'clientInfo' => ['name' => 'claude-ai', 'version' => '0.1.0'],
-            ],
-        ];
-    }
-
-    private function initializedSession(string $jwt): string
-    {
-        $response = $this->mcp($jwt, $this->initializeMessage());
-        self::assertSame(200, $response->getStatusCode(), (string)$response->getBody());
-        $sessionId = $response->getHeaderLine('Mcp-Session-Id');
-        self::assertNotSame('', $sessionId);
-        $response = $this->mcp($jwt, ['jsonrpc' => '2.0', 'method' => 'notifications/initialized'], ['Mcp-Session-Id' => $sessionId]);
-        self::assertSame(202, $response->getStatusCode(), (string)$response->getBody());
-        return $sessionId;
-    }
-
-    /**
-     * @param array<string, mixed>|null $message
-     * @param array<string, string> $headers
-     */
-    private function mcp(?string $bearer, ?array $message, array $headers = [], string $method = 'POST'): ResponseInterface
-    {
-        $this->resetTokens();
-        $request = $this->objectManager->get(ServerRequestFactoryInterface::class)->createServerRequest($method, self::ENDPOINT)
-            ->withHeader('Accept', 'application/json, text/event-stream');
-        if ($bearer !== null) {
-            $request = $request->withHeader('Authorization', 'Bearer ' . $bearer);
-        }
-        if ($message !== null) {
-            $request = $request->withHeader('Content-Type', 'application/json')
-                ->withBody(Utils::streamFor(json_encode($message, JSON_THROW_ON_ERROR)));
-        }
-        if (isset($headers['Mcp-Session-Id'])) {
-            $request = $request->withHeader('Mcp-Protocol-Version', self::PROTOCOL_VERSION);
-        }
-        foreach ($headers as $name => $value) {
-            $request = $request->withHeader($name, $value);
-        }
-        return $this->browser->sendRequest($request);
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function jsonRpcResult(ResponseInterface $response, int $id): array
-    {
-        self::assertStringStartsWith('application/json', $response->getHeaderLine('Content-Type'));
-        $message = json_decode((string)$response->getBody(), true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame($id, $message['id'] ?? null, (string)$response->getBody());
-        self::assertArrayHasKey('result', $message, (string)$response->getBody());
-        return $message['result'];
-    }
-
-    /**
-     * The token objects (and BearerToken's credentials) live in a singleton for the whole test run; in production
-     * every request builds them anew.
-     */
-    private function resetTokens(): void
-    {
-        foreach ($this->objectManager->get(TokenAndProviderFactoryInterface::class)->getTokens() as $token) {
-            $token->setAuthenticationStatus(TokenInterface::NO_CREDENTIALS_GIVEN);
-            if ($token instanceof BearerToken) {
-                ObjectAccess::setProperty($token, 'credentials', ['bearer' => ''], true);
-            }
-        }
-        $this->objectManager->get(SecurityContext::class)->clearContext();
-    }
-
-    private function setSetting(string $key, mixed $value): void
-    {
-        $configuration = $this->objectManager->get(EditorAccessConfiguration::class);
-        $settings = ObjectAccess::getProperty($configuration, 'settings', true);
-        $settings[$key] = $value;
-        ObjectAccess::setProperty($configuration, 'settings', $settings, true);
-    }
-
-    private function setInterfaceLanguage(string $username, string $language): void
-    {
-        $user = $this->user($username);
-        $user->getPreferences()->setInterfaceLanguage($language);
-        $this->objectManager->get(\Neos\Party\Domain\Repository\PartyRepository::class)->update($user);
-        $this->persistenceManager->persistAll();
-    }
-
-    private function user(string $username): User
-    {
-        $user = $this->objectManager->get(PartyService::class)->getAssignedPartyOfAccount($this->account($username));
-        self::assertInstanceOf(User::class, $user);
-        return $user;
-    }
-
-    private function workspaceName(string $username): string
-    {
-        return 'mcp-' . substr(hash('sha256', $this->persistenceManager->getIdentifierByObject($this->user($username))), 0, 24);
     }
 }

@@ -62,7 +62,8 @@ Neos:
           # Only for the MCP server endpoint of Editor access; never for the developer controllers above (and vice versa).
           'UpAssist.Neos.Mcp:EditorAccess':
             provider: 'UpAssist\Neos\Mcp\EditorAccess\Security\EditorAccessTokenProvider'
-            token: 'Neos\Flow\Security\Authentication\Token\BearerToken'
+            # a BearerToken that accepts the scheme in any case (RFC 7235), as the MCP SDK does
+            token: 'UpAssist\Neos\Mcp\EditorAccess\Security\EditorAccessBearerToken'
             # without a valid token (or without the role): the MCP SDK's 401/403 with the resource_metadata challenge
             entryPoint: 'UpAssist\Neos\Mcp\EditorAccess\Security\EditorAccessEntryPoint'
             requestPatterns:

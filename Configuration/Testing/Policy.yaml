@@ -1,0 +1,6 @@
+# Testing only: a page nobody may edit (ToolBehaviourTest::testMissingEditPrivilegeReturnsToolError). The target is
+# granted to no role, so Neos' node privileges refuse every change below /sites/site-a/locked.
+privilegeTargets:
+  'Neos\ContentRepository\Security\Authorization\Privilege\Node\EditNodePrivilege':
+    'UpAssist.Neos.Mcp:Testing.LockedPage':
+      matcher: 'isDescendantNodeOf("/sites/site-a/locked")'

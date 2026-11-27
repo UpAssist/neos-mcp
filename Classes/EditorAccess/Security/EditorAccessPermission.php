@@ -36,6 +36,15 @@ class EditorAccessPermission
 
     public function isGrantedTo(Account $account): bool
     {
+        return $this->isPrivilegeTargetGrantedTo($account, self::PRIVILEGE_TARGET);
+    }
+
+    /**
+     * Whether a privilege target is granted to the roles of this account (with parent roles, Everybody and
+     * AuthenticatedUser), independent of the current security context.
+     */
+    public function isPrivilegeTargetGrantedTo(Account $account, string $privilegeTarget): bool
+    {
         $roles = [];
         foreach (['Neos.Flow:Everybody', 'Neos.Flow:AuthenticatedUser'] as $systemRole) {
             $roles[$systemRole] = $this->policyService->getRole($systemRole);
@@ -46,6 +55,6 @@ class EditorAccessPermission
                 $roles[$parentRole->getIdentifier()] = $parentRole;
             }
         }
-        return $this->privilegeManager->isPrivilegeTargetGrantedForRoles(array_values($roles), self::PRIVILEGE_TARGET);
+        return $this->privilegeManager->isPrivilegeTargetGrantedForRoles(array_values($roles), $privilegeTarget);
     }
 }
