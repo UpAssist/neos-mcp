@@ -16,7 +16,7 @@ Not tagged yet: 1.4.0 ships together with 2.6.0 (Neos 9).
 
 ### Known limitations
 
-* The PostgreSQL migrations of Editor access are hand-written and have not been run; MySQL/MariaDB is tested.
+* The functional tests run on Flow's in-memory SQLite. The MySQL migrations were applied with `./flow doctrine:migrate` on the Neos 8 dev install (MariaDB/MySQL). The PostgreSQL migrations are hand-written and have not been run.
 * The `invalid_grant` mapping depends on the hint strings of `league/oauth2-server`; re-run `TokenFlowTest` after upgrading it.
 
 ### [1.3.4](https://github.com/UpAssist/neos-mcp/compare/1.3.3...1.3.4) (2026-11-30)

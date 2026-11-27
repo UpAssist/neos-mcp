@@ -528,7 +528,7 @@ All at `/neos/mcp/entity/`, using Bearer token auth:
 
 Editor access lets editors connect Claude (claude.ai, Claude Desktop, Claude Code) to Neos with their own account. Claude talks to the remote MCP endpoint `/neos/mcp/server`; the editor logs in with the normal Neos login and gives consent once. Claude then acts with the roles of that user, so Neos node privileges apply: what the editor may not edit in Neos, the assistant may not edit either. Available from 1.4 (Neos 8) and 2.6 (Neos 9).
 
-It needs the MCP SDK (`mcp/sdk`) and `league/oauth2-server`, which `composer require` installs together with the package. After an update run `./flow doctrine:migrate` (the OAuth tokens are stored in three `upassist_neos_mcp_*` tables).
+It needs the MCP SDK (`mcp/sdk`) and `league/oauth2-server`, which `composer require` installs together with the package. After an update run `./flow doctrine:migrate` (the OAuth tokens are stored in tables prefixed `upassist_neos_mcp_`).
 
 ### 1. Generate the keys
 
@@ -569,10 +569,10 @@ While `enabled` is `false` the endpoints answer `404`; with `enabled: true` but 
 
 ### 3. Server
 
-- **The `Authorization` header must reach PHP.** nginx with PHP-FPM: `fastcgi_param HTTP_AUTHORIZATION $http_authorization;`. Apache: `CGIPassAuth On`. `REDIRECT_HTTP_AUTHORIZATION` is not enough, and there is no `X-MCP-Token` fallback for Editor access (Claude only sends `Authorization`).
+- **The `Authorization` header must reach PHP.** nginx with PHP-FPM: `fastcgi_param HTTP_AUTHORIZATION $http_authorization;`. Apache: `CGIPassAuth On` (needs Apache 2.4.13 or newer). `REDIRECT_HTTP_AUTHORIZATION` is not enough, and there is no `X-MCP-Token` fallback for Editor access (Claude only sends `Authorization`).
 - **HTTPS on port 443.** The `resourceUrl` must be exactly what editors enter in the connector.
 - **Firewall/WAF:** claude.ai and Claude Desktop connect from Anthropic's cloud, from `160.79.104.0/21` and `153.61.208.0/20`. Allow these ranges before testing.
-- **Request size:** limit request bodies for `/neos/mcp/server` to about 4 MiB at the web server.
+- **Request size:** limit request bodies for `/neos/mcp/server` to about 4 MiB at the web server (nginx: `client_max_body_size 4m;`, Apache: `LimitRequestBody 4194304`).
 - **Reverse proxy:** the `Host` header that reaches Neos must be the public host of `resourceUrl`, otherwise the endpoint answers `403`.
 - If another global authentication provider has its own entry point, it can replace the `401` challenge Claude needs to start the login. Check this with `mcp:checkEditorAccess`.
 
@@ -647,7 +647,7 @@ FLOW_CONTEXT=Testing bin/phpunit \
   Packages/Application/UpAssist.Neos.Mcp/Tests/Functional
 ```
 
-- The tests need their own database. Configure it in the distribution's `Configuration/Testing/Settings.yaml` (`Neos.Flow.persistence.backendOptions`) and never point it at a database with real content.
+- Flow's `Testing` context uses an in-memory SQLite database by default, so no separate MySQL database is needed. If you override the driver in the distribution's `Configuration/Testing/Settings.yaml` (`Neos.Flow.persistence.backendOptions`), never point it at a database with real content.
 - The package ships `Configuration/Testing/Settings.yaml`, which sets a fixed API token for the test run. It only applies in the `Testing` context.
 - Running the whole functional suite of a distribution that also contains other packages' functional tests can fail on their missing dev dependencies (for example `neos/behat`). In that case run the tests from a clean `neos/neos-base-distribution` that requires this package.
 
