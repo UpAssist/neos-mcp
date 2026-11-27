@@ -89,6 +89,17 @@
   httpMethods: ['GET']
 
 -
+  name: 'MCP Editor access: diagnostics, is the Authorization header passed to PHP'
+  uriPattern: 'neos/mcp/diagnostics/echo-auth'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'Diagnostics'
+    '@action': 'echoAuth'
+    '@format': 'json'
+  httpMethods: ['GET']
+
+-
   name: 'MCP Entity CRUD'
   uriPattern: 'neos/mcp/entity/{@action}'
   defaults:

@@ -21,7 +21,7 @@ privilegeTargets:
     # they must never be in EditorAccessLogin. McpServerController's protectedResourceMetadata is read by Claude before
     # it has a token (RFC 9728); its handleAction must never be public.
     'UpAssist.Neos.Mcp:EditorAccessPublic':
-      matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\OAuthController->(metadata|token|revoke)Action()) || method(UpAssist\Neos\Mcp\EditorAccess\Controller\McpServerController->protectedResourceMetadataAction())'
+      matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\OAuthController->(metadata|token|revoke)Action()) || method(UpAssist\Neos\Mcp\EditorAccess\Controller\McpServerController->protectedResourceMetadataAction()) || method(UpAssist\Neos\Mcp\EditorAccess\Controller\DiagnosticsController->echoAuthAction())'
     # The administrator part of the backend module "AI-assistent". The module privilege (below) also covers these
     # actions, so AiAssistantController checks this target explicitly and answers 403 without it.
     'UpAssist.Neos.Mcp:AiAssistantAdmin':

@@ -6,6 +6,9 @@ namespace UpAssist\Neos\Mcp\Command;
 
 use Neos\Flow\Annotations as Flow;
 use Neos\Flow\Cli\CommandController;
+use UpAssist\Neos\Mcp\EditorAccess\Diagnostics\EditorAccessChecker;
+use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
+use UpAssist\Neos\Mcp\EditorAccess\OAuth\BoundedStreamHttpClient;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\KeyPairGenerator;
 
 /**
@@ -18,6 +21,12 @@ class McpCommandController extends CommandController
      * @var KeyPairGenerator
      */
     protected $keyPairGenerator;
+
+    /**
+     * @Flow\Inject(lazy=false)
+     * @var EditorAccessConfiguration
+     */
+    protected $editorAccessConfiguration;
 
     /**
      * Generate the OAuth keys for Editor access
@@ -51,5 +60,30 @@ class McpCommandController extends CommandController
         $this->outputLine('NEOS_MCP_OAUTH_ENCRYPTION_KEY=%s', [$this->keyPairGenerator->generateEncryptionKey()]);
         $this->outputLine();
         $this->outputLine('Keep the private key and the encryption key secret and out of version control.');
+    }
+
+    /**
+     * Check a server for Editor access before connecting Claude
+     *
+     * Checks the configuration, the metadata URLs, the MCP endpoint (401 challenge, with Host = the resource URL's host),
+     * whether the Authorization header reaches PHP (sent as "Bearer test", never a real token) and port 443.
+     * Prints one OK/FAIL line per check. Exit code 0 when everything is OK, 1 otherwise.
+     *
+     * @param string|null $url Base URL to test, default is the resourceUrl setting
+     * @return void
+     */
+    public function checkEditorAccessCommand(?string $url = null): void
+    {
+        $report = (new EditorAccessChecker())->check(
+            $this->editorAccessConfiguration,
+            new BoundedStreamHttpClient(10.0),
+            $url
+        );
+        foreach ($report['lines'] as $line) {
+            $this->outputLine('%s', [$line]);
+        }
+        if (!$report['ok']) {
+            $this->quit(1);
+        }
     }
 }

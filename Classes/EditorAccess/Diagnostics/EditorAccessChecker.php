@@ -1,0 +1,152 @@
+<?php
+
+declare(strict_types=1);
+
+namespace UpAssist\Neos\Mcp\EditorAccess\Diagnostics;
+
+use GuzzleHttp\Psr7\Request;
+use Psr\Http\Client\ClientExceptionInterface;
+use Psr\Http\Client\ClientInterface;
+use Psr\Http\Message\ResponseInterface;
+use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
+use UpAssist\Neos\Mcp\EditorAccess\EditorAccessMisconfigured;
+
+/**
+ * The checks behind `./flow mcp:checkEditorAccess`. Pure logic on top of a PSR-18 client, so it is tested with a stub.
+ * Returns report lines: `OK`, `FAIL` or `INFO` followed by the text; the report is green when no line is FAIL.
+ */
+final class EditorAccessChecker
+{
+    public const NGINX_HINT = 'fastcgi_param HTTP_AUTHORIZATION $http_authorization;';
+    public const APACHE_HINT = 'CGIPassAuth On';
+
+    /**
+     * @return array{ok: bool, lines: list<string>}
+     */
+    public function check(EditorAccessConfiguration $configuration, ClientInterface $client, ?string $url = null): array
+    {
+        $lines = [];
+        $ok = true;
+        $add = static function (string $status, string $text) use (&$lines, &$ok): void {
+            $lines[] = $status . ' ' . $text;
+            if ($status === 'FAIL') {
+                $ok = false;
+            }
+        };
+
+        // 1. configuration
+        $configurationOk = false;
+        if (!$configuration->isEnabled()) {
+            $add('FAIL', 'Configuration: editor access is disabled (UpAssist.Neos.Mcp.editorAccess.enabled is not true)');
+        } else {
+            try {
+                $configuration->assertComplete();
+                $configurationOk = true;
+                $add('OK', 'Configuration: complete (resourceUrl, oauth.privateKey, oauth.publicKey, oauth.encryptionKey)');
+            } catch (EditorAccessMisconfigured $exception) {
+                $add('FAIL', 'Configuration: missing or invalid: ' . implode(', ', $exception->getMissingKeys()));
+            }
+        }
+
+        // 2. port 443
+        $target = $url !== null && trim($url) !== '' ? trim($url) : $configuration->resourceUrl();
+        $parts = parse_url($target);
+        $scheme = is_array($parts) ? strtolower((string)($parts['scheme'] ?? '')) : '';
+        $host = is_array($parts) ? (string)($parts['host'] ?? '') : '';
+        $port = is_array($parts) ? ($parts['port'] ?? ($scheme === 'https' ? 443 : null)) : null;
+        $resourceParts = parse_url($configuration->resourceUrl());
+        $resourcePort = is_array($resourceParts) && isset($resourceParts['scheme'], $resourceParts['host'])
+            ? ($resourceParts['port'] ?? ($resourceParts['scheme'] === 'https' ? 443 : 80))
+            : null;
+        if ($scheme === 'https' && $host !== '' && $port === 443 && ($resourcePort === null || $resourcePort === 443)) {
+            $add('OK', 'Port: https on port 443');
+        } else {
+            $add('FAIL', sprintf(
+                'Port: Claude only connects over https on port 443 (checked %s, resourceUrl port %s)',
+                $target === '' ? '(no url)' : $target,
+                $resourcePort === null ? 'unknown' : (string)$resourcePort
+            ));
+        }
+
+        if (!$configurationOk || $host === '') {
+            $add('INFO', 'Skipped the request checks: fix the configuration first.');
+        } else {
+            $base = $scheme . '://' . $host . (isset($parts['port']) ? ':' . $parts['port'] : '');
+            $resourceHost = (string)($resourceParts['host'] ?? $host);
+            $this->requestChecks($client, $base, $resourceHost, $add);
+        }
+
+        $add('INFO', 'Claude calls from the Anthropic egress IP ranges 160.79.104.0/21 and 153.61.208.0/20: allow them in the firewall.');
+        $add('INFO', 'Limit request bodies for /neos/mcp/server in the web server to about 4 MiB (client_max_body_size 4m in nginx, LimitRequestBody 4194304 in Apache).');
+
+        return ['ok' => $ok, 'lines' => $lines];
+    }
+
+    /**
+     * @param callable(string, string): void $add
+     */
+    private function requestChecks(ClientInterface $client, string $base, string $resourceHost, callable $add): void
+    {
+        // 3. metadata
+        foreach (['/.well-known/oauth-authorization-server', '/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/neos/mcp/server'] as $path) {
+            $response = $this->get($client, $base . $path, $resourceHost, [], $error);
+            if ($response === null) {
+                $add('FAIL', sprintf('Metadata %s: %s', $path, $error));
+            } elseif ($response->getStatusCode() === 200) {
+                $add('OK', sprintf('Metadata %s: 200', $path));
+            } else {
+                $add('FAIL', sprintf('Metadata %s: HTTP %d (expected 200)', $path, $response->getStatusCode()));
+            }
+        }
+
+        // 4. MCP endpoint with Host = the resource URL's host: routing and entry point
+        $response = $this->get($client, $base . '/neos/mcp/server', $resourceHost, [], $error);
+        if ($response === null) {
+            $add('FAIL', 'MCP server /neos/mcp/server: ' . $error);
+        } elseif ($response->getStatusCode() === 401 && str_contains($response->getHeaderLine('WWW-Authenticate'), 'resource_metadata')) {
+            $add('OK', 'MCP server /neos/mcp/server: 401 with the resource_metadata challenge (routing and entry point work)');
+        } else {
+            $add('FAIL', sprintf(
+                'MCP server /neos/mcp/server: HTTP %d without a resource_metadata challenge (expected 401 with WWW-Authenticate: Bearer resource_metadata=...)',
+                $response->getStatusCode()
+            ));
+        }
+
+        // 5. Authorization header reaches PHP (never a real token)
+        $response = $this->get($client, $base . '/neos/mcp/diagnostics/echo-auth', $resourceHost, ['Authorization' => 'Bearer test'], $error);
+        if ($response === null) {
+            $add('FAIL', 'Authorization header: ' . $error);
+            return;
+        }
+        if ($response->getStatusCode() !== 200) {
+            $add('FAIL', sprintf('Authorization header: echo-auth answered HTTP %d (expected 200)', $response->getStatusCode()));
+            return;
+        }
+        $data = json_decode((string)$response->getBody(), true);
+        if (is_array($data) && ($data['authorizationHeaderReceived'] ?? null) === true) {
+            $add('OK', 'Authorization header: reaches PHP');
+            return;
+        }
+        $add('FAIL', 'Authorization header: the web server does not pass it on to PHP, so Claude can never sign in. Add:');
+        $add('INFO', '  nginx:  ' . self::NGINX_HINT);
+        $add('INFO', '  Apache: ' . self::APACHE_HINT);
+    }
+
+    /**
+     * @param array<string, string> $headers
+     */
+    private function get(ClientInterface $client, string $url, string $host, array $headers, ?string &$error): ?ResponseInterface
+    {
+        $error = null;
+        try {
+            $request = (new Request('GET', $url, ['Accept' => 'application/json']))->withHeader('Host', $host);
+            foreach ($headers as $name => $value) {
+                $request = $request->withHeader($name, $value);
+            }
+            return $client->sendRequest($request);
+        } catch (ClientExceptionInterface | \RuntimeException $exception) {
+            $error = 'request failed: ' . $exception->getMessage();
+            return null;
+        }
+    }
+}
