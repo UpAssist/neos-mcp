@@ -42,6 +42,10 @@
                 <source>This connection request is invalid or has expired. Start connecting again from Claude.</source>
                 <target>Deze koppelingsaanvraag is ongeldig of verlopen. Start het koppelen opnieuw vanuit Claude.</target>
             </trans-unit>
+            <trans-unit id="mcp.instructions" xml:space="preserve">
+                <source>This is editor access to Neos for {0} (roles: {1}). Changes go to the AI workspace '{2}'. The editor reviews them in the Neos UI by switching to that workspace. Only publish when the user explicitly asks for it.</source>
+                <target>Dit is redacteurtoegang tot Neos voor {0} (rollen: {1}). Wijzigingen komen in de AI-workspace '{2}'. De redacteur bekijkt ze in de Neos UI door naar die workspace te wisselen. Publiceer alleen als de gebruiker daar expliciet om vraagt.</target>
+            </trans-unit>
         </body>
     </file>
 </xliff>

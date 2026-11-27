@@ -13,6 +13,7 @@ use UpAssist\Neos\Mcp\EditorAccess\Security\InvalidAccessToken;
 
 /**
  * Bearer token check for the MCP SDK's HTTP transport (Editor access), with the same verifier as the Flow provider.
+ * Invalid, expired or revoked: 401 invalid_token. Account without the role, inactive or gone: 403 insufficient_scope.
  *
  * @Flow\Scope("singleton")
  */
@@ -29,6 +30,11 @@ class TokenValidator implements AuthorizationTokenValidatorInterface
         try {
             $verified = $this->accessTokenVerifier->verify($accessToken);
         } catch (InvalidAccessToken $exception) {
+            if ($exception->getReason() === InvalidAccessToken::NO_ACCESS) {
+                // A valid token, but its account may not use Editor access (any more): 403, not a new login (MCP
+                // authorization: 403 for insufficient permissions). A new authorization ends on the no-access page.
+                return AuthorizationResult::forbidden('insufficient_scope', $exception->getReason());
+            }
             return AuthorizationResult::unauthorized('invalid_token', $exception->getReason());
         }
         return AuthorizationResult::allow(new AccessToken($verified->scopes, [

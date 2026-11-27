@@ -32,6 +32,9 @@
             <trans-unit id="error.text" xml:space="preserve">
                 <source>This connection request is invalid or has expired. Start connecting again from Claude.</source>
             </trans-unit>
+            <trans-unit id="mcp.instructions" xml:space="preserve">
+                <source>This is editor access to Neos for {0} (roles: {1}). Changes go to the AI workspace '{2}'. The editor reviews them in the Neos UI by switching to that workspace. Only publish when the user explicitly asks for it.</source>
+            </trans-unit>
         </body>
     </file>
 </xliff>

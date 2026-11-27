@@ -63,6 +63,8 @@ Neos:
           'UpAssist.Neos.Mcp:EditorAccess':
             provider: 'UpAssist\Neos\Mcp\EditorAccess\Security\EditorAccessTokenProvider'
             token: 'Neos\Flow\Security\Authentication\Token\BearerToken'
+            # without a valid token (or without the role): the MCP SDK's 401/403 with the resource_metadata challenge
+            entryPoint: 'UpAssist\Neos\Mcp\EditorAccess\Security\EditorAccessEntryPoint'
             requestPatterns:
               'UpAssist.Neos.Mcp:EditorAccessMcpServer':
                 pattern: 'ControllerObjectName'

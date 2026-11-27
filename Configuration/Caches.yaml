@@ -9,3 +9,11 @@ UpAssist_Neos_Mcp_ClientMetadata:
   backend: Neos\Cache\Backend\FileBackend
   backendOptions:
     defaultLifetime: 3600
+
+# Editor access: MCP sessions (Psr16SessionStore of the SDK). Shared by all PHP-FPM workers, so a file backend in
+# Data/Temporary by default; a site may configure another backend (Redis, database) for several web servers.
+UpAssist_Neos_Mcp_Sessions:
+  frontend: Neos\Cache\Frontend\StringFrontend
+  backend: Neos\Cache\Backend\FileBackend
+  backendOptions:
+    defaultLifetime: 3600

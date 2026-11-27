@@ -45,7 +45,6 @@ class TokenValidatorTest extends EditorAccessTestCase
             'revoked' => ['revoked'],
             'expired' => ['expired'],
             'invalid' => ['invalid'],
-            'no access' => ['no access'],
         ];
     }
 
@@ -59,7 +58,6 @@ class TokenValidatorTest extends EditorAccessTestCase
             'revoked' => $this->issueToken('editor'),
             'expired' => $this->issueToken('editor', 'at-1', '-5 minutes'),
             'invalid' => 'garbage',
-            'no access' => $this->issueToken('plain'),
         };
         if ($reason === 'revoked') {
             $this->objectManager->get(AccessTokenRepository::class)->revokeAccessToken('at-1');
@@ -72,6 +70,23 @@ class TokenValidatorTest extends EditorAccessTestCase
         self::assertSame(401, $result->getStatusCode());
         self::assertSame('invalid_token', $result->getError());
         self::assertSame($reason, $result->getErrorDescription());
+        self::assertNull($result->getAccessToken());
+    }
+
+    /**
+     * @test
+     */
+    public function tokenOfAccountWithoutTheRoleIsForbidden(): void
+    {
+        $jwt = $this->issueToken('plain');
+        $this->persistAndForget();
+
+        $result = $this->validator()->validate($jwt);
+
+        self::assertFalse($result->isAllowed());
+        self::assertSame(403, $result->getStatusCode());
+        self::assertSame('insufficient_scope', $result->getError());
+        self::assertSame('no access', $result->getErrorDescription());
         self::assertNull($result->getAccessToken());
     }
 }
