@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\Service;
 
-use Doctrine\ORM\EntityManagerInterface;
-use Neos\ContentRepository\Domain\Model\NodeData;
 use Neos\ContentRepository\Domain\Model\Workspace;
 use Neos\ContentRepository\Domain\Repository\WorkspaceRepository;
 use Neos\Flow\Annotations as Flow;
@@ -32,12 +30,6 @@ class AiWorkspaceService
      * @var PersistenceManagerInterface
      */
     protected $persistenceManager;
-
-    /**
-     * @Flow\Inject
-     * @var EntityManagerInterface
-     */
-    protected $entityManager;
 
     /**
      * Stable across renames: `mcp-` and 24 hex characters of the hash of the user's persistence identifier (also a
@@ -74,16 +66,13 @@ class AiWorkspaceService
         if ($fullName === '') {
             $fullName = $name;
         }
-        // Deleting a workspace in Neos leaves its root node behind, which would clash with the root node of the new one
-        $this->entityManager->createQuery('DELETE FROM ' . NodeData::class . ' n WHERE n.workspace = :workspace')
-            ->setParameter('workspace', $name)
-            ->execute();
-
         $workspace = new Workspace($name, $live);
         $workspace->setTitle("AI \u{2013} " . $fullName);
         $workspace->setDescription('AI-assisted changes for ' . $fullName . ', pending review');
         $workspace->setOwner($user);
         $this->workspaceRepository->add($workspace);
+        // A full flush is fine here: the workspace (and its root node) must be in the database before anything else
+        // (a node write, a switch in the Neos UI) refers to it, and this runs once per user.
         $this->persistenceManager->persistAll();
 
         return $workspace;

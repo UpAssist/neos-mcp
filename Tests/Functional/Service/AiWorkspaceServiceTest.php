@@ -98,6 +98,10 @@ class AiWorkspaceServiceTest extends EditorAccessTestCase
         $this->persistenceManager->persistAll();
         $this->workspaces->remove($first);
         $this->persistenceManager->persistAll();
+        // Production databases have nodedata.workspace -> workspace(name) ON DELETE SET NULL, so the old root node never
+        // clashes with the new one. The SQLite test database does not enforce foreign keys, so do the same by hand.
+        $this->objectManager->get(\Doctrine\ORM\EntityManagerInterface::class)->getConnection()
+            ->executeStatement('DELETE FROM neos_contentrepository_domain_model_nodedata WHERE workspace = ?', [$this->service->workspaceNameFor($user)]);
         self::assertNull($this->workspaces->findByIdentifier($this->service->workspaceNameFor($user)));
 
         $second = $this->service->ensureFor($user);
