@@ -8,8 +8,8 @@ use Neos\Flow\Annotations as Flow;
 use Neos\Flow\I18n\Exception\InvalidLocaleIdentifierException;
 use Neos\Flow\I18n\Locale;
 use Neos\Flow\I18n\Translator;
-use Neos\Flow\Persistence\PersistenceManagerInterface;
 use Neos\Flow\Security\Policy\Role;
+use UpAssist\Neos\Mcp\Service\AiWorkspaceService;
 
 /**
  * The `instructions` the MCP server sends with `initialize`: Editor access, for whom (name and roles), the AI workspace
@@ -30,9 +30,9 @@ class Instructions
 
     /**
      * @Flow\Inject
-     * @var PersistenceManagerInterface
+     * @var AiWorkspaceService
      */
-    protected $persistenceManager;
+    protected $aiWorkspaceService;
 
     /**
      * @Flow\InjectConfiguration(path="userInterface.defaultLanguage", package="Neos.Neos")
@@ -53,22 +53,13 @@ class Instructions
             [
                 $name !== '' ? $name : $context->account->getAccountIdentifier(),
                 implode(', ', $roles),
-                $this->workspaceName($context),
+                $this->aiWorkspaceService->workspaceNameFor($context->user),
             ],
             null,
             $this->locale($context),
             'EditorAccess',
             'UpAssist.Neos.Mcp'
         ) ?? '';
-    }
-
-    /**
-     * The name of the user's private AI workspace, stable across renames: `mcp-` and 24 hex characters of the hash of
-     * the user's persistence identifier (valid as a Neos 9 WorkspaceName too).
-     */
-    public function workspaceName(EditorContext $context): string
-    {
-        return 'mcp-' . substr(hash('sha256', (string)$this->persistenceManager->getIdentifierByObject($context->user)), 0, 24);
     }
 
     private function locale(EditorContext $context): Locale
