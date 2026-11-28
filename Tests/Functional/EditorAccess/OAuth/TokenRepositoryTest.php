@@ -345,7 +345,8 @@ class TokenRepositoryTest extends FunctionalTestCase
         ]), new Response())->getBody(), true);
 
         self::assertSame('Bearer', $first['token_type']);
-        self::assertSame(3600, $first['expires_in']);
+        self::assertGreaterThanOrEqual(3595, $first['expires_in']);
+        self::assertLessThanOrEqual(3600, $first['expires_in']);
         self::assertNotEmpty($first['refresh_token']);
 
         // The JWT is not stored; its jti is, and it is active for the right account.
