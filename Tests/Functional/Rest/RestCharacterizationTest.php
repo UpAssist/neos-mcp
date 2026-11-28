@@ -305,6 +305,7 @@ class RestCharacterizationTest extends FunctionalTestCase
     {
         // Every real request runs in a fresh process; do not let a context cached by the previous request leak into this one.
         $this->objectManager->get(ContextFactoryInterface::class)->reset();
+        $this->resetSecurityBetweenRequests();
         $headers = ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json', 'HTTP_CONTENT_TYPE' => 'application/json'];
         if ($authorized) {
             $headers['HTTP_AUTHORIZATION'] = 'Bearer ' . self::TOKEN;
@@ -314,6 +315,24 @@ class RestCharacterizationTest extends FunctionalTestCase
             return $this->browser->request($url . ($arguments !== [] ? '?' . http_build_query($arguments) : ''), 'GET', [], [], $headers);
         }
         return $this->browser->request($url, 'POST', [], [], $headers, json_encode($arguments, JSON_THROW_ON_ERROR));
+    }
+
+    /**
+     * Every real request authenticates with fresh token objects. In a functional test the tokens are singletons
+     * that keep the state of the previous request, also of the previous test: BearerToken::updateCredentials()
+     * returns early without an Authorization header and keeps the previous bearer, so a request without a token
+     * would be authenticated with the token of an earlier request (and reach the controller's own 401 instead of
+     * Flow's 403, depending on the order of the tests).
+     */
+    private function resetSecurityBetweenRequests(): void
+    {
+        foreach ($this->objectManager->get(\Neos\Flow\Security\Authentication\TokenAndProviderFactoryInterface::class)->getTokens() as $token) {
+            $token->setAuthenticationStatus(\Neos\Flow\Security\Authentication\TokenInterface::NO_CREDENTIALS_GIVEN);
+            if ($token instanceof \Neos\Flow\Security\Authentication\Token\BearerToken) {
+                \Neos\Utility\ObjectAccess::setProperty($token, 'credentials', ['bearer' => ''], true);
+            }
+        }
+        $this->objectManager->get(\Neos\Flow\Security\Context::class)->clearContext();
     }
 
     /** @param array<string, mixed> $arguments */
