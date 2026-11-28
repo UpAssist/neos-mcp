@@ -22,6 +22,7 @@ use Neos\Flow\Annotations as Flow;
 class AccessTokenRecord
 {
     /**
+     * @var string
      * @ORM\Column(length=80)
      */
     protected string $tokenId;
@@ -29,11 +30,13 @@ class AccessTokenRecord
     /**
      * Identifier of the Neos account (provider Neos.Neos:Backend).
      *
+     * @var string
      * @ORM\Column(length=255)
      */
     protected string $accountIdentifier;
 
     /**
+     * @var string
      * @ORM\Column(type="text")
      */
     protected string $clientId;
@@ -45,16 +48,19 @@ class AccessTokenRecord
     protected array $scopes = [];
 
     /**
+     * @var \DateTimeImmutable
      * @ORM\Column(type="datetime_immutable")
      */
     protected \DateTimeImmutable $expiresAt;
 
     /**
+     * @var \DateTimeImmutable|null
      * @ORM\Column(type="datetime_immutable", nullable=true)
      */
     protected ?\DateTimeImmutable $revokedAt = null;
 
     /**
+     * @var \DateTimeImmutable|null
      * @ORM\Column(type="datetime_immutable", nullable=true)
      */
     protected ?\DateTimeImmutable $lastUsedAt = null;
@@ -63,6 +69,7 @@ class AccessTokenRecord
      * When the connection (the first access token of this account and client, carried over on refresh) was
      * established. Null only for rows that were written before this column existed.
      *
+     * @var \DateTimeImmutable|null
      * @ORM\Column(type="datetime_immutable", nullable=true)
      */
     protected ?\DateTimeImmutable $grantedAt = null;

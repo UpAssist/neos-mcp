@@ -20,8 +20,9 @@ final class Version20261127174500 extends AbstractMigration
     public function up(Schema $schema): void
     {
         $this->abortIf(
-            !$this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform,
-            "Migration can only be executed safely on '\Doctrine\DBAL\Platforms\PostgreSQLPlatform'."
+            !($this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform
+                || $this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSqlPlatform),
+            "Migration can only be executed safely on PostgreSQL."
         );
 
         $this->addSql('ALTER TABLE upassist_neos_mcp_accesstoken ADD grantedat TIMESTAMP(0) WITHOUT TIME ZONE DEFAULT NULL');
@@ -31,8 +32,9 @@ final class Version20261127174500 extends AbstractMigration
     public function down(Schema $schema): void
     {
         $this->abortIf(
-            !$this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform,
-            "Migration can only be executed safely on '\Doctrine\DBAL\Platforms\PostgreSQLPlatform'."
+            !($this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform
+                || $this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSqlPlatform),
+            "Migration can only be executed safely on PostgreSQL."
         );
 
         $this->addSql('ALTER TABLE upassist_neos_mcp_accesstoken DROP grantedat');

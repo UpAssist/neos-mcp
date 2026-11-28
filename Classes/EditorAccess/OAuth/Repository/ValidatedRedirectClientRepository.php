@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository;
 
+use Neos\Flow\Annotations as Flow;
 use League\OAuth2\Server\Entities\ClientEntityInterface;
 use League\OAuth2\Server\Repositories\ClientRepositoryInterface;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Entity\ClientEntity;
@@ -18,6 +19,10 @@ use UpAssist\Neos\Mcp\EditorAccess\OAuth\UnknownClient;
  * port (RFC 8252 section 7.3). league's RedirectUriValidator ignores the port only for 127.0.0.1 and [::1], so it would
  * reject http://localhost:54321/callback. Our policy decides; league's own check then compares against the one URI we
  * accepted, so it can only agree or reject, and it is never the only check.
+ * Not proxied: its named constructors do `new self()`, and Flow 8.3's proxy subclass of a final class would make
+ * that yield the unproxied parent, which then fails return and type hints.
+ *
+ * @Flow\Proxy(false)
  */
 final class ValidatedRedirectClientRepository implements ClientRepositoryInterface
 {

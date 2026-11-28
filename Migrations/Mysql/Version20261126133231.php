@@ -20,8 +20,9 @@ final class Version20261126133231 extends AbstractMigration
     public function up(Schema $schema): void
     {
         $this->abortIf(
-            !$this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\AbstractMySQLPlatform,
-            "Migration can only be executed safely on '\Doctrine\DBAL\Platforms\AbstractMySQLPlatform'."
+            !($this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\AbstractMySQLPlatform
+                || $this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\MySqlPlatform),
+            "Migration can only be executed safely on MySQL or MariaDB."
         );
 
         $this->addSql('CREATE TABLE upassist_neos_mcp_accesstoken (persistence_object_identifier VARCHAR(40) NOT NULL, tokenid VARCHAR(80) NOT NULL, accountidentifier VARCHAR(255) NOT NULL, clientid LONGTEXT NOT NULL, scopes JSON NOT NULL COMMENT \'(DC2Type:json)\', expiresat DATETIME NOT NULL COMMENT \'(DC2Type:datetime_immutable)\', revokedat DATETIME DEFAULT NULL COMMENT \'(DC2Type:datetime_immutable)\', lastusedat DATETIME DEFAULT NULL COMMENT \'(DC2Type:datetime_immutable)\', INDEX upassist_neos_mcp_accesstoken_account (accountidentifier), UNIQUE INDEX UNIQ_C50BB034225A4421 (tokenid), PRIMARY KEY(persistence_object_identifier)) DEFAULT CHARACTER SET utf8mb4 COLLATE `utf8mb4_unicode_ci` ENGINE = InnoDB');
@@ -32,8 +33,9 @@ final class Version20261126133231 extends AbstractMigration
     public function down(Schema $schema): void
     {
         $this->abortIf(
-            !$this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\AbstractMySQLPlatform,
-            "Migration can only be executed safely on '\Doctrine\DBAL\Platforms\AbstractMySQLPlatform'."
+            !($this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\AbstractMySQLPlatform
+                || $this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\MySqlPlatform),
+            "Migration can only be executed safely on MySQL or MariaDB."
         );
 
         $this->addSql('DROP TABLE upassist_neos_mcp_accesstoken');

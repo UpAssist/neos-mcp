@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\Service\Content;
 
+use Neos\Flow\Annotations as Flow;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 
 /**
@@ -11,6 +12,11 @@ use UpAssist\Neos\Mcp\Service\BridgeException;
  *
  * A local path is only for callers that are trusted to read the server's files (e.g. a CLI);
  * the Editor access tools must not offer it to users.
+ *
+ * Not proxied: it is a plain value object with a private constructor, and Flow 8.3's proxy subclass would make
+ * `new self()` yield the unproxied parent, which then fails the type hints.
+ *
+ * @Flow\Proxy(false)
  */
 final class UploadSource
 {

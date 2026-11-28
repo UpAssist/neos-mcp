@@ -4,9 +4,15 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\EditorAccess\Security;
 
+use Neos\Flow\Annotations as Flow;
+
 /**
  * An access token that may not be used. The reason is one of the constants and is safe to send to the client
  * (it ends up in the `error_description` of the 401): it says what is wrong, never why internally.
+ * Not proxied: its named constructors do `new self()`, and Flow 8.3's proxy subclass of a final class would make
+ * that yield the unproxied parent, which then fails return and type hints.
+ *
+ * @Flow\Proxy(false)
  */
 final class InvalidAccessToken extends \Exception
 {

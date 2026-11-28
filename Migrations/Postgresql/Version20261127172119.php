@@ -20,8 +20,9 @@ final class Version20261127172119 extends AbstractMigration
     public function up(Schema $schema): void
     {
         $this->abortIf(
-            !$this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform,
-            "Migration can only be executed safely on '\Doctrine\DBAL\Platforms\PostgreSQLPlatform'."
+            !($this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform
+                || $this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSqlPlatform),
+            "Migration can only be executed safely on PostgreSQL."
         );
 
         $this->addSql('CREATE INDEX upassist_neos_mcp_refreshtoken_accesstoken ON upassist_neos_mcp_refreshtoken (accesstokenid)');
@@ -30,8 +31,9 @@ final class Version20261127172119 extends AbstractMigration
     public function down(Schema $schema): void
     {
         $this->abortIf(
-            !$this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform,
-            "Migration can only be executed safely on '\Doctrine\DBAL\Platforms\PostgreSQLPlatform'."
+            !($this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSQLPlatform
+                || $this->connection->getDatabasePlatform() instanceof \Doctrine\DBAL\Platforms\PostgreSqlPlatform),
+            "Migration can only be executed safely on PostgreSQL."
         );
 
         $this->addSql('DROP INDEX upassist_neos_mcp_refreshtoken_accesstoken');

@@ -7,9 +7,16 @@
     image:
       type: Neos\Media\Domain\Model\ImageInterface
 
+# Neos.Neos:Site only exists from Neos 8.4; extending Document works on 8.3 and 8.4.
+# Neos 8.4 allows only Neos.Neos:Site below the Sites root, so allow the fixture explicitly.
+'Neos.Neos:Sites':
+  constraints:
+    nodeTypes:
+      'UpAssist.Neos.Mcp:Test.Site': true
+
 'UpAssist.Neos.Mcp:Test.Site':
   superTypes:
-    'Neos.Neos:Site': true
+    'Neos.Neos:Document': true
   childNodes:
     main:
       type: 'Neos.Neos:ContentCollection'

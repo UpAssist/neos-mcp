@@ -22,6 +22,7 @@ use Neos\Flow\Annotations as Flow;
 class AuthCodeRecord
 {
     /**
+     * @var string
      * @ORM\Column(length=80)
      */
     protected string $tokenId;
@@ -29,11 +30,13 @@ class AuthCodeRecord
     /**
      * Identifier of the Neos account (provider Neos.Neos:Backend).
      *
+     * @var string
      * @ORM\Column(length=255)
      */
     protected string $accountIdentifier;
 
     /**
+     * @var string
      * @ORM\Column(type="text")
      */
     protected string $clientId;
@@ -45,11 +48,13 @@ class AuthCodeRecord
     protected array $scopes = [];
 
     /**
+     * @var \DateTimeImmutable
      * @ORM\Column(type="datetime_immutable")
      */
     protected \DateTimeImmutable $expiresAt;
 
     /**
+     * @var \DateTimeImmutable|null
      * @ORM\Column(type="datetime_immutable", nullable=true)
      */
     protected ?\DateTimeImmutable $revokedAt = null;
