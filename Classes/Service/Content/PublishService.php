@@ -14,8 +14,24 @@ use Neos\ContentRepository\Core\Feature\WorkspaceRebase\Exception\WorkspaceRebas
 use Neos\ContentRepository\Core\SharedModel\Node\NodeAggregateId;
 use Neos\ContentRepository\Core\SharedModel\Workspace\WorkspaceName;
 use Neos\ContentRepository\Core\SharedModel\Workspace\WorkspaceStatus;
+use Neos\ContentRepository\Core\SharedModel\Exception\DimensionSpacePointIsNotYetOccupied;
+use Neos\ContentRepository\Core\SharedModel\Exception\NodeAggregateCurrentlyDoesNotExist;
+use Neos\ContentRepository\Core\SharedModel\Exception\NodeAggregateCurrentlyExists;
+use Neos\ContentRepository\Core\SharedModel\Exception\NodeAggregateDoesCurrentlyNotCoverDimensionSpacePoint;
+use Neos\ContentRepository\Core\SharedModel\Exception\NodeAggregateDoesCurrentlyNotCoverDimensionSpacePointSet;
+use Neos\ContentRepository\Core\SharedModel\Exception\NodeAggregateDoesCurrentlyNotOccupyDimensionSpacePoint;
+use Neos\ContentRepository\Core\SharedModel\Exception\NodeAggregateIsDescendant;
+use Neos\ContentRepository\Core\SharedModel\Exception\NodeAggregateIsNoChild;
+use Neos\ContentRepository\Core\SharedModel\Exception\NodeAggregateIsNoSibling;
+use Neos\ContentRepository\Core\SharedModel\Exception\NodeConstraintException;
+use Neos\ContentRepository\Core\SharedModel\Exception\NodeNameIsAlreadyCovered;
+use Neos\ContentRepository\Core\SharedModel\Exception\NodeTypeNotFound;
+use Neos\ContentRepository\Core\SharedModel\Exception\PropertyCannotBeSet;
+use Neos\ContentRepository\Core\SharedModel\Exception\ReferenceCannotBeSet;
+use Neos\ContentRepository\Core\SharedModel\Exception\TetheredNodeAggregateCannotBeRemoved;
 use Neos\Flow\Annotations as Flow;
 use Neos\Neos\Domain\NodeLabel\NodeLabelGeneratorInterface;
+use Psr\Log\LoggerInterface;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 use UpAssist\Neos\Mcp\Service\ContentRepositoryService;
 
@@ -56,6 +72,33 @@ class PublishService
     protected $nodeLabelGenerator;
 
     /**
+     * @Flow\Inject(name="Neos.Flow:SystemLogger")
+     * @var LoggerInterface
+     */
+    protected $logger;
+
+    /**
+     * Short conflict reasons per exception of the content repository (classes of Neos 9.0–9.2).
+     */
+    private const CONFLICT_REASONS = [
+        NodeAggregateCurrentlyDoesNotExist::class => 'The node (or the node it belongs to) no longer exists in live: it was removed in the meantime.',
+        NodeAggregateCurrentlyExists::class => 'A node with this id already exists in live.',
+        NodeAggregateDoesCurrentlyNotCoverDimensionSpacePoint::class => 'The node no longer exists in these dimensions in live.',
+        NodeAggregateDoesCurrentlyNotCoverDimensionSpacePointSet::class => 'The node no longer exists in all of these dimensions in live.',
+        NodeAggregateDoesCurrentlyNotOccupyDimensionSpacePoint::class => 'The node no longer exists in these dimensions in live.',
+        DimensionSpacePointIsNotYetOccupied::class => 'The node no longer exists in these dimensions in live.',
+        NodeAggregateIsDescendant::class => 'The move is no longer possible: the target is now inside the node itself.',
+        NodeAggregateIsNoChild::class => 'The node is no longer a child of the expected parent in live.',
+        NodeAggregateIsNoSibling::class => 'The neighbour node used for the position is no longer next to it in live.',
+        NodeNameIsAlreadyCovered::class => 'Another node with the same name now exists at this place in live.',
+        NodeConstraintException::class => 'This node is not allowed at this place according to the node types.',
+        NodeTypeNotFound::class => 'The node type of this change does not exist (any more).',
+        PropertyCannotBeSet::class => 'A property of this change cannot be set on the node in live.',
+        ReferenceCannotBeSet::class => 'A reference of this change cannot be set on the node in live.',
+        TetheredNodeAggregateCannotBeRemoved::class => 'The node is a fixed part of its parent and cannot be removed.',
+    ];
+
+    /**
      * Publishes the pending changes of $workspaceName to its base workspace. With a $site (site node name) only the
      * changes of that site are published; the changes of other sites stay in the workspace. Without it the changes of
      * all sites are published (the content repository of the default site). $dimensions (completed with the defaults
@@ -77,11 +120,19 @@ class PublishService
         $this->nodeLocator->requireEditorAccessSite($site);
         try {
             return $this->guard->run(fn (): array => $this->publishInSite($site, $workspaceName, $dimensions));
-        } catch (WorkspaceRebaseFailed|PartialWorkspaceRebaseFailed $exception) {
+        } catch (WorkspaceRebaseFailed $exception) {
             $conflicts = $this->describeConflicts($exception->conflictingEvents, $workspaceName);
             throw new BridgeException(409, sprintf(
-                'Nothing was published: the AI workspace has changes that conflict with changes published to live in the meantime (%s). Call neos_sync_workspace to list the conflicting nodes and bring the AI workspace up to date, then publish again.',
-                implode(', ', array_map(static fn (array $conflict): string => sprintf('"%s" (%s)', $conflict['label'], $conflict['nodeAggregateId']), $conflicts))
+                'Nothing was published: the AI workspace has changes that conflict with changes published to live in the meantime (%s). Call neos_sync_workspace to list the conflicting nodes, tell the user what would be lost, and only force on their explicit request.',
+                self::nodeList($conflicts)
+            ), ['conflicts' => $conflicts], 'Conflict');
+        } catch (PartialWorkspaceRebaseFailed $exception) {
+            // Neos throws this only for an up-to-date workspace whose filtered publish (site or dimensions) cannot be
+            // separated from other pending changes it depends on: synchronising does not help here
+            $conflicts = $this->describeConflicts($exception->conflictingEvents, $workspaceName);
+            throw new BridgeException(409, sprintf(
+                'Nothing was published: these changes depend on other pending changes in the AI workspace (%s). Publish without the site/dimensions filter, or publish the related changes together.',
+                self::nodeList($conflicts)
             ), ['conflicts' => $conflicts], 'Conflict');
         } catch (WorkspaceCommandSkipped $exception) {
             // Neos 9 refuses to publish a workspace without changes (only reached without site and dimensions: with
@@ -154,7 +205,9 @@ class PublishService
      * - "up-to-date": the workspace already contains every change of its base; nothing happens (also with $force).
      * - "rebased": the workspace was rebased; "discarded" lists what $force dropped ([] without conflicts).
      * - "conflicts" (only without $force): some changes of the workspace cannot be applied to the current base;
-     *   nothing was changed (Neos' rebase strategy "fail": no event is written), "conflicts" lists them.
+     *   the content of the workspace is not changed (Neos' rebase strategy "fail": same content stream, same changes;
+     *   Neos 9.2 writes no event, Neos 9.0/9.1 close and reopen the content stream of the workspace), "conflicts" lists
+     *   them.
      *
      * With $force the conflicts are determined first (rebase with strategy "fail"), then the workspace is rebased with
      * strategy "force", which drops the conflicting changes; those are returned as "discarded".
@@ -218,7 +271,7 @@ class PublishService
         foreach ($conflictingEvents as $conflictingEvent) {
             /** @var ConflictingEvent $conflictingEvent */
             $nodeAggregateId = $conflictingEvent->getAffectedNodeAggregateId();
-            $reason = $conflictingEvent->getException()->getMessage();
+            $reason = $this->conflictReason($conflictingEvent->getException(), $nodeAggregateId);
             $key = ($nodeAggregateId?->value ?? '') . "\0" . $reason;
             if (isset($conflicts[$key])) {
                 continue;
@@ -230,6 +283,32 @@ class PublishService
             ];
         }
         return array_values($conflicts);
+    }
+
+    /**
+     * "label (id), …" for a 409 message.
+     *
+     * @param list<array{nodeAggregateId: ?string, label: string, reason: string}> $conflicts
+     */
+    private static function nodeList(array $conflicts): string
+    {
+        return implode(', ', array_map(static fn (array $conflict): string => $conflict['nodeAggregateId'] !== null ? sprintf('"%s" (%s)', $conflict['label'], $conflict['nodeAggregateId']) : $conflict['label'], $conflicts));
+    }
+
+    /**
+     * A short reason for a conflict, for the model and the user. The content repository's simulator turns any exception
+     * into a conflict (also e.g. a database error), so its text is never passed on: known exceptions of the content
+     * repository get a fixed sentence, anything else a generic one; the original text is logged (info).
+     */
+    private function conflictReason(\Throwable $exception, ?NodeAggregateId $nodeAggregateId): string
+    {
+        $this->logger->info(sprintf('Editor access: conflict for node %s: %s: %s', $nodeAggregateId?->value ?? '-', $exception::class, $exception->getMessage()));
+        foreach (self::CONFLICT_REASONS as $className => $reason) {
+            if ($exception instanceof $className) {
+                return $reason;
+            }
+        }
+        return 'Neos could not apply this change to the current live content.';
     }
 
     /**

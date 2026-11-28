@@ -7,9 +7,13 @@ namespace UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp;
 use Doctrine\ORM\EntityManagerInterface;
 use Neos\ContentRepository\Core\DimensionSpace\DimensionSpacePoint;
 use Neos\ContentRepository\Core\DimensionSpace\OriginDimensionSpacePoint;
+use Neos\ContentRepository\Core\Feature\NodeCreation\Command\CreateNodeAggregateWithNode;
 use Neos\ContentRepository\Core\Feature\NodeModification\Command\SetNodeProperties;
+use Neos\ContentRepository\Core\Feature\NodeMove\Command\MoveNodeAggregate;
+use Neos\ContentRepository\Core\Feature\NodeMove\Dto\RelationDistributionStrategy;
 use Neos\ContentRepository\Core\Feature\NodeModification\Dto\PropertyValuesToWrite;
 use Neos\ContentRepository\Core\Feature\NodeRemoval\Command\RemoveNodeAggregate;
+use Neos\ContentRepository\Core\NodeType\NodeTypeName;
 use Neos\ContentRepository\Core\SharedModel\Node\NodeAggregateId;
 use Neos\ContentRepository\Core\SharedModel\Node\NodeVariantSelectionStrategy;
 use Neos\ContentRepository\Core\SharedModel\Workspace\WorkspaceName;
@@ -17,13 +21,19 @@ use Neos\ContentRepository\Core\SharedModel\Workspace\WorkspaceStatus;
 
 /**
  * neos_sync_workspace (Neos 9 only): rebases the editor's AI workspace onto live. Without force a conflict changes
- * nothing (no event is written, the workspace keeps its content stream) and lists the conflicting nodes; with force
+ * nothing (the workspace keeps its content stream and its changes; Neos 9.2 writes no event, Neos 9.0/9.1 only close
+ * and reopen that content stream, see assertNothingWrittenSince()) and lists the conflicting nodes; with force
  * the conflicting changes are discarded and reported. Publishing a workspace that conflicts with live is a tool error
  * that points to neos_sync_workspace.
  */
 class SyncWorkspaceTest extends McpTestCase
 {
     private const ALL_SCOPES = ['neos:read', 'neos:write', 'neos:publish'];
+
+    private const REMOVED_REASON = 'The node (or the node it belongs to) no longer exists in live: it was removed in the meantime.';
+
+    private const PARENT_ID = 'mcp-test-sync-parent';
+    private const CHILD_ID = 'mcp-test-sync-child';
 
     public function setUp(): void
     {
@@ -81,7 +91,7 @@ class SyncWorkspaceTest extends McpTestCase
     {
         [$jwt, $session] = $this->session();
         $this->createConflict($jwt, $session);
-        $events = $this->eventCount();
+        $sequence = $this->lastSequenceNumber();
         $contentStream = $this->workspace()->currentContentStreamId;
 
         $result = $this->callToolForData($jwt, $session, 'neos_sync_workspace');
@@ -91,9 +101,9 @@ class SyncWorkspaceTest extends McpTestCase
         self::assertSame([self::ABOUT_ID], array_column($result['conflicts'], 'nodeAggregateId'));
         self::assertSame(['nodeAggregateId', 'label', 'reason'], array_keys($result['conflicts'][0]));
         self::assertSame('From AI', $result['conflicts'][0]['label']);
-        self::assertNotSame('', $result['conflicts'][0]['reason']);
+        self::assertSame(self::REMOVED_REASON, $result['conflicts'][0]['reason']);
 
-        self::assertSame($events, $this->eventCount(), 'nothing written');
+        $this->assertNothingWrittenSince($sequence);
         self::assertTrue($contentStream->equals($this->workspace()->currentContentStreamId), 'same content stream');
         self::assertSame(WorkspaceStatus::OUTDATED, $this->aiWorkspaceStatus());
         self::assertSame('From AI', $this->titleIn($this->workspaceName('editor'), self::ABOUT_ID));
@@ -115,7 +125,7 @@ class SyncWorkspaceTest extends McpTestCase
         self::assertSame([], $result['conflicts']);
         self::assertSame([self::ABOUT_ID], array_column($result['discarded'], 'nodeAggregateId'));
         self::assertSame('From AI', $result['discarded'][0]['label']);
-        self::assertNotSame('', $result['discarded'][0]['reason']);
+        self::assertSame(self::REMOVED_REASON, $result['discarded'][0]['reason']);
 
         self::assertSame(WorkspaceStatus::UP_TO_DATE, $this->aiWorkspaceStatus());
         self::assertNull($this->titleIn($this->workspaceName('editor'), self::ABOUT_ID), 'removed in live, the change to it is gone');
@@ -137,15 +147,16 @@ class SyncWorkspaceTest extends McpTestCase
     {
         [$jwt, $session] = $this->session();
         $this->createConflict($jwt, $session);
-        $events = $this->eventCount();
+        $sequence = $this->lastSequenceNumber();
 
         foreach ([[], ['site' => 'test-site']] as $arguments) {
             $error = self::errorText($this->callTool($jwt, $session, 'neos_publish_changes', $arguments));
             self::assertStringContainsString('neos_sync_workspace', $error, json_encode($arguments));
             self::assertStringContainsString('Nothing was published', $error);
             self::assertStringContainsString(self::ABOUT_ID, $error);
+            self::assertStringContainsString('tell the user what would be lost, and only force on their explicit request', $error);
         }
-        self::assertSame($events, $this->eventCount(), 'nothing written');
+        $this->assertNothingWrittenSince($sequence);
         self::assertSame('Contact', $this->titleIn('live', self::CONTACT_ID));
         self::assertSame(2, $this->pendingIn($this->workspaceName('editor')));
 
@@ -153,6 +164,57 @@ class SyncWorkspaceTest extends McpTestCase
         $this->callToolForData($jwt, $session, 'neos_sync_workspace', ['force' => true]);
         self::assertSame(1, $this->callToolForData($jwt, $session, 'neos_publish_changes')['publishedNodes']);
         self::assertSame('Contact by AI', $this->titleIn('live', self::CONTACT_ID));
+    }
+
+    /**
+     * Neos' PartialWorkspaceRebaseFailed (an up-to-date workspace whose filtered publish depends on other pending
+     * changes) has its own 409 without the sync pointer: synchronising cannot help. Here a new page was created below
+     * another new page of test-site and then moved to second-site: publishing only second-site needs the parent.
+     *
+     * @test
+     */
+    public function testFilteredPublishOfDependentChangesHasItsOwnError(): void
+    {
+        [$jwt, $session] = $this->session();
+        $workspace = $this->workspaceName('editor');
+        self::assertSame(['status' => 'up-to-date', 'conflicts' => [], 'discarded' => []], $this->callToolForData($jwt, $session, 'neos_sync_workspace'));
+        $this->withoutChecks(function () use ($workspace): void {
+            $origin = OriginDimensionSpacePoint::fromArray(self::SECOND_SITE_DIMENSIONS);
+            $name = WorkspaceName::fromString($workspace);
+            foreach ([self::PARENT_ID => self::SITE_ID, self::CHILD_ID => self::PARENT_ID] as $id => $parentId) {
+                $this->contentRepository()->handle(CreateNodeAggregateWithNode::create(
+                    $name,
+                    NodeAggregateId::fromString($id),
+                    NodeTypeName::fromString(self::PAGE_TYPE),
+                    $origin,
+                    NodeAggregateId::fromString($parentId),
+                    null,
+                    PropertyValuesToWrite::fromArray(['title' => $id, 'uriPathSegment' => $id])
+                ));
+            }
+            $this->contentRepository()->handle(MoveNodeAggregate::create(
+                $name,
+                $origin->toDimensionSpacePoint(),
+                NodeAggregateId::fromString(self::CHILD_ID),
+                RelationDistributionStrategy::STRATEGY_GATHER_ALL,
+                NodeAggregateId::fromString(self::SECOND_SITE_ID)
+            ));
+        });
+        self::assertSame(WorkspaceStatus::UP_TO_DATE, $this->aiWorkspaceStatus());
+        $sequence = $this->lastSequenceNumber();
+
+        $error = self::errorText($this->callTool($jwt, $session, 'neos_publish_changes', ['site' => 'second-site']));
+
+        self::assertStringContainsString('depend on other pending changes in the AI workspace', $error);
+        self::assertStringContainsString('Publish without the site/dimensions filter, or publish the related changes together.', $error);
+        self::assertStringContainsString(self::CHILD_ID, $error);
+        self::assertStringNotContainsString('neos_sync_workspace', $error);
+        $this->assertNothingWrittenSince($sequence);
+        self::assertNull($this->titleIn('live', self::CHILD_ID, self::SECOND_SITE_DIMENSIONS));
+
+        // without the filter both go live together (each with its tethered "main" collection)
+        self::assertSame(4, $this->callToolForData($jwt, $session, 'neos_publish_changes')['publishedNodes']);
+        self::assertSame(self::CHILD_ID, $this->titleIn('live', self::CHILD_ID, self::SECOND_SITE_DIMENSIONS));
     }
 
     /**
@@ -251,8 +313,32 @@ class SyncWorkspaceTest extends McpTestCase
         return [$jwt, $this->initializedSession($jwt)];
     }
 
+    private function lastSequenceNumber(): int
+    {
+        return (int)$this->objectManager->get(EntityManagerInterface::class)->getConnection()->fetchOne('SELECT COALESCE(MAX(sequencenumber), 0) FROM cr_' . self::CONTENT_REPOSITORY_ID . '_events');
+    }
+
     private function eventCount(): int
     {
         return (int)$this->objectManager->get(EntityManagerInterface::class)->getConnection()->fetchOne('SELECT COUNT(*) FROM cr_' . self::CONTENT_REPOSITORY_ID . '_events');
+    }
+
+    /**
+     * Nothing changed since $sequence: Neos 9.2 writes no event at all for a failed rebase or publish; Neos 9.0/9.1
+     * close the content stream of the AI workspace before simulating and reopen it afterwards. Any other event, or
+     * one for another stream, fails.
+     */
+    private function assertNothingWrittenSince(int $sequence): void
+    {
+        $events = $this->objectManager->get(EntityManagerInterface::class)->getConnection()->fetchAllAssociative(
+            'SELECT stream, type FROM cr_' . self::CONTENT_REPOSITORY_ID . '_events WHERE sequencenumber > ? ORDER BY sequencenumber',
+            [$sequence]
+        );
+        $stream = 'ContentStream:' . $this->workspace()->currentContentStreamId->value;
+        foreach ($events as $event) {
+            self::assertSame($stream, $event['stream'], 'only the content stream of the AI workspace: ' . json_encode($events));
+            self::assertContains($event['type'], ['ContentStreamWasClosed', 'ContentStreamWasReopened'], json_encode($events));
+        }
+        self::assertContains(count($events), [0, 2], json_encode($events));
     }
 }
