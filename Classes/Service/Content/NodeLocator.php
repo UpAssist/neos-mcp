@@ -68,6 +68,40 @@ class NodeLocator
     }
 
     /**
+     * Editor access only: the site (node name, null or blank: the default site) must be in the content repository of
+     * the default site, the one AiWorkspaceService::ensureNameFor() verified the AI workspace in. A workspace of the
+     * same name in another content repository is never verified (it could be one somebody set up by hand), so the
+     * contract methods of the content services call this after locating or selecting the site and before they read,
+     * write or publish anything. The REST bridge (*InSite methods) does not. An unknown site is left to select() (404).
+     *
+     * @throws BridgeException 400 for a site in another content repository
+     */
+    public function requireEditorAccessSite(?string $siteNodeName): void
+    {
+        if ($siteNodeName === null || trim($siteNodeName) === '') {
+            return;
+        }
+        $site = $this->siteRepository->findOneByNodeName(trim($siteNodeName));
+        if (!$site instanceof Site) {
+            return;
+        }
+        try {
+            $default = $this->crService->getDefaultSiteContentRepositoryId();
+        } catch (\RuntimeException $e) {
+            throw new BridgeException(500, $e->getMessage(), [], 'No site found');
+        }
+        $contentRepositoryId = $site->getConfiguration()->contentRepositoryId;
+        if (!$contentRepositoryId->equals($default)) {
+            throw new BridgeException(400, sprintf(
+                "Editor access works only on the sites of content repository '%s'; site '%s' is in '%s'.",
+                $default->value,
+                $site->getNodeName()->value,
+                $contentRepositoryId->value
+            ), [], 'Bad Request');
+        }
+    }
+
+    /**
      * Selects the site (null or blank: the default site) and the dimensions (completed with the defaults of that
      * site, [] for its defaults) of ContentRepositoryService for one call of a content service. Every service method
      * calls this first, so that nothing depends on the site or dimensions an earlier call selected.
@@ -135,6 +169,10 @@ class NodeLocator
         }
         $siteNodeName = $site->getNodeName()->value;
         $names = array_slice($segments, 1);
+        if (!$this->isInDefaultContentRepository($site)) {
+            // Editor access refuses such a site (requireEditorAccessSite()); nothing is read in its workspace
+            return ['site' => $siteNodeName, 'nodeAggregateId' => $lastSegment];
+        }
         try {
             $this->crService->selectSite($siteNodeName);
             $this->crService->selectDimensions($dimensions === [] ? null : $dimensions);
@@ -152,10 +190,19 @@ class NodeLocator
         return ['site' => $siteNodeName, 'nodeAggregateId' => $node?->aggregateId->value ?? $lastSegment];
     }
 
+    private function isInDefaultContentRepository(Site $site): bool
+    {
+        try {
+            return $site->getConfiguration()->contentRepositoryId->equals($this->crService->getDefaultSiteContentRepositoryId());
+        } catch (\RuntimeException $e) {
+            return true;
+        }
+    }
+
     /**
      * Node name of the site whose site node is the closest site ancestor (or the node itself) of a node aggregate
-     * in a workspace, looked up in every content repository that has a site. Null when the aggregate is not found
-     * (or not readable) there.
+     * in a workspace, looked up in every content repository that has a site, that of the default site first. Null when
+     * the aggregate is not found (or not readable) there.
      */
     private function siteNodeNameOfAggregate(string $workspaceName, string $nodeAggregateId): ?string
     {
@@ -166,6 +213,12 @@ class NodeLocator
             return null;
         }
         $contentRepositoryIds = [];
+        try {
+            $default = $this->crService->getDefaultSiteContentRepositoryId();
+            $contentRepositoryIds[$default->value] = $default;
+        } catch (\RuntimeException $e) {
+            // no default site
+        }
         foreach ($this->siteRepository->findAll() as $site) {
             try {
                 $contentRepositoryIds[$site->getConfiguration()->contentRepositoryId->value] = $site->getConfiguration()->contentRepositoryId;

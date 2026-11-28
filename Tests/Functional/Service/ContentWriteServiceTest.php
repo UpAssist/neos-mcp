@@ -113,6 +113,10 @@ class ContentWriteServiceTest extends ContentRepositoryTestCase
         self::assertSame(['success', 'mode', 'sourceDimensions', 'node'], array_keys($variant));
         self::assertSame(['language' => 'en', 'country' => 'nl'], $variant['sourceDimensions']);
         self::assertSame(['language' => 'de', 'country' => 'nl'], $variant['node']['dimensions']);
+        // completed with the defaults of the node's own site (second-site: fr/nl), not those of the default site
+        $blogVariant = $this->service->createNodeVariant(self::T1, self::BLOG_ID, '', 'copy', ['country' => 'be']);
+        self::assertSame(['language' => 'fr', 'country' => 'nl'], $blogVariant['sourceDimensions']);
+        self::assertSame(['language' => 'fr', 'country' => 'be'], $blogVariant['node']['dimensions']);
         self::assertFalse($this->reader->getDocumentProperties(self::T1, self::ABOUT_ID, ['language' => 'de'])['fallback']);
         self::assertTrue($this->reader->getDocumentProperties('live', self::ABOUT_ID, ['language' => 'de'])['fallback']);
     }

@@ -67,6 +67,18 @@ class ContentReadService
      */
     public function getSiteContext(?string $site, array $dimensions = [], ?string $workspaceName = null, ?string $workflowInstructions = null): array
     {
+        $this->nodeLocator->requireEditorAccessSite($site);
+        return $this->getSiteContextInSite($site, $dimensions, $workspaceName, $workflowInstructions);
+    }
+
+    /**
+     * getSiteContext() as the REST bridge reads it: any site (no Editor-access content repository check).
+     *
+     * @param array<string, string> $dimensions
+     * @throws BridgeException 404 unknown site, 400 invalid dimensions, 500 no site at all
+     */
+    public function getSiteContextInSite(?string $site, array $dimensions = [], ?string $workspaceName = null, ?string $workflowInstructions = null): array
+    {
         $currentSite = $this->select($site, $dimensions);
 
         // Without content in the requested dimensions the page tree is empty; the site node id is the default one.
@@ -119,6 +131,19 @@ class ContentReadService
      */
     public function listPages(string $workspaceName, ?string $site, array $dimensions): array
     {
+        $this->nodeLocator->requireEditorAccessSite($site);
+        return $this->listPagesInSite($site, $workspaceName, $dimensions);
+    }
+
+    /**
+     * listPages() as the REST bridge reads it: any site (no Editor-access content repository check).
+     *
+     * @param array<string, string> $dimensions
+     * @return array{pages: array<int, array<string, mixed>>, hint?: string}
+     * @throws BridgeException
+     */
+    public function listPagesInSite(?string $site, string $workspaceName, array $dimensions): array
+    {
         $this->select($site, $dimensions);
         $this->requireWorkspace($workspaceName);
         $siteNode = $this->crService->findSiteNode($workspaceName);
@@ -144,6 +169,7 @@ class ContentReadService
     public function getPageContent(string $workspaceName, string $nodePath, array $dimensions): array
     {
         $located = $this->nodeLocator->locate($workspaceName, $nodePath, $dimensions);
+        $this->nodeLocator->requireEditorAccessSite($located['site']);
         return $this->pageContent($located['site'], $workspaceName, $located['nodeAggregateId'], $dimensions, trim($nodePath));
     }
 
@@ -168,6 +194,7 @@ class ContentReadService
     public function getDocumentProperties(string $workspaceName, string $nodePath, array $dimensions): array
     {
         $located = $this->nodeLocator->locate($workspaceName, $nodePath, $dimensions);
+        $this->nodeLocator->requireEditorAccessSite($located['site']);
         return $this->documentProperties($located['site'], $workspaceName, $located['nodeAggregateId'], $dimensions, trim($nodePath));
     }
 
@@ -215,6 +242,18 @@ class ContentReadService
      * @throws BridgeException 404 unknown site, 400 invalid dimensions
      */
     public function listPendingChanges(string $workspaceName, ?string $site, array $dimensions = []): array
+    {
+        $this->nodeLocator->requireEditorAccessSite($site);
+        return $this->listPendingChangesInSite($site, $workspaceName, $dimensions);
+    }
+
+    /**
+     * listPendingChanges() as the REST bridge reads it: any site (no Editor-access content repository check).
+     *
+     * @param array<string, string> $dimensions
+     * @throws BridgeException
+     */
+    public function listPendingChangesInSite(?string $site, string $workspaceName, array $dimensions = []): array
     {
         $this->select($site, $dimensions);
         if (!$this->crService->workspaceExists($workspaceName)) {

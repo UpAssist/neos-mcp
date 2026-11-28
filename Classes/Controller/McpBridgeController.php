@@ -183,7 +183,7 @@ class McpBridgeController extends ActionController
     public function getSiteContextAction(): void
     {
         $this->checkAuth();
-        $this->assignFromService(fn () => $this->contentReadService->getSiteContext($this->requestedSite, $this->requestedDimensions));
+        $this->assignFromService(fn () => $this->contentReadService->getSiteContextInSite($this->requestedSite, $this->requestedDimensions));
     }
 
     /** @Flow\SkipCsrfProtection */
@@ -209,7 +209,7 @@ class McpBridgeController extends ActionController
     public function listPagesAction(string $workspace = 'mcp'): void
     {
         $this->checkAuth();
-        $this->assignFromService(fn () => $this->contentReadService->listPages($workspace, $this->requestedSite, $this->requestedDimensions));
+        $this->assignFromService(fn () => $this->contentReadService->listPagesInSite($this->requestedSite, $workspace, $this->requestedDimensions));
     }
 
     /** @Flow\SkipCsrfProtection */
@@ -237,7 +237,7 @@ class McpBridgeController extends ActionController
     public function listPendingChangesAction(string $workspace = 'mcp'): void
     {
         $this->checkAuth();
-        $this->assignFromService(fn () => $this->contentReadService->listPendingChanges($workspace, $this->requestedSite, $this->requestedDimensions));
+        $this->assignFromService(fn () => $this->contentReadService->listPendingChangesInSite($this->requestedSite, $workspace, $this->requestedDimensions));
     }
 
     /** @Flow\SkipCsrfProtection */

@@ -49,6 +49,7 @@ class PublishService
      */
     public function publish(string $workspaceName, ?string $site, array $dimensions = []): array
     {
+        $this->nodeLocator->requireEditorAccessSite($site);
         try {
             return $this->publishInSite($site, $workspaceName, $dimensions);
         } catch (WorkspaceCommandSkipped $exception) {

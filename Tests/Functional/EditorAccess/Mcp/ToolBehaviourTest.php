@@ -167,8 +167,9 @@ class ToolBehaviourTest extends McpTestCase
 
         self::assertTrue(isset($message['error']) || ($message['result']['isError'] ?? false), json_encode($message));
         self::assertSame('About', $this->titleIn('live', self::ABOUT_ID));
-        // Neos 8 reads the AI workspace, which then is live content; Neos 9: it was not even created (or it is unchanged)
-        self::assertContains($this->titleIn($this->workspaceName('editor'), self::ABOUT_ID), ['About', null]);
+        // Neos 8 reads the AI workspace, which then is live content; Neos 9: the SDK refuses the call before the tool
+        // runs, so the AI workspace is not even created
+        self::assertNull($this->titleIn($this->workspaceName('editor'), self::ABOUT_ID));
     }
 
     /**

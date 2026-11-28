@@ -69,6 +69,7 @@ class ContentWriteService
     {
         self::requireParentAndNodeType(trim($parentPath), $nodeType);
         $parent = $this->nodeLocator->locate($workspaceName, $parentPath, $dimensions);
+        $this->nodeLocator->requireEditorAccessSite($parent['site']);
         return $this->doCreateContentNode($parent['site'], $workspaceName, $parent['nodeAggregateId'], $nodeType, $properties, $dimensions, trim($parentPath));
     }
 
@@ -96,6 +97,7 @@ class ContentWriteService
     {
         self::requireParentAndNodeType(trim($parentPath), $nodeType);
         $parent = $this->nodeLocator->locate($workspaceName, $parentPath, $dimensions);
+        $this->nodeLocator->requireEditorAccessSite($parent['site']);
         return $this->doCreateDocumentNode(
             $parent['site'],
             $workspaceName,
@@ -137,6 +139,7 @@ class ContentWriteService
         $source = self::parseSourceDimensions($sourceDimensions);
         // The node exists in the source dimensions, not (yet) in the target dimensions.
         $located = $this->nodeLocator->locate($workspaceName, $contextPath, $source ?? []);
+        $this->nodeLocator->requireEditorAccessSite($located['site']);
         $result = $this->doCreateNodeVariant($located['site'], $workspaceName, $located['nodeAggregateId'], $sourceDimensions, $mode, $dimensions, trim($contextPath));
         // Editor access: the result keys of Neos 8, which also names the dimensions the variant was made from (completed
         // with the defaults of the node's site, which doCreateNodeVariant() selected)
@@ -168,6 +171,7 @@ class ContentWriteService
     {
         self::requireNodeReference(trim($contextPath));
         $located = $this->nodeLocator->locate($workspaceName, $contextPath, $dimensions);
+        $this->nodeLocator->requireEditorAccessSite($located['site']);
         return $this->doDeleteNode($located['site'], $workspaceName, $located['nodeAggregateId'], $dimensions, trim($contextPath));
     }
 
@@ -195,6 +199,7 @@ class ContentWriteService
         self::requireNodeReference(trim($contextPath));
         self::requireOneTarget($insertBefore, $insertAfter, $newParentPath);
         $located = $this->nodeLocator->locate($workspaceName, $contextPath, $dimensions);
+        $this->nodeLocator->requireEditorAccessSite($located['site']);
         return $this->doMoveNode(
             $located['site'],
             $workspaceName,
@@ -230,6 +235,7 @@ class ContentWriteService
     {
         self::requireNodeAndProperty(trim($contextPath), $property);
         $located = $this->nodeLocator->locate($workspaceName, $contextPath, $dimensions);
+        $this->nodeLocator->requireEditorAccessSite($located['site']);
         return $this->doUpdateNodeProperty($located['site'], $workspaceName, $located['nodeAggregateId'], $property, $value, $dimensions, trim($contextPath));
     }
 
