@@ -338,8 +338,17 @@ class ContentRepositoryService
 
     private function dimensionSelection(): DimensionSelection
     {
+        return $this->dimensionSelectionForSite($this->getCurrentSite());
+    }
+
+    /**
+     * The dimensions and values of the content repository of a site, to parse and validate a "dimensions" argument
+     * with. Independent of the site and dimensions selected for the request.
+     */
+    public function dimensionSelectionForSite(Site $site): DimensionSelection
+    {
         $available = [];
-        foreach ($this->getContentRepository()->getContentDimensionSource()->getContentDimensionsOrderedByPriority() as $dimension) {
+        foreach ($this->contentRepositoryRegistry->get($site->getConfiguration()->contentRepositoryId)->getContentDimensionSource()->getContentDimensionsOrderedByPriority() as $dimension) {
             $values = [];
             foreach ($dimension->values as $value) {
                 $values[$value->value] = [

@@ -18,6 +18,8 @@ use Neos\Media\Domain\Repository\AssetCollectionRepository;
 use Neos\Media\Domain\Repository\AssetRepository;
 use Neos\Media\Domain\Repository\TagRepository;
 use Neos\Media\Domain\Strategy\AssetModelMappingStrategyInterface;
+use UpAssist\Neos\Mcp\Service\BridgeException;
+use UpAssist\Neos\Mcp\Service\Content\ContentReadService;
 use UpAssist\Neos\Mcp\Service\ContentRepositoryService;
 use UpAssist\Neos\Mcp\Service\DimensionConflictException;
 use UpAssist\Neos\Mcp\Service\DimensionSelection;
@@ -34,6 +36,12 @@ class McpBridgeController extends ActionController
      * @var ContentRepositoryService
      */
     protected $crService;
+
+    /**
+     * @Flow\Inject
+     * @var ContentReadService
+     */
+    protected $contentReadService;
 
     /**
      * @Flow\Inject
@@ -101,6 +109,18 @@ class McpBridgeController extends ActionController
      */
     protected $mcpWorkspaceDescription;
 
+    /**
+     * The site node name the request selected with "site", null for the default site (set by initializeAction()).
+     */
+    private ?string $requestedSite = null;
+
+    /**
+     * The dimensions the request selected with "dimensions", [] for the defaults (set by initializeAction()).
+     *
+     * @var array<string, string>
+     */
+    private array $requestedDimensions = [];
+
     // -------------------------------------------------------------------------
     // Auth
     // -------------------------------------------------------------------------
@@ -131,13 +151,15 @@ class McpBridgeController extends ActionController
         parent::initializeAction();
         $this->crService->selectSite(null);
         $this->crService->selectDimensions(null);
+        $this->requestedSite = null;
+        $this->requestedDimensions = [];
 
         if ($this->request->hasArgument('site')) {
             $site = $this->request->getArgument('site');
             if (is_string($site) && trim($site) !== '') {
                 $this->checkAuth();
                 try {
-                    $this->crService->selectSite($site);
+                    $this->requestedSite = $this->crService->selectSite($site)->getNodeName()->value;
                 } catch (\RuntimeException $e) {
                     $this->throwStatus(404, 'Not Found', json_encode(['error' => $e->getMessage()]));
                 }
@@ -149,6 +171,7 @@ class McpBridgeController extends ActionController
             $dimensions = $this->parseDimensionsArgument($this->request->getArgument('dimensions'));
             try {
                 $this->crService->selectDimensions($dimensions);
+                $this->requestedDimensions = $dimensions ?? [];
             } catch (InvalidDimensionsException $e) {
                 $this->throwStatus(400, 'Bad Request', json_encode(['error' => $e->getMessage()]));
             }
@@ -178,55 +201,14 @@ class McpBridgeController extends ActionController
     public function listSitesAction(): void
     {
         $this->checkAuth();
-        $sites = $this->crService->listSites();
-        $this->view->assign('value', ['count' => count($sites), 'sites' => $sites]);
+        $this->assignFromService(fn () => $this->contentReadService->listSites());
     }
 
     /** @Flow\SkipCsrfProtection */
     public function getSiteContextAction(): void
     {
         $this->checkAuth();
-
-        $site = $this->crService->getCurrentSite();
-        // Without content in the requested dimensions the page tree is empty; the site node id is the default one.
-        $siteNodeInDimensions = $this->crService->findSiteNode('live');
-        $siteNode = $siteNodeInDimensions ?? $this->crService->getSiteNodeInDefaultDimensions('live');
-        $nodeTypes = $this->crService->getNodeTypes('all');
-        $pages = $siteNodeInDimensions !== null
-            ? $this->crService->collectDocumentNodes($siteNode, 'live', includeProperties: false)
-            : [];
-
-        $sites = array_map(
-            static fn (array $s): array => array_intersect_key($s, array_flip(['name', 'nodeName', 'online', 'default', 'primaryDomain'])),
-            $this->crService->listSites()
-        );
-        $multiSiteHint = count($sites) > 1
-            ? sprintf(
-                ' This Neos instance has %d sites; this context is for "%s". ' .
-                'Pass "site" (a site node name from "sites") to work on another site.',
-                count($sites),
-                $site->getNodeName()->value
-            )
-            : '';
-
-        $this->view->assign('value', [
-            'apiVersion' => 2,
-            'dimensions' => $this->crService->describeDimensions(),
-            'siteName' => $site->getName(),
-            'siteNodeName' => $site->getNodeName()->value,
-            'siteNodeAggregateId' => $siteNode->aggregateId->value,
-            'sites' => $sites,
-            'mcpWorkspace' => $this->mcpWorkspaceName,
-            'nodeTypes' => $nodeTypes,
-            'pages' => $pages,
-            'workflowInstructions' => sprintf(
-                'Always write content changes to the "%s" workspace. ' .
-                'Use neos_list_pending_changes to review staged changes. ' .
-                'Use neos_get_preview_url to get a preview link without logging in to Neos. ' .
-                'Only call neos_publish_changes after the user explicitly confirms they want to go live.',
-                $this->mcpWorkspaceName
-            ) . $multiSiteHint,
-        ]);
+        $this->assignFromService(fn () => $this->contentReadService->getSiteContext($this->requestedSite, $this->requestedDimensions));
     }
 
     /** @Flow\SkipCsrfProtection */
@@ -252,102 +234,35 @@ class McpBridgeController extends ActionController
     public function listPagesAction(string $workspace = 'mcp'): void
     {
         $this->checkAuth();
-        $this->requireWorkspace($workspace);
-        $siteNode = $this->crService->findSiteNode($workspace);
-        if ($siteNode === null) {
-            $this->view->assign('value', [
-                'pages' => [],
-                'hint' => 'The site has no content in these dimensions yet. Create variants top-down, starting with the site node (neos_create_node_variant).',
-            ]);
-            return;
-        }
-        $this->view->assign('value', ['pages' => $this->crService->collectDocumentNodes($siteNode, $workspace)]);
+        $this->assignFromService(fn () => $this->contentReadService->listPages($workspace, $this->requestedSite, $this->requestedDimensions));
     }
 
     /** @Flow\SkipCsrfProtection */
     public function getPageContentAction(string $nodeAggregateId = '', string $workspace = 'mcp'): void
     {
         $this->checkAuth();
-        $this->requireWorkspace($workspace);
-        if ($nodeAggregateId === '') {
-            $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'nodeAggregateId is required']));
-        }
-
-        $pageNode = $this->crService->findNodeById($nodeAggregateId, $workspace);
-        if ($pageNode === null) {
-            $this->throwStatus(404, 'Not Found', json_encode(['error' => 'Node not found: ' . $nodeAggregateId]));
-        }
-
-        $subgraph = $this->crService->getSubgraph($workspace);
-
-        // Collect all ContentCollections recursively (including nested ones, e.g. Columns → Column)
-        $contentCollections = $this->crService->collectContentCollections($pageNode, $workspace);
-
-        // Collect all content nodes (flat list of everything on the page)
-        $contentNodes = [];
-        foreach ($this->crService->collectContentNodes($pageNode, $workspace) as $node) {
-            $contentNodes[] = $node;
-        }
-
-        $this->view->assign('value', [
-            'page' => array_merge($this->crService->serializeNode($pageNode, $subgraph), [
-                'title' => $pageNode->getProperty('title') ?? $pageNode->name?->value ?? '',
-                'properties' => $this->crService->serializeNodeProperties($pageNode),
-                'references' => $this->crService->serializeNodeReferences($pageNode, $workspace),
-            ]),
-            'contentCollections' => $contentCollections,
-            'contentNodes' => $contentNodes,
-        ]);
+        $this->assignFromService(fn () => $this->contentReadService->getPageContentInSite($this->requestedSite, $workspace, $nodeAggregateId, $this->requestedDimensions));
     }
 
     /** @Flow\SkipCsrfProtection */
     public function getDocumentPropertiesAction(string $nodeAggregateId = '', string $workspace = 'mcp'): void
     {
         $this->checkAuth();
-        $this->requireWorkspace($workspace);
-        if ($nodeAggregateId === '') {
-            $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'nodeAggregateId is required']));
-        }
-
-        $node = $this->crService->findNodeById($nodeAggregateId, $workspace);
-        if ($node === null) {
-            $this->throwStatus(404, 'Not Found', json_encode(['error' => 'Node not found: ' . $nodeAggregateId]));
-        }
-
-        $subgraph = $this->crService->getSubgraph($workspace);
-        $this->view->assign('value', array_merge($this->crService->serializeNode($node, $subgraph), [
-            'title' => $node->getProperty('title') ?? $node->name?->value ?? '',
-            'hidden' => $this->crService->isNodeHidden($node),
-            'properties' => $this->crService->serializeNodeProperties($node),
-            'references' => $this->crService->serializeNodeReferences($node, $workspace),
-        ]));
+        $this->assignFromService(fn () => $this->contentReadService->getDocumentPropertiesInSite($this->requestedSite, $workspace, $nodeAggregateId, $this->requestedDimensions));
     }
 
     /** @Flow\SkipCsrfProtection */
     public function listNodeTypesAction(string $filter = 'content'): void
     {
         $this->checkAuth();
-        $this->view->assign('value', ['nodeTypes' => $this->crService->getNodeTypes($filter)]);
+        $this->assignFromService(fn () => $this->contentReadService->listNodeTypesInSite($filter, $this->requestedSite));
     }
 
     /** @Flow\SkipCsrfProtection */
     public function listPendingChangesAction(string $workspace = 'mcp'): void
     {
         $this->checkAuth();
-        if (!$this->crService->workspaceExists($workspace)) {
-            $this->view->assign('value', ['pendingChanges' => [], 'workspace' => $workspace, 'count' => 0]);
-            return;
-        }
-
-        $site = $this->crService->hasSelectedSite() ? $this->crService->getCurrentSite() : null;
-        $changes = $this->crService->getPendingChanges($workspace, $site);
-        $this->view->assign('value', [
-            'workspace' => $workspace,
-            'site' => $site?->getNodeName()->value,
-            'dimensions' => $this->crService->hasRequestedDimensions() ? $this->crService->getDefaultDimensionSpacePoint()->coordinates : null,
-            'count' => count($changes),
-            'pendingChanges' => $changes,
-        ]);
+        $this->assignFromService(fn () => $this->contentReadService->listPendingChanges($workspace, $this->requestedSite, $this->requestedDimensions));
     }
 
     /** @Flow\SkipCsrfProtection */
@@ -992,6 +907,26 @@ class McpBridgeController extends ActionController
             'tags' => $tags,
             'collections' => $collections,
         ];
+    }
+
+    /**
+     * Assigns the result of a content service operation; a BridgeException becomes the error response of the bridge
+     * (its status, status text and {"error": message, ...details}).
+     *
+     * @param callable(): array<mixed> $operation
+     */
+    private function assignFromService(callable $operation): void
+    {
+        try {
+            $result = $operation();
+        } catch (BridgeException $e) {
+            $this->throwStatus(
+                $e->getStatusCode(),
+                $e->getStatusText(),
+                json_encode(array_merge(['error' => $e->getMessage()], $e->getDetails()))
+            );
+        }
+        $this->view->assign('value', $result);
     }
 
     private function requireWorkspace(string $workspaceName): void
