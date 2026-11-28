@@ -30,6 +30,7 @@ use Neos\Party\Domain\Service\PartyService;
 use Neos\Utility\ObjectAccess;
 use Psr\Log\AbstractLogger;
 use UpAssist\Neos\Mcp\Domain\Model\AiWorkspaceRecord;
+use UpAssist\Neos\Mcp\Service\AiWorkspaceRecords;
 use UpAssist\Neos\Mcp\Service\AiWorkspaceService;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 use UpAssist\Neos\Mcp\Tests\Functional\Support\ContentRepositoryTestCase;
@@ -148,14 +149,14 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
         $this->workspaceService->deleteWorkspace($this->contentRepositoryId(), WorkspaceName::fromString($name));
         self::assertNull($this->contentRepository()->findWorkspaceByName(WorkspaceName::fromString($name)));
 
-        self::assertSame([[self::CONTENT_REPOSITORY_ID, $name, $user->getId()->value]], $this->records());
-        $this->setRecordCreatedAt($name, '2020-01-01 00:00:00');
+        // The record goes with the workspace (catch-up hook), so it can never vouch for a later workspace of that name.
+        self::assertSame([], $this->records());
 
         $this->authenticateAs('editor');
         self::assertSame($name, $this->service->ensureNameFor($user));
 
+        // A fresh record for the new workspace.
         self::assertSame([[self::CONTENT_REPOSITORY_ID, $name, $user->getId()->value]], $this->records());
-        self::assertGreaterThan(new \DateTimeImmutable('2021-01-01'), $this->recordFor($name)?->getCreatedAt());
         self::assertSame('live', $this->contentRepository()->findWorkspaceByName(WorkspaceName::fromString($name))?->baseWorkspaceName?->value);
         self::assertSame([['USER', $user->getId()->value, 'MANAGER']], $this->assignments($name));
         self::assertSame("AI \u{2013} Editor Tester", $this->workspaceService->getWorkspaceMetadata($this->contentRepositoryId(), WorkspaceName::fromString($name))->title->value);
@@ -363,6 +364,145 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
     }
 
     /**
+     * The 9.2 squat after a deletion: the victim's AI workspace is deleted (here by the victim, who is MANAGER, as the
+     * 409 guidance suggests), and before the victim's next call another editor creates the same name in the perfect
+     * shape, with a workspace of their own on top. Without a record of its own it is never adopted.
+     *
+     * @test
+     */
+    public function testSquatAfterDeletionIsNotAdopted(): void
+    {
+        $victim = $this->user('editor');
+        $attacker = $this->user('other');
+        $this->authenticateAs('editor');
+        $name = WorkspaceName::fromString($this->service->ensureNameFor($victim));
+        $this->workspaceService->deleteWorkspace($this->contentRepositoryId(), $name);
+        self::assertSame([], $this->records());
+
+        $this->authenticateAs('other');
+        $this->workspaceService->createSharedWorkspace($this->contentRepositoryId(), $name, WorkspaceTitle::fromString($this->service->workspaceTitleFor($victim)), WorkspaceDescription::fromString(''), WorkspaceName::forLive(), WorkspaceRoleAssignments::create(
+            WorkspaceRoleAssignment::createForUser($victim->getId(), WorkspaceRole::MANAGER),
+            WorkspaceRoleAssignment::createForUser($attacker->getId(), WorkspaceRole::MANAGER),
+        ));
+        $this->workspaceService->createSharedWorkspace($this->contentRepositoryId(), WorkspaceName::fromString('attacker-on-top'), WorkspaceTitle::fromString('x'), WorkspaceDescription::fromString(''), $name, WorkspaceRoleAssignments::createForPrivateWorkspace($attacker->getId()));
+        $this->workspaceService->unassignWorkspaceRole($this->contentRepositoryId(), $name, \Neos\Neos\Domain\Model\WorkspaceRoleSubject::createForUser($attacker->getId()));
+        self::assertSame([['USER', $victim->getId()->value, 'MANAGER']], $this->assignments($name->value));
+        $before = $this->snapshot($name->value);
+
+        $this->assertRefused($name->value);
+
+        self::assertSame($before, $this->snapshot($name->value));
+        self::assertSame([], $this->records());
+    }
+
+    /**
+     * Any removal path removes the record: also a raw DeleteWorkspace command, which leaves Neos' metadata behind.
+     *
+     * @test
+     */
+    public function testRecordIsRemovedWithTheWorkspaceOnEveryPath(): void
+    {
+        $this->authenticateAs('editor');
+        $name = $this->service->ensureNameFor($this->user('editor'));
+        self::assertCount(1, $this->records());
+
+        $this->objectManager->get(SecurityContext::class)->withoutAuthorizationChecks(function () use ($name): void {
+            $this->contentRepository()->handle(DeleteWorkspace::create(WorkspaceName::fromString($name)));
+        });
+
+        self::assertSame([], $this->records());
+    }
+
+    /**
+     * Replaying an old WorkspaceWasRemoved (projection replay) leaves the record of a workspace created later alone.
+     *
+     * @test
+     */
+    public function testOlderRemovalDoesNotRemoveANewerRecord(): void
+    {
+        $this->authenticateAs('editor');
+        $name = WorkspaceName::fromString($this->service->ensureNameFor($this->user('editor')));
+        $records = $this->objectManager->get(AiWorkspaceRecords::class);
+
+        $records->removeAfterWorkspaceRemoval($this->contentRepositoryId(), $name, new \DateTimeImmutable('2020-01-01 00:00:00'));
+        self::assertCount(1, $this->records());
+
+        $records->removeAfterWorkspaceRemoval($this->contentRepositoryId(), $name, new \DateTimeImmutable('+1 second'));
+        self::assertSame([], $this->records());
+    }
+
+    /**
+     * Without the table (migration missing), removing a workspace still works: the hook logs, it does not throw. The
+     * AI workspace is then neither created nor adopted: 503, nothing created.
+     *
+     * @test
+     */
+    public function testMissingRecordTableBreaksNeitherDeletionNorGivesA500(): void
+    {
+        $this->authenticateAs('editor');
+        $name = $this->service->ensureNameFor($this->user('editor'));
+        $this->objectManager->get(EntityManagerInterface::class)->getConnection()->executeStatement('DROP TABLE upassist_neos_mcp_aiworkspace');
+
+        $this->authenticateAs('admin');
+        $this->workspaceService->deleteWorkspace($this->contentRepositoryId(), WorkspaceName::fromString($name));
+        self::assertNull($this->contentRepository()->findWorkspaceByName(WorkspaceName::fromString($name)));
+
+        $this->authenticateAs('editor');
+        $this->logger->records = [];
+        try {
+            $this->service->ensureNameFor($this->user('editor'));
+            self::fail('Expected a BridgeException');
+        } catch (BridgeException $exception) {
+            self::assertSame(503, $exception->getStatusCode());
+            self::assertSame('The AI workspace cannot be set up right now. Ask an administrator to run the database migrations.', $exception->getMessage());
+        }
+        self::assertNull($this->contentRepository()->findWorkspaceByName(WorkspaceName::fromString($name)));
+        self::assertSame('warning', $this->logger->records[0][0] ?? null);
+        self::assertSame($name, $this->logger->records[0][2]['workspace'] ?? null);
+    }
+
+    /**
+     * Created, but the record cannot be stored: without it the workspace would never be adopted, so say so clearly.
+     *
+     * @test
+     */
+    public function testRecordThatCannotBeStoredGivesAClearConflict(): void
+    {
+        $user = $this->user('editor');
+        $name = $this->service->workspaceNameFor($user);
+        $original = ObjectAccess::getProperty($this->service, 'records', true);
+        $failing = new class extends AiWorkspaceRecords {
+            public function add(\Neos\ContentRepository\Core\SharedModel\ContentRepository\ContentRepositoryId $contentRepositoryId, WorkspaceName $workspaceName, string $userId, \DateTimeImmutable $createdAt): void
+            {
+                throw new \RuntimeException('disk full');
+            }
+        };
+        ObjectAccess::setProperty($failing, 'entityManager', $this->objectManager->get(EntityManagerInterface::class), true);
+        ObjectAccess::setProperty($this->service, 'records', $failing, true);
+        try {
+            $this->authenticateAs('editor');
+            $this->logger->records = [];
+            try {
+                $this->service->ensureNameFor($user);
+                self::fail('Expected a BridgeException');
+            } catch (BridgeException $exception) {
+                self::assertSame(409, $exception->getStatusCode());
+                self::assertSame("Workspace '{$name}' was created, but its record could not be stored. Ask an administrator to delete the workspace '{$name}'.", $exception->getMessage());
+            }
+        } finally {
+            ObjectAccess::setProperty($this->service, 'records', $original, true);
+        }
+        self::assertNotNull($this->contentRepository()->findWorkspaceByName(WorkspaceName::fromString($name)));
+        self::assertSame([], $this->records());
+        self::assertSame('warning', $this->logger->records[0][0] ?? null);
+        self::assertStringNotContainsString('disk full', $this->logger->records[0][1]);
+        self::assertSame($name, $this->logger->records[0][2]['workspace'] ?? null);
+
+        // and from now on it is refused like any workspace without a record
+        $this->assertRefused($name);
+    }
+
+    /**
      * A stale record of another user, workspace gone: the workspace is created and the record now names this user.
      *
      * @test
@@ -377,7 +517,27 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
         self::assertSame($name, $this->service->ensureNameFor($user));
 
         self::assertSame([[self::CONTENT_REPOSITORY_ID, $name, $user->getId()->value]], $this->records());
+        self::assertGreaterThan(new \DateTimeImmutable('2021-01-01'), $this->recordFor($name)?->getCreatedAt());
         $this->assertPermissions('editor', $name, read: true, write: true, manage: true);
+    }
+
+    /**
+     * A stale record of this same user, workspace gone: it is deleted before creating, and a fresh one is written, so
+     * a record only ever vouches for a workspace created in that request.
+     *
+     * @test
+     */
+    public function testStaleRecordOfTheSameUserIsReplacedOnCreate(): void
+    {
+        $user = $this->user('editor');
+        $name = $this->service->workspaceNameFor($user);
+        $this->insertRecord($name, $user->getId()->value);
+
+        $this->authenticateAs('editor');
+        self::assertSame($name, $this->service->ensureNameFor($user));
+
+        self::assertSame([[self::CONTENT_REPOSITORY_ID, $name, $user->getId()->value]], $this->records());
+        self::assertGreaterThan(new \DateTimeImmutable('2021-01-01'), $this->recordFor($name)?->getCreatedAt());
     }
 
     /**
@@ -411,6 +571,7 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
             $this->contentRepository()->handle(DeleteWorkspace::create(WorkspaceName::fromString($name)));
         });
         self::assertNull($this->contentRepository()->findWorkspaceByName(WorkspaceName::fromString($name)));
+        self::assertSame([], $this->records());
 
         $this->authenticateAs('editor');
         $this->logger->records = [];
@@ -514,14 +675,6 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
         $entityManager = $this->objectManager->get(EntityManagerInterface::class);
         $entityManager->persist(new AiWorkspaceRecord(self::CONTENT_REPOSITORY_ID, $name, $userId, new \DateTimeImmutable('2020-01-01 00:00:00')));
         $entityManager->flush();
-    }
-
-    private function setRecordCreatedAt(string $name, string $createdAt): void
-    {
-        $this->objectManager->get(EntityManagerInterface::class)->getConnection()->executeStatement(
-            'UPDATE upassist_neos_mcp_aiworkspace SET createdat = ? WHERE workspacename = ?',
-            [$createdAt, $name]
-        );
     }
 
     /**

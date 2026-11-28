@@ -27,10 +27,15 @@ UpAssist:
 Neos:
   ContentRepositoryRegistry:
     presets:
-      default:
+      'default':
         # Lets a valid ?_mcpPreview= token read its own workspace and nothing else; see PreviewAuthProvider.
         authProvider:
           factoryObjectName: 'UpAssist\Neos\Mcp\Security\PreviewAuthProviderFactory'
+        contentGraphProjection:
+          catchUpHooks:
+            # Editor access: removes the provenance record of an AI workspace when the workspace is removed
+            'UpAssist.Neos.Mcp:AiWorkspaceRecords':
+              factoryObjectName: 'UpAssist\Neos\Mcp\CatchUpHook\AiWorkspaceRecordCatchUpHookFactory'
     contentRepositories:
       default:
         commandHooks:

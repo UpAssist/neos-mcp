@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace UpAssist\Neos\Mcp\Service;
 
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
-use Doctrine\ORM\EntityManagerInterface;
 use Neos\ContentRepository\Core\Feature\WorkspaceCreation\Exception\WorkspaceAlreadyExists;
 use Neos\ContentRepository\Core\SharedModel\ContentRepository\ContentRepositoryId;
 use Neos\ContentRepository\Core\SharedModel\Workspace\WorkspaceName;
@@ -20,7 +19,6 @@ use Neos\Neos\Domain\Model\WorkspaceRoleAssignments;
 use Neos\Neos\Domain\Model\WorkspaceTitle;
 use Neos\Neos\Domain\Service\WorkspaceService;
 use Psr\Log\LoggerInterface;
-use UpAssist\Neos\Mcp\Domain\Model\AiWorkspaceRecord;
 
 /**
  * The private AI workspace of a user (Editor access): all changes the AI makes for an editor go here, separate from
@@ -61,9 +59,9 @@ class AiWorkspaceService
 
     /**
      * @Flow\Inject
-     * @var EntityManagerInterface
+     * @var AiWorkspaceRecords
      */
-    protected $entityManager;
+    protected $records;
 
     /**
      * @Flow\Inject(name="Neos.Flow:SystemLogger", lazy=false)
@@ -94,9 +92,11 @@ class AiWorkspaceService
      * to call repeatedly. The workspace lives in the content repository of the current site (ContentRepositoryService).
      *
      * An existing workspace of that name is used only when both hold:
-     * - provenance: an AiWorkspaceRecord says this package created it for this user (written right after creating it),
-     *   so a workspace an editor set up by hand with the same name, title and roles (possible on Neos 9.2) is never
-     *   adopted;
+     * - provenance: a record (AiWorkspaceRecords) says this package created it for this user. The record is written
+     *   right after creating the workspace and removed together with it (AiWorkspaceRecordCatchUpHook, on every
+     *   removal path), and a stale one is dropped before creating, so it only ever vouches for the workspace created
+     *   in that request. A workspace an editor set up by hand with the same name, title and roles (possible on Neos
+     *   9.2, also right after the AI workspace was deleted) is never adopted;
      * - shape: base live, shared, no owner, and exactly one role assignment: MANAGER for this user.
      * Otherwise it is never adopted or changed: 409, and a warning in the system log (possible squatting). That
      * includes roles added later, by the owner (who is MANAGER) or by an administrator: remove them, or delete the
@@ -110,7 +110,15 @@ class AiWorkspaceService
         $contentRepositoryId = $this->contentRepositoryService->getContentRepositoryId();
         $contentRepository = $this->contentRepositoryService->getContentRepository();
 
+        $raceLost = false;
         if ($contentRepository->findWorkspaceByName($name) === null) {
+            // A record only ever vouches for a workspace created in this request: drop one left from an earlier
+            // workspace of that name (normally the catch-up hook already removed it together with that workspace).
+            try {
+                $this->records->remove($contentRepositoryId, $name);
+            } catch (\Doctrine\DBAL\Exception $exception) {
+                throw $this->recordsUnavailable($name, $user, $exception);
+            }
             if ($contentRepository->findWorkspaceByName(WorkspaceName::forLive()) === null) {
                 throw new BridgeException(409, "The 'live' workspace does not exist.", [], 'Conflict');
             }
@@ -128,6 +136,7 @@ class AiWorkspaceService
                 $created = true;
             } catch (WorkspaceAlreadyExists) {
                 // created at the same moment by another request: check it like any existing workspace
+                $raceLost = true;
             } catch (UniqueConstraintViolationException|\RuntimeException $exception) {
                 // The content repository workspace was created, but Neos' metadata or roles of an earlier workspace of
                 // that name were left behind (deleted without Neos' WorkspaceService). Neos wraps the DBAL exception
@@ -139,17 +148,37 @@ class AiWorkspaceService
                 throw $this->notOurs($name);
             }
             if ($created) {
-                $this->recordCreation($contentRepositoryId, $name, $user);
+                try {
+                    $this->records->add($contentRepositoryId, $name, $user->getId()->value, new \DateTimeImmutable());
+                } catch (\Throwable $exception) {
+                    $this->logger->warning(sprintf('AI workspace "%s" for user "%s" was created but its record could not be stored; ask an administrator to delete "%s".', $name->value, $user->getId()->value, $name->value), ['workspace' => $name->value, 'userId' => $user->getId()->value, 'exception' => $exception::class]);
+                    throw new BridgeException(409, "Workspace '{$name->value}' was created, but its record could not be stored. Ask an administrator to delete the workspace '{$name->value}'.", [], 'Conflict');
+                }
                 return $name->value;
             }
         }
 
         $refusal = $this->refusalReason($contentRepositoryId, $name, $user);
+        if ($refusal !== null && $raceLost) {
+            // the request that created it writes its record right after creating: look once more
+            usleep(200000);
+            $refusal = $this->refusalReason($contentRepositoryId, $name, $user);
+        }
         if ($refusal !== null) {
             $this->logger->warning(sprintf('Refused to use workspace "%s" as the AI workspace of user "%s" (possible squatting): %s.', $name->value, $user->getId()->value, $refusal), ['workspace' => $name->value, 'userId' => $user->getId()->value]);
             throw $this->notOurs($name);
         }
         return $name->value;
+    }
+
+    /**
+     * The records table cannot be read or written (for instance the migration has not run): nothing is created or
+     * adopted.
+     */
+    private function recordsUnavailable(WorkspaceName $name, User $user, \Throwable $exception): BridgeException
+    {
+        $this->logger->warning(sprintf('AI workspace "%s" for user "%s": the AI workspace records (table upassist_neos_mcp_aiworkspace) are not available; run the database migrations.', $name->value, $user->getId()->value), ['workspace' => $name->value, 'userId' => $user->getId()->value, 'exception' => $exception::class]);
+        return new BridgeException(503, 'The AI workspace cannot be set up right now. Ask an administrator to run the database migrations.', [], 'Service Unavailable');
     }
 
     private function notOurs(WorkspaceName $name): BridgeException
@@ -162,11 +191,15 @@ class AiWorkspaceService
      */
     private function refusalReason(ContentRepositoryId $contentRepositoryId, WorkspaceName $name, User $user): ?string
     {
-        $record = $this->findRecord($contentRepositoryId, $name);
-        if ($record === null) {
+        try {
+            $recordedUserId = $this->records->findUserId($contentRepositoryId, $name);
+        } catch (\Doctrine\DBAL\Exception $exception) {
+            throw $this->recordsUnavailable($name, $user, $exception);
+        }
+        if ($recordedUserId === null) {
             return 'it was not created by Editor access';
         }
-        if ($record->getUserId() !== $user->getId()->value) {
+        if ($recordedUserId !== $user->getId()->value) {
             return 'it was created by Editor access for another user';
         }
 
@@ -180,31 +213,5 @@ class AiWorkspaceService
             && count($assignments) === 1
             && $assignments->contains(WorkspaceRoleAssignment::createForUser($user->getId(), WorkspaceRole::MANAGER));
         return $isOurs ? null : 'its base, classification, owner or roles differ from an AI workspace';
-    }
-
-    /**
-     * Right after creating the workspace (same request): a new record, or the one of an earlier, deleted workspace of
-     * that name refreshed.
-     */
-    private function recordCreation(ContentRepositoryId $contentRepositoryId, WorkspaceName $name, User $user): void
-    {
-        $now = new \DateTimeImmutable();
-        $record = $this->findRecord($contentRepositoryId, $name);
-        if ($record === null) {
-            $record = new AiWorkspaceRecord($contentRepositoryId->value, $name->value, $user->getId()->value, $now);
-        } else {
-            $record->refresh($user->getId()->value, $now);
-        }
-        // Flow entities use explicit change tracking: a changed entity must be persisted again to be flushed.
-        $this->entityManager->persist($record);
-        $this->entityManager->flush();
-    }
-
-    private function findRecord(ContentRepositoryId $contentRepositoryId, WorkspaceName $name): ?AiWorkspaceRecord
-    {
-        return $this->entityManager->getRepository(AiWorkspaceRecord::class)->findOneBy([
-            'contentRepositoryId' => $contentRepositoryId->value,
-            'workspaceName' => $name->value,
-        ]);
     }
 }

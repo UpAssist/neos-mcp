@@ -10,7 +10,8 @@ use Neos\Flow\Annotations as Flow;
 /**
  * Provenance of an AI workspace (Editor access, Neos 9): this package created the workspace `workspaceName` in
  * content repository `contentRepositoryId` for the Neos user `userId`. Written only by AiWorkspaceService::ensureNameFor()
- * right after it created the workspace. A workspace of that name without this record (for instance one an editor
+ * right after it created the workspace, removed together with the workspace (AiWorkspaceRecordCatchUpHook). Read and
+ * written with DBAL by AiWorkspaceRecords; this class maps the table. A workspace of that name without this record (for instance one an editor
  * created by hand with the same name, title and roles) is never adopted.
  *
  * @Flow\Entity
@@ -50,15 +51,6 @@ class AiWorkspaceRecord
     {
         $this->contentRepositoryId = $contentRepositoryId;
         $this->workspaceName = $workspaceName;
-        $this->userId = $userId;
-        $this->createdAt = $createdAt;
-    }
-
-    /**
-     * The workspace was created again (after it had been deleted), for this user.
-     */
-    public function refresh(string $userId, \DateTimeImmutable $createdAt): void
-    {
         $this->userId = $userId;
         $this->createdAt = $createdAt;
     }
