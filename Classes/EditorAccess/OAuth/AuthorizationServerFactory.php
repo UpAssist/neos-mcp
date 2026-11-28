@@ -90,7 +90,8 @@ class AuthorizationServerFactory
             $this->accessTokenRepository,
             $this->scopeRepository,
             $this->keyProvider->privateKey(),
-            $this->encryptionKey()
+            $this->encryptionKey(),
+            new ScopedBearerTokenResponse()
         );
         $server->revokeRefreshTokens(true);
 

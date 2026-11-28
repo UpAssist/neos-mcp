@@ -10,10 +10,12 @@ use Neos\Flow\I18n\Locale;
 use Neos\Flow\I18n\Translator;
 use Neos\Flow\Security\Policy\Role;
 use UpAssist\Neos\Mcp\Service\AiWorkspaceService;
+use UpAssist\Neos\Mcp\Service\Content\PublishService;
 
 /**
  * The `instructions` the MCP server sends with `initialize`: Editor access, for whom (name and roles), the AI workspace
- * the changes go to, how the editor reviews them, and that publishing only happens on explicit request.
+ * the changes go to, how the editor reviews them, and that publishing only happens on explicit request. Where the AI
+ * workspace can be synchronised (PublishService::supportsSync(), Neos 9) also when to call neos_sync_workspace.
  *
  * Language: the Neos backend interface language of the user (as on the consent screen), else Neos' default interface
  * language. Dutch for "nl", English (the XLIFF source) for any other language.
@@ -35,6 +37,12 @@ class Instructions
     protected $aiWorkspaceService;
 
     /**
+     * @Flow\Inject
+     * @var PublishService
+     */
+    protected $publishService;
+
+    /**
      * @Flow\InjectConfiguration(path="userInterface.defaultLanguage", package="Neos.Neos")
      * @var string|null
      */
@@ -48,7 +56,8 @@ class Instructions
             return $label !== '' ? $label : $role->getIdentifier();
         }, array_values($context->account->getRoles()));
 
-        return $this->translator->translateById(
+        $locale = $this->locale($context);
+        $instructions = $this->translator->translateById(
             'mcp.instructions',
             [
                 $name !== '' ? $name : $context->account->getAccountIdentifier(),
@@ -57,10 +66,14 @@ class Instructions
                 $this->aiWorkspaceService->workspaceTitleFor($context->user),
             ],
             null,
-            $this->locale($context),
+            $locale,
             'EditorAccess',
             'UpAssist.Neos.Mcp'
         ) ?? '';
+        if ($this->publishService->supportsSync()) {
+            $instructions .= ' ' . ($this->translator->translateById('mcp.instructions.sync', [], null, $locale, 'EditorAccess', 'UpAssist.Neos.Mcp') ?? '');
+        }
+        return $instructions;
     }
 
     private function locale(EditorContext $context): Locale

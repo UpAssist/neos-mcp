@@ -259,7 +259,7 @@ class OAuthController extends ActionController
 
         // Ruling "authenticated without role → NoAccess": before league looks at the rest of the request.
         if ($account === null || !$this->hasEditorAccess($account)) {
-            return $this->renderNoAccess($clients->redirectUri(), $state);
+            return $this->renderNoAccess($clients->redirectUri(), $state, $clientId);
         }
 
         // From here on the redirect_uri is verified: errors go back to the client.
@@ -350,7 +350,7 @@ class OAuthController extends ActionController
         }
 
         if (!$this->hasEditorAccess($account)) {
-            return $this->renderNoAccess($clients->redirectUri(), $authorizationRequest->getState());
+            return $this->renderNoAccess($clients->redirectUri(), $authorizationRequest->getState(), $authorizationRequest->getClient()->getIdentifier());
         }
 
         if ($decision === 'deny') {
@@ -609,8 +609,13 @@ class OAuthController extends ActionController
     /**
      * @param string $redirectUri a redirect URI verified by ValidatedRedirectClientRepository
      */
-    private function renderNoAccess(string $redirectUri, ?string $state): string
+    private function renderNoAccess(string $redirectUri, ?string $state, ?string $clientId = null): string
     {
+        $accountIdentifier = $this->backendAccount()?->getAccountIdentifier();
+        $this->logInfo(sprintf(
+            'no-access page shown to account "%s": no role with Editor access',
+            is_string($accountIdentifier) ? substr((string)preg_replace('/[^\x20-\x7E]/', '', $accountIdentifier), 0, 255) : 'unknown'
+        ), $clientId);
         $this->response->setStatusCode(403);
         $this->view->setTemplatePathAndFilename(self::TEMPLATE_PATH . 'NoAccess.html');
         $this->view->assign('backUri', $this->appendQuery($redirectUri, [

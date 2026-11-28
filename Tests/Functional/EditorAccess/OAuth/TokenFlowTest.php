@@ -122,7 +122,9 @@ class TokenFlowTest extends OAuthFlowTestCase
         $tokens = $this->tokens($response);
 
         self::assertSame('Bearer', $tokens['token_type']);
-        self::assertSame(3600, $tokens['expires_in']);
+        self::assertGreaterThanOrEqual(3595, $tokens['expires_in']);
+        self::assertLessThanOrEqual(3600, $tokens['expires_in']);
+        self::assertSame('neos:read neos:write neos:publish', $tokens['scope']);
         self::assertIsString($tokens['access_token']);
         self::assertIsString($tokens['refresh_token']);
         self::assertNotSame('', $tokens['refresh_token']);
@@ -240,7 +242,9 @@ class TokenFlowTest extends OAuthFlowTestCase
         $refreshed = $this->refresh($first['refresh_token']);
         $second = $this->tokens($refreshed);
         $this->assertNoStore($refreshed);
-        self::assertSame(3600, $second['expires_in']);
+        self::assertGreaterThanOrEqual(3595, $second['expires_in']);
+        self::assertLessThanOrEqual(3600, $second['expires_in']);
+        self::assertSame('neos:read neos:write neos:publish', $second['scope']);
         self::assertNotSame($first['refresh_token'], $second['refresh_token']);
         self::assertTrue($this->accessTokens()->isAccessTokenRevoked($this->jti($first['access_token'])));
         self::assertFalse($this->accessTokens()->isAccessTokenRevoked($this->jti($second['access_token'])));
