@@ -46,7 +46,7 @@ abstract class AbstractTool implements ToolHandlerInterface
      * Fixed Editor-access sentences appended to the client's descriptions (spec §5.3).
      */
     public const READS_AI_WORKSPACE = 'Editor access: reads your own private AI workspace (live content plus the changes made there); there is no "workspace" argument.';
-    public const WRITES_AI_WORKSPACE = 'Editor access: writes to your own private AI workspace, never to the shared mcp workspace, your personal workspace or live; there is no "workspace" argument. The editor reviews the changes in the Neos backend under Management → Workspaces → "AI – <name>" → Review, where each change can be published or discarded; the editor should not select the AI workspace as their own target workspace (their own publishes would then go into it).';
+    public const WRITES_AI_WORKSPACE = 'Editor access: writes to your own private AI workspace, never to the shared mcp workspace, your personal workspace or live; there is no "workspace" argument. The editor reviews the changes in the Neos backend under Management → Workspaces, at "AI – <name>" (open its review), where each change can be published or discarded; the editor should not select the AI workspace as their own target workspace (their own publishes would then go into it).';
 
     /**
      * @Flow\Inject

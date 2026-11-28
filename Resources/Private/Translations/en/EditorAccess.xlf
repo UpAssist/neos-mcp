@@ -39,7 +39,7 @@
                 <source>The AI assistant cannot be connected right now because Editor access is not set up correctly on this site. Ask your administrator to run ./flow mcp:checkEditorAccess.</source>
             </trans-unit>
             <trans-unit id="mcp.instructions" xml:space="preserve">
-                <source>This is Editor access to Neos for {0} (roles: {1}). Changes go to the AI workspace '{2}'. The editor reviews them in the Neos backend under Management → Workspaces → &quot;{3}&quot; → Review, where each change can be published or discarded. The editor should not select the AI workspace as their own target workspace: their own publishes would then go into it. Only publish when the user explicitly asks for it.</source>
+                <source>This is Editor access to Neos for {0} (roles: {1}). Changes go to the AI workspace '{2}'. The editor reviews them in the Neos backend under Management → Workspaces, at &quot;{3}&quot; (open its review), where each change can be published or discarded. The editor should not select the AI workspace as their own target workspace: their own publishes would then go into it. Only publish when the user explicitly asks for it.</source>
             </trans-unit>
             <trans-unit id="mcp.instructions.sync" xml:space="preserve">
                 <source>If publishing fails because the AI workspace conflicts with changes published to live in the meantime, call neos_sync_workspace: it lists the conflicting nodes. Force it only when the user explicitly asks for it, after naming the changes that will be lost.</source>
@@ -57,7 +57,7 @@
                 <source>Connect Claude to Neos with your own account. Claude can then read content, make changes in your own AI workspace and publish when you ask for it. Use the connector URL below.</source>
             </trans-unit>
             <trans-unit id="module.review" xml:space="preserve">
-                <source>You review the AI changes under Management → Workspaces → &quot;{0}&quot; → Review, where you can publish or discard each change. Do not select the AI workspace as your own target workspace in the content module: your own publishes would then go into it.</source>
+                <source>You review the AI changes under Management → Workspaces, at &quot;{0}&quot; (open its review), where you can publish or discard each change. Do not select the AI workspace as your own target workspace in the content module: your own publishes would then go into it.</source>
             </trans-unit>
             <trans-unit id="module.disabled" xml:space="preserve">
                 <source>Editor access is not enabled on this site. Ask your administrator to enable it.</source>

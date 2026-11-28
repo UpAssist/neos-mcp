@@ -407,8 +407,8 @@ class ToolBehaviourTest extends McpTestCase
         $workspace = $this->workspaceName('editor');
         self::assertSame($workspace, $data['mcpWorkspace']);
         self::assertStringContainsString('"' . $workspace . '"', $data['workflowInstructions']);
-        self::assertStringContainsString('Management → Workspaces → "AI – ', $data['workflowInstructions']);
-        self::assertStringContainsString('→ Review', $data['workflowInstructions']);
+        self::assertStringContainsString('Management → Workspaces, at "AI – ', $data['workflowInstructions']);
+        self::assertStringContainsString('(open its review)', $data['workflowInstructions']);
         self::assertStringContainsString('not to select the AI workspace as their own target workspace', $data['workflowInstructions']);
         self::assertStringContainsString('explicitly', $data['workflowInstructions']);
         self::assertStringNotContainsString('neos_get_preview_url', $data['workflowInstructions']);

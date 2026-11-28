@@ -143,7 +143,7 @@ class AiAssistantModuleTest extends OAuthFlowTestCase
         self::assertStringContainsString('Owner', $html);
         self::assertStringContainsString('AI-assistent', $html);
         // where the editor reviews the AI changes (Neos 8: the Workspaces module, not switching workspaces)
-        self::assertStringContainsString('Beheer → Werkruimten (Workspaces) → &quot;AI – Eva Editor&quot; → Herziening (Review)', $html);
+        self::assertStringContainsString('Beheer → Werkruimten (Workspaces), bij &quot;AI – Eva Editor&quot; (open de beoordeling)', $html);
         self::assertStringContainsString('niet als je eigen doel-workspace', $html);
         // client name from the cached metadata document, escaped
         self::assertStringContainsString('Claude &lt;i&gt;Desktop&lt;/i&gt;', $html);

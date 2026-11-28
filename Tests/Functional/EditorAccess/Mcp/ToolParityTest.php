@@ -25,7 +25,7 @@ class ToolParityTest extends McpTestCase
     private const ENTITY_CRUD = ['neos_entity_discover', 'neos_entity_list', 'neos_entity_show', 'neos_entity_create', 'neos_entity_update', 'neos_entity_delete', 'neos_entity_action'];
 
     private const READS = 'Editor access: reads your own private AI workspace (live content plus the changes made there); there is no "workspace" argument.';
-    private const WRITES = 'Editor access: writes to your own private AI workspace, never to the shared mcp workspace, your personal workspace or live; there is no "workspace" argument. The editor reviews the changes in the Neos backend under Management → Workspaces → "AI – <name>" → Review, where each change can be published or discarded; the editor should not select the AI workspace as their own target workspace (their own publishes would then go into it).';
+    private const WRITES = 'Editor access: writes to your own private AI workspace, never to the shared mcp workspace, your personal workspace or live; there is no "workspace" argument. The editor reviews the changes in the Neos backend under Management → Workspaces, at "AI – <name>" (open its review), where each change can be published or discarded; the editor should not select the AI workspace as their own target workspace (their own publishes would then go into it).';
 
     private const ADDITIONS = [
         'neos_get_site_context' => 'Editor access: "mcpWorkspace" and "workflowInstructions" name your own private AI workspace.',
