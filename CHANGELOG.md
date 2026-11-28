@@ -6,9 +6,34 @@ All notable changes to this project will be documented in this file. See [standa
 
 Not tagged yet: 2.6.0 ships together with 1.4.0 (Neos 8).
 
+### Features
+
+* **Editor access**: editors connect Claude (claude.ai, Claude Desktop, Claude Code) to Neos with their own account, through the remote MCP endpoint `/neos/mcp/server` (OAuth 2.1 with PKCE, Neos login and consent). The assistant acts with the roles of that user, in a private AI workspace `mcp-<hash>` per user; nothing is published unless the editor asks for it. Off by default (`UpAssist.Neos.Mcp.editorAccess.enabled: false`); Developer access (REST API, `NEOS_MCP_BRIDGE_TOKEN`, the stdio client) is unchanged.
+* role `UpAssist.Neos.Mcp:EditorAccess` and backend module "AI-assistent" (Beheer) with the connector URL, instructions, own connections and revoke; administrators see and revoke all connections
+* `./flow mcp:generateKeys` generates the OAuth keys, `./flow mcp:checkEditorAccess --url=<base>` checks the server setup (header, metadata, port, challenge)
+* new requirements: `mcp/sdk` `0.10.*`, `league/oauth2-server` `^8.5` (PHP stays `^8.2`); run `./flow doctrine:migrate` (OAuth token tables and the AI workspace records)
+* CI job "Editor access parity": the shared files of Editor access must be identical on `main` and `1.x`
+
+Neos 9 only:
+
+* `neos_sync_workspace` (scope `neos:write`) rebases the AI workspace onto `live`; without `force` a conflict changes nothing and lists the conflicting nodes
+* the AI workspace is a shared workspace with one role assignment, *Manager* for the user; Editor access records every AI workspace it creates (table `upassist_neos_mcp_aiworkspace`, bound to its `WorkspaceWasCreated` event) and never adopts a workspace of that name that it did not create for this user (`409`, warning in the system log); a missing or incomplete records table answers `503` ("run the database migrations")
+* a catch-up hook on the content graph projection removes the record together with the workspace (content repositories with preset `default`)
+* `mcp:checkEditorAccess` also checks the table `upassist_neos_mcp_aiworkspace`
+* the editor reviews the AI changes under Management → Workspaces (the review button is *Controleer* in the Neos 9 Dutch UI)
+
 ### Changes that can affect existing sites
 
 * The `nodeMutated` signal moved from `McpBridgeController::nodeMutated` to `ContentWriteService::nodeMutated` (same arguments): every write, through the REST API or Editor access, now goes through `ContentWriteService`. A site that connects its own slot to the old signal must connect it to `UpAssist\Neos\Mcp\Service\Content\ContentWriteService`, `nodeMutated` instead.
+* `composer.json` now requires `ext-curl` and `ext-openssl`.
+
+### Known limitations
+
+* Flow's session lock is a file lock on one machine: with several web servers the consent step needs sticky sessions or a shared session/lock backend.
+* The `invalid_grant` mapping depends on the hint strings of `league/oauth2-server`; re-run `TokenFlowTest` after upgrading it.
+* Editor access works only on the sites of the default site's content repository; the catch-up hook that removes AI workspace records is registered for the preset `default` only (a content repository with another preset keeps stale records, which are never used: the record is bound to the creation event).
+* The functional tests need a MySQL/MariaDB test database (the Neos 9 content repository does not run on SQLite). The full suite ran on Neos 9.2 (MariaDB 11.6). On Neos 9.0 and 9.1 the unit tests, `./flow doctrine:migrate`, `./flow doctrine:validate` and `./flow mcp:checkEditorAccess` ran; the functional tests have not run there.
+* The MySQL migrations were applied with `./flow doctrine:migrate` on the Neos 9.0, 9.1 and 9.2 dev installs (MariaDB 11.6). The PostgreSQL migrations are hand-written and have not been run, so neither has the savepoint path of the catch-up hook on PostgreSQL.
 
 ### [2.5.2](https://github.com/UpAssist/neos-mcp/compare/2.5.1...2.5.2) (2026-11-30)
 

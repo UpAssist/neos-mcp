@@ -4,7 +4,20 @@
 
 This package adds an HTTP bridge to your Neos CMS installation that AI tools like Claude Code and Cursor can connect to via the [Model Context Protocol (MCP)](https://modelcontextprotocol.io). The AI can read pages, create and edit content, manage assets, and generate preview links. All changes are staged in a separate workspace so an editor can review before publishing.
 
-## How it works
+## Which access do you need?
+
+| | **Developer access** | **Editor access** |
+|---|---|---|
+| For whom | Developers, automation | Editors |
+| Connects via | stdio client [`@upassist/neos-mcp`](https://github.com/UpAssist/neos-mcp-client) to the REST API `/neos/mcp/*` | Remote MCP endpoint `/neos/mcp/server` (Streamable HTTP) |
+| Login | Instance token `NEOS_MCP_BRIDGE_TOKEN` | OAuth 2.1 with the editor's own Neos account |
+| Permissions | Configured role (Administrator by default) | The roles of that user |
+| Workspace | Shared `mcp` workspace | AI workspace `mcp-<hash>` per user, only that user has a role on it |
+| Turn on | Set the token | `editorAccess.enabled: true` and grant a role |
+
+Developer access is what the rest of this README describes up to [Editor access](#editor-access). Editor access is off by default and does not change Developer access.
+
+## How it works (Developer access)
 
 ```
 AI Assistant (Claude Code, Cursor, etc.)
@@ -87,12 +100,14 @@ The AI will call `neos_get_site_context` and show you the site structure. From t
 
 ## Version compatibility
 
-| Package version | Branch | Neos CMS | Flow | PHP | Tested on |
-| --------------- | ------ | -------- | ---- | --- | --------- |
-| `^2.0` | `main` | `^9.0` | `^9.0` | 8.2+ | Neos 9.0, 9.1, 9.2 |
-| `^1.3` | `1.x` | `^8.3` | `^8.3` | 8.1+ | Neos 8.3, 8.4 |
+| Package version | Branch | Neos CMS | Flow | PHP | Editor access | Tested on |
+| --------------- | ------ | -------- | ---- | --- | ------------- | --------- |
+| `^2.0` | `main` | `^9.0` | `^9.0` | 8.2+ | 2.6+ | Neos 9.0, 9.1, 9.2 |
+| `^1.3` | `1.x` | `^8.3` | `^8.3` | 8.2+ | 1.4+ | Neos 8.3, 8.4 |
 
-The Neos 8 line (`1.x`, formerly the `neos-8` branch) gets bug fixes; new features land on `main` first. The MCP server ([`@upassist/neos-mcp`](https://github.com/UpAssist/neos-mcp-client), 2.x) works with both lines and needs Node.js 18+.
+Editor access on Neos 9: the full test suite runs on Neos 9.2. On 9.0 and 9.1 the unit tests, the migrations and `mcp:checkEditorAccess` were run; the functional tests (they need a MySQL test database, see [Testing](#testing)) have not run there yet.
+
+The Neos 8 line (`1.x`, formerly the `neos-8` branch) gets bug fixes; new features land on `main` first (Editor access is developed for both lines at the same time). The MCP server ([`@upassist/neos-mcp`](https://github.com/UpAssist/neos-mcp-client), 2.x) works with both lines and needs Node.js 18+.
 
 ## Requirements
 
@@ -533,6 +548,136 @@ All at `/neos/mcp/entity/`, using Bearer token auth:
 
 </details>
 
+## Editor access
+
+Editor access lets editors connect Claude (claude.ai, Claude Desktop, Claude Code) to Neos with their own account. Claude talks to the remote MCP endpoint `/neos/mcp/server`; the editor logs in with the normal Neos login and gives consent once. Claude then acts with the roles of that user, so Neos node privileges apply: what the editor may not edit in Neos, the assistant may not edit either. Available from 1.4 (Neos 8) and 2.6 (Neos 9).
+
+It needs the MCP SDK (`mcp/sdk`) and `league/oauth2-server`, which `composer require` installs together with the package. After an update run `./flow doctrine:migrate` (the OAuth tokens and the AI workspace records are stored in tables prefixed `upassist_neos_mcp_`).
+
+### 1. Generate the keys
+
+```bash
+./flow mcp:generateKeys [--path=<directory>] [--force]
+```
+
+This writes `private.key` (mode `0600`) and `public.key` (mode `0644`) to `Data/Persistent/UpAssist.Neos.Mcp/` (or `--path`) and prints the `.env` lines, including a fresh encryption key. Existing files are never overwritten without `--force`, which invalidates every token issued with the old keys.
+
+```env
+NEOS_MCP_OAUTH_PRIVATE_KEY=/path/to/private.key
+NEOS_MCP_OAUTH_PUBLIC_KEY=/path/to/public.key
+NEOS_MCP_OAUTH_ENCRYPTION_KEY=...
+```
+
+A private key **file** must be readable by its owner only (`0600`); `0640` and `0644` are rejected. If the web server user is not the owner (PHP-FPM user differs from the deploy user), put the PEM itself in the environment variable instead (a value starting with `-----BEGIN` is used as inline PEM). Keep both keys out of version control.
+
+**Release-based deploys (Deployer and the like):** without `--path` the keys go to `Data/Persistent/UpAssist.Neos.Mcp/` of the current release (`releases/N/...`), and a later deploy removes them. Generate them into the shared directory (`--path=/var/www/<site>/shared/Data/Persistent/UpAssist.Neos.Mcp`) or put them inline in `.env`. `mcp:generateKeys` warns, and `mcp:checkEditorAccess` reports `FAIL`, for a key path that contains `/releases/`.
+
+**Inline PEM in `.env`:** a PEM has several lines. Put the whole value in double quotes, with the real line breaks (most `.env` loaders, including the one Flow uses in Bedrock-style setups, keep them inside double quotes):
+
+```env
+NEOS_MCP_OAUTH_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----
+MIIEvQIBADANBgkqhkiG9w0BAQEFAASC...
+-----END PRIVATE KEY-----"
+```
+
+A value with a literal `\n` instead of line breaks is rejected (`503`, and `mcp:checkEditorAccess` says why). If your `.env` loader cannot do multi-line values, use key files in the shared directory instead.
+
+The keys are checked before every request: the private key must be an RSA private key, the public key its RSA public key (not swapped, the same pair), and the encryption key the Defuse key `mcp:generateKeys` prints (or a password of at least 32 characters). Anything else answers `503` and never `500`.
+
+### 2. Settings
+
+```yaml
+UpAssist:
+  Neos:
+    Mcp:
+      editorAccess:
+        enabled: true
+        resourceUrl: 'https://www.example.com/neos/mcp/server'   # exactly as entered in the connector
+        tools:
+          entityCrud: false          # the entity tools, only for editors whose roles grant UpAssist.Neos.Mcp:EntityCrud
+        oauth:
+          accessTokenTtl: 3600       # seconds
+          refreshTokenTtl: 2592000   # seconds, refresh tokens are rotated on use
+          allowedClientMetadataHosts: ['claude.ai']
+          allowedRedirectUris: ['https://claude.ai/api/mcp/auth_callback']
+          allowLoopbackRedirects: true   # http://localhost:<port>/callback and http://127.0.0.1:<port>/callback (Claude Code)
+```
+
+`resourceUrl` must be `https://<host>/neos/mcp/server`: port 443, exactly that path, no user info, query or fragment.
+
+While `enabled` is `false` the endpoints answer `404`; with `enabled: true` but missing or unusable keys or an invalid `resourceUrl` they answer `503` with the names of the settings (`{"error":"editor_access_misconfigured","missing":[...]}`); the system log and `mcp:checkEditorAccess` say what is wrong with them. Scopes are `neos:read`, `neos:write` and `neos:publish`; PKCE (`S256` only) is required and there are no client secrets (`token_endpoint_auth_methods_supported: ["none"]`).
+
+### 3. Server
+
+- **The `Authorization` header must reach PHP.** nginx with PHP-FPM: `fastcgi_param HTTP_AUTHORIZATION $http_authorization;`. Apache: `CGIPassAuth On` (needs Apache 2.4.13 or newer). `REDIRECT_HTTP_AUTHORIZATION` is not enough, and there is no `X-MCP-Token` fallback for Editor access (Claude only sends `Authorization`).
+- **HTTPS on port 443.** The `resourceUrl` must be exactly what editors enter in the connector.
+- **Firewall/WAF:** claude.ai and Claude Desktop connect from Anthropic's cloud, from `160.79.104.0/21` and `153.61.208.0/20`. Allow these ranges before testing.
+- **Request size:** limit request bodies for `/neos/mcp/server` to about 4 MiB at the web server (nginx: `client_max_body_size 4m;`, Apache: `LimitRequestBody 4194304`).
+- **Reverse proxy:** the `Host` header that reaches Neos must be the public host of `resourceUrl`, otherwise the endpoint answers `403`.
+- If another global authentication provider has its own entry point, it can replace the `401` challenge Claude needs to start the login. Check this with `mcp:checkEditorAccess`.
+- **Dotfile rules:** many server configurations deny every path that starts with a dot (`location ~ /\. { deny all; }`, also in Plesk's default nginx settings). That blocks `/.well-known/oauth-authorization-server` and `/.well-known/oauth-protected-resource`, and Claude cannot start the login. Allow them before the deny rule, for example in nginx (Plesk: *Apache & nginx Settings → Additional nginx directives*):
+
+  ```nginx
+  location ^~ /.well-known/oauth- {
+      try_files $uri /index.php?$args;
+  }
+  ```
+
+  In Apache, a `RewriteRule` or `<FilesMatch>` that denies dotfiles needs an exception for `^\.well-known/oauth-`.
+- **Several web servers:** the consent step keeps the pending authorization in the Neos session, and Flow's session lock is a file lock on one machine. Behind a load balancer use sticky sessions for `/neos/mcp/oauth/authorize` and `/neos/login`, or a session and lock backend that all servers share.
+- Failed OAuth requests are logged in the system log (`Data/Logs/System.log`): rejected clients with the host of their `client_id` and the reason (warning), error pages and token-endpoint errors (info). Codes, tokens and keys are never logged. The client metadata is fetched with the `User-Agent` `UpAssist.Neos.Mcp/<version>`.
+
+### 4. Give editors the role
+
+```bash
+./flow user:addrole <username> UpAssist.Neos.Mcp:EditorAccess
+```
+
+Only users with the role `UpAssist.Neos.Mcp:EditorAccess` can connect. They find the connector URL, a short manual for claude.ai, Claude Desktop and Claude Code, and their own connections (with a revoke button) in the backend module **AI-assistent** under *Beheer* (`management/aiassistant`). Administrators also see an overview of all connections there and can revoke them; an administrator without the role sees only that overview (no connector URL, no own connections). When the role is removed or the account is deactivated, the access tokens stop working at once and refreshing fails with `invalid_grant`.
+
+### 5. Check the setup
+
+```bash
+./flow mcp:checkEditorAccess --url=https://www.example.com
+```
+
+Pass the base URL with `--url`; without it the `resourceUrl` setting is used. The command checks the configuration, port 443, the three metadata URLs, the `401` challenge of the MCP endpoint (with the `Host` of `resourceUrl`) and whether the `Authorization` header reaches PHP (it sends `Bearer test`, never a real token). On Neos 9 it also checks the table of the AI workspace records (`upassist_neos_mcp_aiworkspace`): `FAIL` when it is missing or lacks columns, then run `./flow doctrine:migrate`. It prints one `OK`/`FAIL` line per check and exits with `1` on any failure. It also reminds you of the IP ranges and the body size limit, which it cannot test.
+
+### What the assistant does in Editor access
+
+- All changes go to an **AI workspace** per user, named `mcp-<hash>` (`AI – <full name>`), based on `live`. On Neos 9 it is a shared workspace whose only role assignment is *Manager* for that user: other editors cannot open it, administrators can manage it (for instance delete it) but not read its content.
+- The editor reviews the changes in the Workspaces module: **Beheer → Werkruimten** (*Management → Workspaces*), at `AI – <full name>` (open its review; the button is called *Review* in English, *Controleer* in the Neos 9 Dutch UI and *Herziening* in the Neos 8 Dutch UI). There each change can be published or discarded. The editor should **not** select the AI workspace as their own target workspace in the content module: their own publishes would then go into the AI workspace instead of live. Publishing to live from there needs Neos' own privilege to publish to live (a Restricted Editor can review and discard, not publish).
+- The assistant publishes only when the editor explicitly asks for it (`neos_publish_changes`, scope `neos:publish`); it publishes the AI workspace only. If the editor changed the same node in another workspace, whoever publishes last wins.
+- There are no preview links in Editor access, and the tools have no `workspace` argument.
+- **Neos 9 only: `neos_sync_workspace`** rebases the AI workspace onto `live`, for instance after someone published changes to the same pages. Without `force` a conflict changes nothing and the tool lists the conflicting nodes; with `force` (only when the editor explicitly asks, after the assistant named the changes that will be lost) the conflicting changes of the AI workspace are discarded. Neos 8 has no such operation, so the tool is not offered there.
+
+Tools in Editor access:
+
+| Scope | Tools |
+|---|---|
+| `neos:read` | `neos_get_site_context`, `neos_list_sites`, `neos_list_pages`, `neos_get_page_content`, `neos_get_document_properties`, `neos_list_node_types`, `neos_list_pending_changes`, `neos_list_assets`, `neos_list_asset_tags` |
+| `neos:write` | `neos_create_content_node`, `neos_update_node_property`, `neos_delete_node`, `neos_create_document_node`, `neos_move_node`, `neos_create_node_variant`, `neos_upload_asset` (base64 up to about 3 MiB, or a public https URL up to 20 MiB; no local file paths), `neos_sync_workspace` (Neos 9 only) |
+| `neos:publish` | `neos_publish_changes` |
+| entity tools | `neos_entity_*`, only with `editorAccess.tools.entityCrud: true` and a role that grants `UpAssist.Neos.Mcp:EntityCrud` |
+
+Not offered: `neos_setup_workspace`, `neos_get_preview_url` and `neos_restart`.
+
+`neos_publish_changes` also follows Neos' own rules: without the privilege to publish to live (for example a Restricted Editor) it is refused, even with the `neos:publish` scope.
+
+Uploaded assets are not workspace content: `neos_upload_asset` puts the file into the shared Media Manager at once, where other editors see it and its resource URL is public, also before anything is published. Missing tags and asset collections are created for the whole site.
+
+### Neos 9: the AI workspace record
+
+On Neos 9 another editor could create a workspace with the same name, title and roles. So Editor access stores a record of every AI workspace it creates (table `upassist_neos_mcp_aiworkspace`): the user it was created for and the `WorkspaceWasCreated` event of that workspace. An existing workspace named `mcp-<hash>` is only used when the record names this user and exactly that creation event, and the workspace still has its shape (base `live`, shared, no owner, only *Manager* for the user). Otherwise the tools answer `409` with *"Workspace 'mcp-…' exists but is not the AI workspace of this user. Ask an administrator to remove or rename the workspace 'mcp-…'."*, and the system log has a warning with the reason (possible squatting).
+
+For the administrator: a `409` like that usually means the workspace was created or changed by hand (for instance an extra role added in the Workspaces module). Remove the extra roles, or delete the workspace; Editor access creates it again on the next call. When the records table is missing or incomplete (a migration has not run), the tools answer `503` *"… Ask an administrator to run the database migrations."* and `mcp:checkEditorAccess` reports `FAIL`; run `./flow doctrine:migrate`.
+
+The record is removed together with the workspace by a catch-up hook on the content graph projection. It is registered for content repositories with the preset `default` only; a content repository with its own preset that does not extend `default` gets no hook. That does not open a gap: the security rests on the binding to the creation event (a workspace created again later never matches an old record, and a stale record is dropped before the workspace is created again), the hook only cleans up.
+
+### Neos 9: one content repository
+
+The AI workspace lives in the content repository of the default site, whatever site a tool call selects. With sites in several content repositories, Editor access works only on the sites of the default site's content repository.
+
 ## Architecture
 
 <details>
@@ -573,8 +718,32 @@ FLOW_CONTEXT=Testing bin/phpunit \
 ```
 
 - The tests need their own database. Configure it in the distribution's `Configuration/Testing/Settings.yaml` (`Neos.Flow.persistence.backendOptions`) and never point it at a database with real content.
+- The content repository tests (built on `Tests/Functional/Support/ContentRepositoryTestCase`: the REST characterization, the services and the MCP tools of Editor access) need **MySQL or MariaDB**: the Neos 9 content repository does not run on SQLite. Use a separate database whose name contains `test`, for example `flow_functional_testing`. Flow drops every table of the Testing database after each functional test, so `TestingDatabaseGuard` refuses to run against any other database name (or SQLite other than `:memory:`). `path` must stay set, otherwise Flow skips the schema setup:
+
+  ```yaml
+  Neos:
+    Flow:
+      persistence:
+        backendOptions:
+          driver: pdo_mysql
+          host: 127.0.0.1
+          port: 3306
+          dbname: 'flow_functional_testing'   # never the database of the site
+          user: neos
+          password: '...'
+          path: ':memory:'
+  ```
 - The package ships `Configuration/Testing/Settings.yaml`, which sets a fixed API token for the test run. It only applies in the `Testing` context.
 - Running the whole functional suite of a distribution that also contains other packages' functional tests can fail on their missing dev dependencies (for example `neos/behat`). In that case run the tests from a clean `neos/neos-base-distribution` that requires this package.
+
+### Editor access tests
+
+- Unit tests (no database): `Tests/Unit/EditorAccess/` (configuration, key provider and generator, redirect-URI policy, client metadata resolver, S256-only grant, remote URL guard, the service contract coverage) and `Tests/Unit/Command/CheckEditorAccessTest.php` (`mcp:checkEditorAccess` against a stub client).
+- Functional tests: `Tests/Functional/EditorAccess/` (OAuth authorize, token and refresh flow, token storage, token validation, MCP endpoint, tool behaviour, the AI-assistant module) and `Tests/Functional/Service/AiWorkspaceServiceTest.php` (the AI workspace and its record). `Tests/Functional/Rest/RestCharacterizationTest.php` pins the REST responses of Developer access, so they stay byte-identical.
+- `ToolParityTest` compares the tools of Editor access with `Tests/Fixtures/client-tools.json`, which is generated in the client with `npm run export-tools`. Regenerate it when the client's tools change.
+- The package ships `Configuration/Testing/Policy.yaml` (and `NodeTypes.yaml`, `Settings.yaml`, `Objects.yaml`) for the `Testing` context. After a checkout or an update of these files run `FLOW_CONTEXT=Testing ./flow flow:cache:flush` before the tests.
+- `TokenFlowTest` pins the `invalid_grant` mapping to the hint strings of `league/oauth2-server`. After every upgrade of that library, run it again.
+- Editor access is the same code on both lines. `Build/check-editor-access-parity.sh <this checkout> <other checkout>` compares the shared files (`Classes/EditorAccess`, its templates and translations, `Tests/Unit/EditorAccess` and the contract files) byte for byte; the CI job `Editor access parity` runs it against the other line. `Tests/Unit/ServiceContractTest.php` compares the services Editor access calls with `Tests/Fixtures/service-contract.json`, and `ServiceContractCoverageTest` fails when Editor access calls a service method that is not in the contract (`Build/ServiceContract.php`).
 
 The unit tests cover property value resolution and the handling of the `dimensions` argument (`Tests/Unit/Service/DimensionSelectionTest.php`) without a database:
 
