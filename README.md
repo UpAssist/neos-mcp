@@ -685,11 +685,12 @@ FLOW_CONTEXT=Testing bin/phpunit \
 
 ### Editor access tests
 
-- Unit tests (no database): `Tests/Unit/EditorAccess/` (configuration, key provider and generator, redirect-URI policy, client metadata resolver, S256-only grant, remote URL guard) and `Tests/Unit/Command/CheckEditorAccessTest.php` (`mcp:checkEditorAccess` against a stub client).
+- Unit tests (no database): `Tests/Unit/EditorAccess/` (configuration, key provider and generator, redirect-URI policy, client metadata resolver, S256-only grant, remote URL guard, the service contract coverage) and `Tests/Unit/Command/CheckEditorAccessTest.php` (`mcp:checkEditorAccess` against a stub client).
 - Functional tests: `Tests/Functional/EditorAccess/` (OAuth authorize, token and refresh flow, token storage, token validation, MCP endpoint, tool behaviour, the AI-assistant module) and `Tests/Functional/Service/AiWorkspaceServiceTest.php`. `Tests/Functional/Rest/RestCharacterizationTest.php` pins the REST responses of Developer access, so they stay byte-identical.
 - `ToolParityTest` compares the tools of Editor access with `Tests/Fixtures/client-tools.json`, which is generated in the client with `npm run export-tools`. Regenerate it when the client's tools change.
 - The package ships `Configuration/Testing/Policy.yaml` (and `NodeTypes.yaml`, `Settings.yaml`) for the `Testing` context. After a checkout or an update of these files run `FLOW_CONTEXT=Testing ./flow flow:cache:flush` before the tests.
 - `TokenFlowTest` pins the `invalid_grant` mapping to the hint strings of `league/oauth2-server`. After every upgrade of that library, run it again.
+- Editor access is the same code on both lines. `Build/check-editor-access-parity.sh <this checkout> <other checkout>` compares the shared files (`Classes/EditorAccess`, its templates and translations, `Tests/Unit/EditorAccess` and the contract files) byte for byte; the CI job `Editor access parity` runs it against the other line. `Tests/Unit/ServiceContractTest.php` compares the services Editor access calls with `Tests/Fixtures/service-contract.json`, and `ServiceContractCoverageTest` fails when Editor access calls a service method that is not in the contract (`Build/ServiceContract.php`).
 
 The unit tests cover the site selection (`Tests/Unit/Service/SiteServiceTest.php`) and the handling of the `dimensions` argument (`Tests/Unit/Service/DimensionSelectionTest.php`) without a database:
 

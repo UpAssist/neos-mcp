@@ -1,0 +1,45 @@
+name: Editor access parity
+# Editor access is the same code on the Neos 9 line (main) and the Neos 8 line (1.x). This job compares the shared
+# files with the other line and fails on any difference. The list of shared paths and the exception list (empty
+# unless a difference cannot be avoided) are in Build/check-editor-access-parity.sh. This file is the same on both
+# lines.
+on:
+  pull_request:
+  push:
+    branches: [main, 1.x]
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Find the other line
+        id: other
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          if grep -q '"neos/neos": "^9' composer.json; then
+            other=1.x; from=-2x; to=-1x
+          else
+            other=main; from=-1x; to=-2x
+          fi
+          # a feature branch on one line (name ending in -2x or -1x) is compared with its counterpart, when it exists
+          case "$BRANCH" in
+            *"$from")
+              counterpart="${BRANCH%"$from"}$to"
+              if git ls-remote --exit-code --heads origin "$counterpart" > /dev/null; then
+                other="$counterpart"
+              fi
+              ;;
+          esac
+          echo "ref=$other" >> "$GITHUB_OUTPUT"
+          echo "Comparing with $other"
+      - name: Check out the other line
+        env:
+          OTHER: ${{ steps.other.outputs.ref }}
+        run: |
+          git fetch --no-tags origin "refs/heads/$OTHER"
+          git worktree add --detach "$RUNNER_TEMP/other" FETCH_HEAD
+      - name: Compare the shared files
+        run: bash Build/check-editor-access-parity.sh . "$RUNNER_TEMP/other"

@@ -13,6 +13,7 @@ Not tagged yet: 1.4.0 ships together with 2.6.0 (Neos 9).
 * `./flow mcp:generateKeys` generates the OAuth keys, `./flow mcp:checkEditorAccess --url=<base>` checks the server setup (header, metadata, port, challenge)
 * new requirements: PHP `^8.2`, `mcp/sdk` `0.10.*`, `league/oauth2-server` `^8.5`; run `./flow doctrine:migrate` (OAuth token tables)
 * CI runs on PHP 8.2; pull request template with the 1.x / main parity check
+* CI job "Editor access parity": the shared files of Editor access must be identical on `main` and `1.x`
 
 ### Changes that can affect existing sites
 
