@@ -172,26 +172,26 @@ class OAuthController extends ActionController
 
     /**
      * Keys that turn out unusable while an action runs (the middleware and initializeAction check them first, so this
-     * is the last line): 503, never a 500. The authorize/consent pages get an HTML page, the endpoints Claude calls
-     * server to server get JSON.
+     * is the last line): 503, never a 500. The authorize/consent pages get an HTML page ($html), the endpoints Claude
+     * calls server to server get JSON. Every action runs through here. Not an override of callActionMethod(): its
+     * signature differs between Flow 8 and Flow 9. throwStatus() keeps the headers set on $this->response on both.
+     *
+     * @param \Closure(): string $action
      */
-    protected function callActionMethod(): void
+    private function guarded(\Closure $action, bool $html): string
     {
         try {
-            parent::callActionMethod();
+            return $action();
         } catch (EditorAccessMisconfigured $exception) {
             $this->logger->warning('Editor access: ' . $exception->getMessage(), LogEnvironment::fromMethodName(__METHOD__));
-            $this->response->setStatusCode(503);
-            if (in_array($this->actionMethodName, ['authorizeAction', 'consentAction'], true)) {
+            if ($html) {
                 $this->noStoreNoFrame();
-                $this->response->setContentType(self::HTML_CONTENT_TYPE);
                 $this->view->setTemplatePathAndFilename(self::TEMPLATE_PATH . 'Unavailable.html');
-                $this->response->setContent($this->view->render());
-                return;
+                $this->throwStatus(503, null, $this->renderHtml());
             }
             $this->response->setContentType('application/json');
             $this->response->setHttpHeader('Cache-Control', 'no-store');
-            $this->response->setContent(self::misconfiguredJson($exception));
+            $this->throwStatus(503, null, self::misconfiguredJson($exception));
         }
     }
 
@@ -207,6 +207,11 @@ class OAuthController extends ActionController
      * GET /.well-known/oauth-authorization-server
      */
     public function metadataAction(): string
+    {
+        return $this->guarded(fn (): string => $this->metadata(), false);
+    }
+
+    private function metadata(): string
     {
         $issuer = $this->editorAccessConfiguration->issuer();
         $this->response->setContentType('application/json');
@@ -229,6 +234,11 @@ class OAuthController extends ActionController
      * GET /neos/mcp/oauth/authorize (logged in to the Neos backend, see the policy)
      */
     public function authorizeAction(): string
+    {
+        return $this->guarded(fn (): string => $this->authorize(), true);
+    }
+
+    private function authorize(): string
     {
         $this->noStoreNoFrame();
         $account = $this->backendAccount();
@@ -293,6 +303,11 @@ class OAuthController extends ActionController
      * POST /neos/mcp/oauth/authorize (Flow's CSRF token is required, see the policy)
      */
     public function consentAction(string $pendingAuthorization = '', string $decision = ''): string
+    {
+        return $this->guarded(fn (): string => $this->consent($pendingAuthorization, $decision), true);
+    }
+
+    private function consent(string $pendingAuthorization, string $decision): string
     {
         $this->noStoreNoFrame();
         $account = $this->backendAccount();
@@ -365,6 +380,11 @@ class OAuthController extends ActionController
      */
     public function tokenAction(): string
     {
+        return $this->guarded(fn (): string => $this->token(), false);
+    }
+
+    private function token(): string
+    {
         $request = $this->request->getHttpRequest();
         $parameters = [];
         try {
@@ -392,6 +412,11 @@ class OAuthController extends ActionController
      * @Flow\SkipCsrfProtection
      */
     public function revokeAction(): string
+    {
+        return $this->guarded(fn (): string => $this->revoke(), false);
+    }
+
+    private function revoke(): string
     {
         $parameters = [];
         try {
@@ -603,7 +628,8 @@ class OAuthController extends ActionController
     private function renderHtml(): string
     {
         $this->response->setContentType(self::HTML_CONTENT_TYPE);
-        return $this->view->render();
+        // Flow 8 renders a string, Flow 9 a stream
+        return (string)$this->view->render();
     }
 
     /**
