@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\Tests\Functional\Service;
 
+use Doctrine\ORM\EntityManagerInterface;
+use Neos\ContentRepository\Core\Feature\Security\Exception\AccessDenied;
+use Neos\ContentRepository\Core\Feature\WorkspaceModification\Command\DeleteWorkspace;
 use Neos\ContentRepository\Core\SharedModel\Workspace\WorkspaceName;
 use Neos\Flow\Security\Account;
 use Neos\Flow\Security\AccountRepository;
@@ -24,6 +27,9 @@ use Neos\Neos\Security\Authorization\ContentRepositoryAuthorizationService;
 use Neos\Party\Domain\Model\PersonName;
 use Neos\Party\Domain\Repository\PartyRepository;
 use Neos\Party\Domain\Service\PartyService;
+use Neos\Utility\ObjectAccess;
+use Psr\Log\AbstractLogger;
+use UpAssist\Neos\Mcp\Domain\Model\AiWorkspaceRecord;
 use UpAssist\Neos\Mcp\Service\AiWorkspaceService;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 use UpAssist\Neos\Mcp\Tests\Functional\Support\ContentRepositoryTestCase;
@@ -41,6 +47,10 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
 
     private WorkspaceService $workspaceService;
 
+    private AbstractLogger $logger;
+
+    private mixed $originalLogger;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -49,6 +59,25 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
         $this->createUser('admin', ['Neos.Neos:Administrator']);
         $this->service = $this->objectManager->get(AiWorkspaceService::class);
         $this->workspaceService = $this->objectManager->get(WorkspaceService::class);
+        $this->logger = new class extends AbstractLogger {
+            /** @var list<array{string, string, array<mixed>}> */
+            public array $records = [];
+
+            public function log($level, \Stringable|string $message, array $context = []): void
+            {
+                $this->records[] = [(string)$level, (string)$message, $context];
+            }
+        };
+        $this->originalLogger = ObjectAccess::getProperty($this->service, 'logger', true);
+        ObjectAccess::setProperty($this->service, 'logger', $this->logger, true);
+    }
+
+    protected function tearDown(): void
+    {
+        if (isset($this->originalLogger)) {
+            ObjectAccess::setProperty($this->service, 'logger', $this->originalLogger, true);
+        }
+        parent::tearDown();
     }
 
     /**
@@ -82,6 +111,10 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
 
         self::assertSame([['USER', $user->getId()->value, 'MANAGER']], $this->assignments($name));
         $this->assertPermissions('editor', $name, read: true, write: true, manage: true);
+
+        // Provenance: written right after the workspace was created.
+        self::assertSame([[self::CONTENT_REPOSITORY_ID, $name, $user->getId()->value]], $this->records());
+        self::assertSame([], $this->logger->records);
     }
 
     /**
@@ -115,9 +148,14 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
         $this->workspaceService->deleteWorkspace($this->contentRepositoryId(), WorkspaceName::fromString($name));
         self::assertNull($this->contentRepository()->findWorkspaceByName(WorkspaceName::fromString($name)));
 
+        self::assertSame([[self::CONTENT_REPOSITORY_ID, $name, $user->getId()->value]], $this->records());
+        $this->setRecordCreatedAt($name, '2020-01-01 00:00:00');
+
         $this->authenticateAs('editor');
         self::assertSame($name, $this->service->ensureNameFor($user));
 
+        self::assertSame([[self::CONTENT_REPOSITORY_ID, $name, $user->getId()->value]], $this->records());
+        self::assertGreaterThan(new \DateTimeImmutable('2021-01-01'), $this->recordFor($name)?->getCreatedAt());
         self::assertSame('live', $this->contentRepository()->findWorkspaceByName(WorkspaceName::fromString($name))?->baseWorkspaceName?->value);
         self::assertSame([['USER', $user->getId()->value, 'MANAGER']], $this->assignments($name));
         self::assertSame("AI \u{2013} Editor Tester", $this->workspaceService->getWorkspaceMetadata($this->contentRepositoryId(), WorkspaceName::fromString($name))->title->value);
@@ -208,36 +246,193 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
     }
 
     /**
-     * @return array<string, array{string}>
+     * @return array<string, array{string, bool}>
      */
     public static function foreignWorkspaces(): array
     {
-        return [
-            'another user is manager' => ['otherManager'],
-            'the user and a group' => ['userAndGroup'],
-            'the user as collaborator' => ['userCollaborator'],
-            'no role at all' => ['noRoles'],
-            'another base than live' => ['otherBase'],
-            'personal workspace of another user' => ['personalOfOther'],
+        $cases = [
+            'the right shape (squatting)' => 'lookalike',
+            'another user is manager' => 'otherManager',
+            'the user and a group' => 'userAndGroup',
+            'the user as collaborator' => 'userCollaborator',
+            'no role at all' => 'noRoles',
+            'another base than live' => 'otherBase',
+            'personal workspace of another user' => 'personalOfOther',
         ];
+        $result = [];
+        foreach ($cases as $label => $case) {
+            $result[$label . ', no record'] = [$case, false];
+            if ($case !== 'lookalike') {
+                // a record does not make a workspace of the wrong shape ours
+                $result[$label . ', with record'] = [$case, true];
+            }
+        }
+        return $result;
     }
 
     /**
-     * A workspace of that name that is not exactly the user's AI workspace is never adopted, and stays as it is.
+     * A workspace of that name that this package did not create for this user, or that is not exactly the user's AI
+     * workspace, is never adopted, and stays as it is.
      *
      * @test
      * @dataProvider foreignWorkspaces
      */
-    public function testRefusesForeignWorkspaceOfThatName(string $case): void
+    public function testRefusesForeignWorkspaceOfThatName(string $case, bool $withRecord): void
     {
         $user = $this->user('editor');
-        $other = $this->user('other');
         $name = WorkspaceName::fromString($this->service->workspaceNameFor($user));
+        $this->createForeignWorkspace($case, $name, $user, $this->user('other'));
+        if ($withRecord) {
+            $this->insertRecord($name->value, $user->getId()->value);
+        }
+        $before = $this->snapshot($name->value);
+
+        $this->assertRefused($name->value);
+
+        self::assertSame($before, $this->snapshot($name->value));
+    }
+
+    /**
+     * The attack the provenance record closes: on Neos 9.2 an editor can create a shared workspace with the victim's
+     * AI workspace name and title, assign the victim MANAGER and remove themselves, after first creating a workspace on
+     * top of it (so that they could keep reading it by rebasing). The shape is perfect; there is no record.
+     *
+     * @test
+     */
+    public function testSquattedWorkspaceWithTheRightShapeIsNotAdopted(): void
+    {
+        $victim = $this->user('editor');
+        $attacker = $this->user('other');
+        $name = WorkspaceName::fromString($this->service->workspaceNameFor($victim));
+        $this->objectManager->get(SecurityContext::class)->withoutAuthorizationChecks(function () use ($name, $victim, $attacker): void {
+            $crId = $this->contentRepositoryId();
+            $this->workspaceService->createSharedWorkspace($crId, $name, WorkspaceTitle::fromString($this->service->workspaceTitleFor($victim)), WorkspaceDescription::fromString(''), WorkspaceName::forLive(), WorkspaceRoleAssignments::create(
+                WorkspaceRoleAssignment::createForUser($victim->getId(), WorkspaceRole::MANAGER),
+                WorkspaceRoleAssignment::createForUser($attacker->getId(), WorkspaceRole::MANAGER),
+            ));
+            $this->workspaceService->createSharedWorkspace($crId, WorkspaceName::fromString('attacker-on-top'), WorkspaceTitle::fromString('x'), WorkspaceDescription::fromString(''), $name, WorkspaceRoleAssignments::createForPrivateWorkspace($attacker->getId()));
+            $this->workspaceService->unassignWorkspaceRole($crId, $name, \Neos\Neos\Domain\Model\WorkspaceRoleSubject::createForUser($attacker->getId()));
+        });
+        self::assertSame([['USER', $victim->getId()->value, 'MANAGER']], $this->assignments($name->value));
+        $before = $this->snapshot($name->value);
+
+        $this->assertRefused($name->value);
+
+        self::assertSame($before, $this->snapshot($name->value));
+        self::assertSame([], $this->records());
+    }
+
+    /**
+     * After a legitimate creation nobody else can put a workspace on top of it (which would let them read it).
+     *
+     * @test
+     */
+    public function testOtherEditorCannotCreateAWorkspaceOnTopOfIt(): void
+    {
+        $this->authenticateAs('editor');
+        $name = $this->service->ensureNameFor($this->user('editor'));
+
+        $this->authenticateAs('other');
+        try {
+            $this->workspaceService->createSharedWorkspace($this->contentRepositoryId(), WorkspaceName::fromString('attacker-on-top'), WorkspaceTitle::fromString('x'), WorkspaceDescription::fromString(''), WorkspaceName::fromString($name), WorkspaceRoleAssignments::createForPrivateWorkspace($this->user('other')->getId()));
+            self::fail('Expected AccessDenied');
+        } catch (AccessDenied $exception) {
+            self::assertStringContainsString('Missing "read" permissions for base workspace "' . $name . '"', $exception->getMessage());
+        }
+        self::assertNull($this->contentRepository()->findWorkspaceByName(WorkspaceName::fromString('attacker-on-top')));
+    }
+
+    /**
+     * A record for user A does not make a workspace of user B's name B's (nor A's) AI workspace.
+     *
+     * @test
+     */
+    public function testRecordOfAnotherUserDoesNotAllowAdoption(): void
+    {
+        $userA = $this->user('other');
+        $userB = $this->user('editor');
+        $name = WorkspaceName::fromString($this->service->workspaceNameFor($userB));
+        $this->createForeignWorkspace('lookalike', $name, $userB, $userA);
+        $this->insertRecord($name->value, $userA->getId()->value);
+        $before = $this->snapshot($name->value);
+
+        $this->assertRefused($name->value);
+
+        self::assertSame($before, $this->snapshot($name->value));
+        self::assertSame([[self::CONTENT_REPOSITORY_ID, $name->value, $userA->getId()->value]], $this->records());
+    }
+
+    /**
+     * A stale record of another user, workspace gone: the workspace is created and the record now names this user.
+     *
+     * @test
+     */
+    public function testStaleRecordIsRefreshedOnCreate(): void
+    {
+        $user = $this->user('editor');
+        $name = $this->service->workspaceNameFor($user);
+        $this->insertRecord($name, $this->user('other')->getId()->value);
+
+        $this->authenticateAs('editor');
+        self::assertSame($name, $this->service->ensureNameFor($user));
+
+        self::assertSame([[self::CONTENT_REPOSITORY_ID, $name, $user->getId()->value]], $this->records());
+        $this->assertPermissions('editor', $name, read: true, write: true, manage: true);
+    }
+
+    /**
+     * Roles added later (the owner is MANAGER and may add some, an administrator may too) make it no longer the AI
+     * workspace: refused, not repaired.
+     *
+     * @test
+     */
+    public function testExtraRoleAddedLaterIsRefused(): void
+    {
+        $user = $this->user('editor');
+        $this->authenticateAs('editor');
+        $name = $this->service->ensureNameFor($user);
+        $this->workspaceService->assignWorkspaceRole($this->contentRepositoryId(), WorkspaceName::fromString($name), WorkspaceRoleAssignment::createForGroup('Neos.Neos:Editor', WorkspaceRole::VIEWER));
+
+        $this->assertRefused($name);
+    }
+
+    /**
+     * Deleted without Neos' WorkspaceService (only the content repository workspace): Neos' metadata and roles stay
+     * behind, so creating it again cannot store them. A clear 409 instead of a database error.
+     *
+     * @test
+     */
+    public function testLeftoverMetadataGivesAClearConflict(): void
+    {
+        $user = $this->user('editor');
+        $this->authenticateAs('editor');
+        $name = $this->service->ensureNameFor($user);
+        $this->objectManager->get(SecurityContext::class)->withoutAuthorizationChecks(function () use ($name): void {
+            $this->contentRepository()->handle(DeleteWorkspace::create(WorkspaceName::fromString($name)));
+        });
+        self::assertNull($this->contentRepository()->findWorkspaceByName(WorkspaceName::fromString($name)));
+
+        $this->authenticateAs('editor');
+        $this->logger->records = [];
+        try {
+            $this->service->ensureNameFor($user);
+            self::fail('Expected a BridgeException');
+        } catch (BridgeException $exception) {
+            self::assertSame(409, $exception->getStatusCode());
+            self::assertSame("Workspace '{$name}' exists but is not the AI workspace of this user. Ask an administrator to remove or rename the workspace '{$name}'.", $exception->getMessage());
+        }
+        self::assertSame('warning', $this->logger->records[0][0] ?? null);
+        self::assertSame($name, $this->logger->records[0][2]['workspace'] ?? null);
+    }
+
+    private function createForeignWorkspace(string $case, WorkspaceName $name, User $user, User $other): void
+    {
         $this->objectManager->get(SecurityContext::class)->withoutAuthorizationChecks(function () use ($case, $name, $user, $other): void {
             $crId = $this->contentRepositoryId();
             $title = WorkspaceTitle::fromString('Foreign');
             $description = WorkspaceDescription::fromString('');
             match ($case) {
+                'lookalike' => $this->workspaceService->createSharedWorkspace($crId, $name, $title, $description, WorkspaceName::forLive(), WorkspaceRoleAssignments::createForPrivateWorkspace($user->getId())),
                 'otherManager' => $this->workspaceService->createSharedWorkspace($crId, $name, $title, $description, WorkspaceName::forLive(), WorkspaceRoleAssignments::createForPrivateWorkspace($other->getId())),
                 'userAndGroup' => $this->workspaceService->createSharedWorkspace($crId, $name, $title, $description, WorkspaceName::forLive(), WorkspaceRoleAssignments::createForSharedWorkspace($user->getId())),
                 'userCollaborator' => $this->workspaceService->createSharedWorkspace($crId, $name, $title, $description, WorkspaceName::forLive(), WorkspaceRoleAssignments::create(WorkspaceRoleAssignment::createForUser($user->getId(), WorkspaceRole::COLLABORATOR))),
@@ -249,19 +444,84 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
                 'personalOfOther' => $this->workspaceService->createPersonalWorkspace($crId, $name, $title, $description, WorkspaceName::forLive(), $other->getId()),
             };
         });
-        $assignmentsBefore = $this->assignments($name->value);
+    }
 
+    /**
+     * ensureNameFor() as "editor": 409, a warning in the log (name and user id, nothing else).
+     */
+    private function assertRefused(string $name): void
+    {
+        $user = $this->user('editor');
         $this->authenticateAs('editor');
+        $this->logger->records = [];
         try {
             $this->service->ensureNameFor($user);
             self::fail('Expected a BridgeException');
         } catch (BridgeException $exception) {
             self::assertSame(409, $exception->getStatusCode());
-            self::assertSame("Workspace '{$name->value}' exists but is not the AI workspace of this user.", $exception->getMessage());
+            self::assertSame("Workspace '{$name}' exists but is not the AI workspace of this user. Ask an administrator to remove or rename the workspace '{$name}'.", $exception->getMessage());
         }
+        self::assertCount(1, $this->logger->records);
+        [$level, $message, $context] = $this->logger->records[0];
+        self::assertSame('warning', $level);
+        self::assertStringContainsString($name, $message);
+        self::assertSame($name, $context['workspace'] ?? null);
+        self::assertSame($user->getId()->value, $context['userId'] ?? null);
+    }
 
-        self::assertSame($assignmentsBefore, $this->assignments($name->value));
-        self::assertSame('Foreign', $this->workspaceService->getWorkspaceMetadata($this->contentRepositoryId(), $name)->title->value);
+    /**
+     * Everything ensureNameFor() could change: content stream (nothing written into it), base, metadata, roles.
+     *
+     * @return array<string, mixed>
+     */
+    private function snapshot(string $name): array
+    {
+        $workspace = $this->contentRepository()->findWorkspaceByName(WorkspaceName::fromString($name));
+        $metadata = $this->workspaceService->getWorkspaceMetadata($this->contentRepositoryId(), WorkspaceName::fromString($name));
+        return [
+            'contentStream' => $workspace?->currentContentStreamId->value,
+            'base' => $workspace?->baseWorkspaceName?->value,
+            'title' => $metadata->title->value,
+            'classification' => $metadata->classification->value,
+            'owner' => $metadata->ownerUserId?->value,
+            'roles' => $this->assignments($name),
+        ];
+    }
+
+    /**
+     * @return list<array{string, string, string}> [content repository, workspace, user id]
+     */
+    private function records(): array
+    {
+        $entityManager = $this->objectManager->get(EntityManagerInterface::class);
+        $entityManager->clear();
+        $result = [];
+        foreach ($entityManager->getRepository(AiWorkspaceRecord::class)->findAll() as $record) {
+            $result[] = [$record->getContentRepositoryId(), $record->getWorkspaceName(), $record->getUserId()];
+        }
+        return $result;
+    }
+
+    private function recordFor(string $name): ?AiWorkspaceRecord
+    {
+        $entityManager = $this->objectManager->get(EntityManagerInterface::class);
+        $entityManager->clear();
+        return $entityManager->getRepository(AiWorkspaceRecord::class)->findOneBy(['contentRepositoryId' => self::CONTENT_REPOSITORY_ID, 'workspaceName' => $name]);
+    }
+
+    private function insertRecord(string $name, string $userId): void
+    {
+        $entityManager = $this->objectManager->get(EntityManagerInterface::class);
+        $entityManager->persist(new AiWorkspaceRecord(self::CONTENT_REPOSITORY_ID, $name, $userId, new \DateTimeImmutable('2020-01-01 00:00:00')));
+        $entityManager->flush();
+    }
+
+    private function setRecordCreatedAt(string $name, string $createdAt): void
+    {
+        $this->objectManager->get(EntityManagerInterface::class)->getConnection()->executeStatement(
+            'UPDATE upassist_neos_mcp_aiworkspace SET createdat = ? WHERE workspacename = ?',
+            [$createdAt, $name]
+        );
     }
 
     /**
