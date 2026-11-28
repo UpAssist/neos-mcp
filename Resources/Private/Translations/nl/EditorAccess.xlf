@@ -1,0 +1,191 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xliff version="1.2" xmlns="urn:oasis:names:tc:xliff:document:1.2">
+    <file original="" product-name="UpAssist.Neos.Mcp" source-language="en" datatype="plaintext" target-language="nl">
+        <body>
+            <trans-unit id="consent.title" xml:space="preserve">
+                <source>Connect the AI assistant</source>
+                <target>AI-assistent koppelen</target>
+            </trans-unit>
+            <trans-unit id="consent.text" xml:space="preserve">
+                <source>Claude wants to work on your behalf ({0}) on {1}: read content, make changes in your own AI workspace and publish when you ask for it.</source>
+                <target>Claude wil namens jou ({0}) werken op {1}: content lezen, wijzigen in je eigen AI-workspace en publiceren als je daarom vraagt.</target>
+            </trans-unit>
+            <trans-unit id="consent.client" xml:space="preserve">
+                <source>Requested by: {0} ({1})</source>
+                <target>Aangevraagd door: {0} ({1})</target>
+            </trans-unit>
+            <trans-unit id="consent.allow" xml:space="preserve">
+                <source>Allow</source>
+                <target>Toestaan</target>
+            </trans-unit>
+            <trans-unit id="consent.deny" xml:space="preserve">
+                <source>Deny</source>
+                <target>Weigeren</target>
+            </trans-unit>
+            <trans-unit id="noAccess.title" xml:space="preserve">
+                <source>No access</source>
+                <target>Geen toegang</target>
+            </trans-unit>
+            <trans-unit id="noAccess.text" xml:space="preserve">
+                <source>You do not have access to the AI assistant. Ask your administrator for access.</source>
+                <target>Je hebt geen toegang tot de AI-assistent. Vraag je beheerder om toegang.</target>
+            </trans-unit>
+            <trans-unit id="noAccess.back" xml:space="preserve">
+                <source>Back to Claude</source>
+                <target>Terug naar Claude</target>
+            </trans-unit>
+            <trans-unit id="error.title" xml:space="preserve">
+                <source>Invalid request</source>
+                <target>Ongeldige aanvraag</target>
+            </trans-unit>
+            <trans-unit id="error.text" xml:space="preserve">
+                <source>This connection request is invalid or has expired. Start connecting again from Claude.</source>
+                <target>Deze koppelingsaanvraag is ongeldig of verlopen. Start het koppelen opnieuw vanuit Claude.</target>
+            </trans-unit>
+            <trans-unit id="unavailable.title" xml:space="preserve">
+                <source>Temporarily unavailable</source>
+                <target>Tijdelijk niet beschikbaar</target>
+            </trans-unit>
+            <trans-unit id="unavailable.text" xml:space="preserve">
+                <source>The AI assistant cannot be connected right now because Editor access is not set up correctly on this site. Ask your administrator to run ./flow mcp:checkEditorAccess.</source>
+                <target>De AI-assistent kan nu niet gekoppeld worden, omdat redacteurtoegang op deze site niet goed is ingesteld. Vraag je beheerder om ./flow mcp:checkEditorAccess uit te voeren.</target>
+            </trans-unit>
+            <trans-unit id="mcp.instructions" xml:space="preserve">
+                <source>This is Editor access to Neos for {0} (roles: {1}). Changes go to the AI workspace '{2}'. The editor reviews them in the Neos backend under Management → Workspaces → &quot;{3}&quot; → Review, where each change can be published or discarded. The editor should not select the AI workspace as their own target workspace: their own publishes would then go into it. Only publish when the user explicitly asks for it.</source>
+                <target>Dit is redacteurtoegang tot Neos voor {0} (rollen: {1}). Wijzigingen komen in de AI-workspace '{2}'. De redacteur bekijkt ze in de Neos-backend onder Beheer → Werkruimten (Workspaces) → &quot;{3}&quot; → Herziening (Review), waar elke wijziging gepubliceerd of verworpen kan worden. De redacteur moet de AI-workspace niet als eigen doel-workspace kiezen: eigen publicaties komen daar dan in terecht. Publiceer alleen als de gebruiker daar expliciet om vraagt.</target>
+            </trans-unit>
+            <trans-unit id="module.label" xml:space="preserve">
+                <source>AI assistant</source>
+                <target>AI-assistent</target>
+            </trans-unit>
+            <trans-unit id="module.description" xml:space="preserve">
+                <source>Connect Claude to Neos and manage your connections.</source>
+                <target>Koppel Claude aan Neos en beheer je verbindingen.</target>
+            </trans-unit>
+            <trans-unit id="module.title" xml:space="preserve">
+                <source>AI assistant</source>
+                <target>AI-assistent</target>
+            </trans-unit>
+            <trans-unit id="module.intro" xml:space="preserve">
+                <source>Connect Claude to Neos with your own account. Claude can then read content, make changes in your own AI workspace and publish when you ask for it. Use the connector URL below.</source>
+                <target>Koppel Claude aan Neos met je eigen account. Claude kan dan content lezen, wijzigen in je eigen AI-workspace en publiceren als je daarom vraagt. Gebruik hiervoor de connector-URL hieronder.</target>
+            </trans-unit>
+            <trans-unit id="module.review" xml:space="preserve">
+                <source>You review the AI changes under Management → Workspaces → &quot;{0}&quot; → Review, where you can publish or discard each change. Do not select the AI workspace as your own target workspace in the content module: your own publishes would then go into it.</source>
+                <target>Je bekijkt de wijzigingen van de AI onder Beheer → Werkruimten (Workspaces) → &quot;{0}&quot; → Herziening (Review). Daar kun je elke wijziging publiceren of verwerpen. Kies de AI-workspace niet als je eigen doel-workspace in de contentmodule: je eigen publicaties komen daar dan in terecht.</target>
+            </trans-unit>
+            <trans-unit id="module.disabled" xml:space="preserve">
+                <source>Editor access is not enabled on this site. Ask your administrator to enable it.</source>
+                <target>Redacteurtoegang is niet ingeschakeld op deze site. Vraag je beheerder om het in te schakelen.</target>
+            </trans-unit>
+            <trans-unit id="module.misconfigured" xml:space="preserve">
+                <source>Editor access is not completely configured on this site, so there is no connector URL yet. Ask your administrator to complete the setup.</source>
+                <target>Redacteurtoegang is niet volledig ingesteld op deze site, dus er is nog geen connector-URL. Vraag je beheerder om de instellingen af te maken.</target>
+            </trans-unit>
+            <trans-unit id="module.url.label" xml:space="preserve">
+                <source>Connector URL</source>
+                <target>Connector-URL</target>
+            </trans-unit>
+            <trans-unit id="module.url.copy" xml:space="preserve">
+                <source>Copy</source>
+                <target>Kopieer</target>
+            </trans-unit>
+            <trans-unit id="module.url.copied" xml:space="preserve">
+                <source>Copied</source>
+                <target>Gekopieerd</target>
+            </trans-unit>
+            <trans-unit id="module.desktop.title" xml:space="preserve">
+                <source>Claude.ai and Claude Desktop</source>
+                <target>Claude.ai en Claude Desktop</target>
+            </trans-unit>
+            <trans-unit id="module.desktop.step1" xml:space="preserve">
+                <source>Open Claude (claude.ai or Claude Desktop) and go to Customize → Connectors.</source>
+                <target>Open Claude (claude.ai of Claude Desktop) en ga naar Customize → Connectors.</target>
+            </trans-unit>
+            <trans-unit id="module.desktop.step2" xml:space="preserve">
+                <source>Choose "Add custom connector", give it a name and paste the connector URL.</source>
+                <target>Kies "Add custom connector", geef de connector een naam en plak de connector-URL.</target>
+            </trans-unit>
+            <trans-unit id="module.desktop.step3" xml:space="preserve">
+                <source>Click Connect, sign in to Neos if asked and choose Allow.</source>
+                <target>Klik op Connect, log zo nodig in bij Neos en kies Toestaan.</target>
+            </trans-unit>
+            <trans-unit id="module.code.title" xml:space="preserve">
+                <source>Claude Code</source>
+                <target>Claude Code</target>
+            </trans-unit>
+            <trans-unit id="module.code.step1" xml:space="preserve">
+                <source>Run this command in a terminal (replace &lt;name&gt; by a name of your choice):</source>
+                <target>Voer dit commando uit in een terminal (vervang &lt;naam&gt; door een naam naar keuze):</target>
+            </trans-unit>
+            <trans-unit id="module.code.command" xml:space="preserve">
+                <source>claude mcp add --transport http &lt;name&gt; {0}</source>
+                <target>claude mcp add --transport http &lt;naam&gt; {0}</target>
+            </trans-unit>
+            <trans-unit id="module.code.step2" xml:space="preserve">
+                <source>Start Claude Code and type /mcp.</source>
+                <target>Start Claude Code en typ /mcp.</target>
+            </trans-unit>
+            <trans-unit id="module.code.step3" xml:space="preserve">
+                <source>Select the connector, sign in to Neos in the browser and choose Allow.</source>
+                <target>Kies de connector, log in bij Neos in de browser en kies Toestaan.</target>
+            </trans-unit>
+            <trans-unit id="module.owner" xml:space="preserve">
+                <source>With a Claude Team or Enterprise account an Owner has to add the connector for the organization first. After that everyone can connect it with their own Neos account.</source>
+                <target>Heb je een Claude Team- of Enterprise-account? Dan moet een Owner de connector eerst voor de organisatie toevoegen. Daarna kan iedereen hem met het eigen Neos-account koppelen.</target>
+            </trans-unit>
+            <trans-unit id="module.connections.title" xml:space="preserve">
+                <source>Your connections</source>
+                <target>Je verbindingen</target>
+            </trans-unit>
+            <trans-unit id="module.connections.none" xml:space="preserve">
+                <source>You have no active connections.</source>
+                <target>Je hebt geen actieve verbindingen.</target>
+            </trans-unit>
+            <trans-unit id="module.connections.client" xml:space="preserve">
+                <source>Client</source>
+                <target>Client</target>
+            </trans-unit>
+            <trans-unit id="module.connections.since" xml:space="preserve">
+                <source>Since</source>
+                <target>Sinds</target>
+            </trans-unit>
+            <trans-unit id="module.connections.lastUsed" xml:space="preserve">
+                <source>Last used</source>
+                <target>Laatst gebruikt</target>
+            </trans-unit>
+            <trans-unit id="module.connections.revoke" xml:space="preserve">
+                <source>Revoke</source>
+                <target>Intrekken</target>
+            </trans-unit>
+            <trans-unit id="module.dateFormat" xml:space="preserve">
+                <source>Y-m-d H:i</source>
+                <target>d-m-Y H:i</target>
+            </trans-unit>
+            <trans-unit id="module.admin.link" xml:space="preserve">
+                <source>All connections</source>
+                <target>Alle verbindingen</target>
+            </trans-unit>
+            <trans-unit id="module.admin.title" xml:space="preserve">
+                <source>All connections</source>
+                <target>Alle verbindingen</target>
+            </trans-unit>
+            <trans-unit id="module.admin.back" xml:space="preserve">
+                <source>Back to my connections</source>
+                <target>Terug naar mijn verbindingen</target>
+            </trans-unit>
+            <trans-unit id="module.admin.user" xml:space="preserve">
+                <source>User</source>
+                <target>Gebruiker</target>
+            </trans-unit>
+            <trans-unit id="module.admin.none" xml:space="preserve">
+                <source>No user has an active connection.</source>
+                <target>Geen enkele gebruiker heeft een actieve verbinding.</target>
+            </trans-unit>
+            <trans-unit id="module.flash.revoked" xml:space="preserve">
+                <source>The connection has been revoked. Claude can no longer access Neos with it.</source>
+                <target>De verbinding is ingetrokken. Claude heeft hiermee geen toegang meer tot Neos.</target>
+            </trans-unit>
+        </body>
+    </file>
+</xliff>

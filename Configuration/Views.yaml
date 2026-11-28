@@ -1,0 +1,9 @@
+# Editor access: the backend module "AI-assistent" is rendered inside Neos' module chrome and uses its layouts.
+-
+  requestFilter: 'parentRequest.isPackage("Neos.Neos") && isFormat("html") && isPackage("UpAssist.Neos.Mcp")'
+  options:
+    layoutRootPaths:
+      'Neos.Neos': 'resource://Neos.Neos/Private/Layouts'
+    partialRootPaths:
+      'Neos.Neos': 'resource://Neos.Neos/Private/Partials'
+      'UpAssist.Neos.Mcp': 'resource://UpAssist.Neos.Mcp/Private/Partials'

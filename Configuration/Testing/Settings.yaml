@@ -2,3 +2,48 @@ UpAssist:
   Neos:
     Mcp:
       apiToken: 'functional-test-token'
+      editorAccess:
+        enabled: true
+        resourceUrl: 'https://neos.test/neos/mcp/server'
+        oauth:
+          # Inline PEM: git checkouts make the fixture files 0644, which KeyProvider rejects for key files.
+          privateKey: |
+            -----BEGIN PRIVATE KEY-----
+            MIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQC3xv2M9xNFzwlD
+            E1UX27lZc6g26U8TN+ph/6AcsfbxQJxo0fnKmy5ToWYq08B3QldefqfYlpTGgO99
+            pb0wFIezKfR50lt0h5Agsl9zaAHqg+pwA9OBVla3h1fyhMFpm9zzBOs/TJZakcj7
+            VOqgpVVa1g7EMon1CJiIyo3X34wTQyGir660kWMGrZBKTdSfxaxHr90p0dggv9wZ
+            oq/nBUJwMwH4uVNhlTp9FWcNUcG7pR8y2kKjOPeNh5U7ubpIyfBlDifJcPoPymYS
+            kBPaN1iOVlBKCjeqF/1HcrAeKUhDu973FWWCYk95iX3OhRFB7py6BbQtQzSyywM+
+            NYINmf37AgMBAAECggEAQGqH+i6qezggI3o1w+iY9cFD74dk17QsPBBpU1WP3K1M
+            hbM/7qPpH5g9ovpZBpRi4nTbqV/SoyeTioObJiy0CflFP6QbuWNBAizzpxSIQ2bc
+            uEmnC7kzKR5QFeoxjy56SlZpjOTv+KwL+gigOxHosq/AOkYKtDBAowX4pPeu9hrk
+            GDJp615eWWu6BwApLEjf4zRdZYmgYTTOI763xmZ2kKmDlvpRjAFAhr2oad3m4a14
+            7olrq0e3x/X8rdWzE6xu50tWdgPmryoQi+X2uydtNClf4b1yFpnuAjS4GBhF4bh7
+            swjMtAQWOdtsUxaXD6pJzG+/+2AavNbW4qehHRGF+QKBgQDhJp85a4WF70B1N9/i
+            NFrXATtarxIucQKHBi525sdpMp0dyenUNQZmbV3nQLyYtA9PQFr30wi+HoakpTLx
+            gZIt17vK62XzMHag0+LbY6AsLUTJOXXDYF81FtK7mT/ut5nDVIUj2Pir1+rF4T0w
+            08bBCg/DfkOvS9BP7eLJNIKHSQKBgQDQ9SboLHxrBuX/xBx4LdKSrSQUnuDI0d3k
+            VxtRuR84EjSmQR8d1izxSvaOpJw9WxiiI4RPeCOTL/aYrExSlAP17hcPt6cWr3F2
+            RBe2qMsoQqkYKsgtNZ96To+xPlNK9au08jj6Sl8OFlwfvxxyJksw/nirK4MFnKHl
+            IOvB5RqHIwKBgHUVoZ25pYEmDy4l9V5r/YVr1ZLuEhVmnXrcIxOgJbk2IfCYzOmW
+            /ZIMc9XLm4gJsyByhhv0ecpsk3ZRlnFzATKnyrfWvHjADiDKr2GJqITwsaG3KN+G
+            YVx5VvNJ2a5peiPS8z3WGlM7AJMQ88JNj0FZ2yK9qbMiSN0YB2S80thJAoGADP/D
+            PNxPnSTfuAqOLtfC6scEoJfFqhiMMkFM/MeEbquLRPB2LBf/0b71GaiZ46NAJA4L
+            lBoINIbeU18cnGKC4JDANIUbSuj9KPtRclaL1ORYup0muNFGK4ipncAf1GD2HpqW
+            +tMXmLvBXWQ5M8y4DsM15IgfbYDx/VwP7o7/GHsCgYB29w25fUE5KeCk2AaN1Whq
+            RTM0SlJHHTUAfp9KXUCmB28Nm3ERyPpU0+fGkeoXqZxtY4rbVcH+PioZgfp6P2Tj
+            7CcZI4L2SRxPdJpDE0WXu8XZt1zkUi8r5S4AgedziGz5wH9NAe18TJfndZ3/8R4O
+            SKEM1GHTGkrlhC0aIZy3jQ==
+            -----END PRIVATE KEY-----
+          publicKey: |
+            -----BEGIN PUBLIC KEY-----
+            MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAt8b9jPcTRc8JQxNVF9u5
+            WXOoNulPEzfqYf+gHLH28UCcaNH5ypsuU6FmKtPAd0JXXn6n2JaUxoDvfaW9MBSH
+            syn0edJbdIeQILJfc2gB6oPqcAPTgVZWt4dX8oTBaZvc8wTrP0yWWpHI+1TqoKVV
+            WtYOxDKJ9QiYiMqN19+ME0Mhoq+utJFjBq2QSk3Un8WsR6/dKdHYIL/cGaKv5wVC
+            cDMB+LlTYZU6fRVnDVHBu6UfMtpCozj3jYeVO7m6SMnwZQ4nyXD6D8pmEpAT2jdY
+            jlZQSgo3qhf9R3KwHilIQ7ve9xVlgmJPeYl9zoURQe6cugW0LUM0sssDPjWCDZn9
+            +wIDAQAB
+            -----END PUBLIC KEY-----
+          encryptionKey: 'dGVzdC1lbmNyeXB0aW9uLWtleS1vbmx5LWZvci10ZXN0cy0zMi1ieXRlcw=='

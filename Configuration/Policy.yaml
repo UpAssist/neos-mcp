@@ -4,11 +4,62 @@ privilegeTargets:
       matcher: 'within(UpAssist\Neos\Mcp\Controller\McpBridgeController) && method(public .*->.*Action())'
     'UpAssist.Neos.Mcp:EntityCrud':
       matcher: 'within(UpAssist\Neos\Mcp\Controller\EntityCrudController) && method(public .*->.*Action())'
+    # Editor access. Only the role UpAssist.Neos.Mcp:EditorAccess is granted this target. For the OAuth actions
+    # OAuthController checks it explicitly (for the Neos.Neos:Backend account), so that a logged-in user without the
+    # role sees the no-access page instead of a Flow "access denied".
+    #
+    # WARNING: McpServerController belongs in THIS target only, never in EditorAccessLogin below. EditorAccessLogin is
+    # granted to Neos.Flow:AuthenticatedUser, so it would open the MCP server to every authenticated account.
+    'UpAssist.Neos.Mcp:EditorAccess':
+      matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\OAuthController->(authorize|consent)Action()) || method(UpAssist\Neos\Mcp\EditorAccess\Controller\McpServerController->handleAction())'
+    # Login required for the OAuth actions (never add McpServerController here, see above): makes Flow authenticate
+    # the Neos backend session, and sends a user who is not logged in to the Neos login (and back to the authorize URL afterwards). Grants nothing by itself.
+    'UpAssist.Neos.Mcp:EditorAccessLogin':
+      matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\OAuthController->(authorize|consent)Action())'
+    # Public: Neos.Neos:AllControllerActions covers every controller action, so public endpoints need an explicit grant.
+    # token and revoke are called by Claude without a session (the code with PKCE, or the token, is the credential);
+    # they must never be in EditorAccessLogin. McpServerController's protectedResourceMetadata is read by Claude before
+    # it has a token (RFC 9728); its handleAction must never be public. DiagnosticsController's echoAuth tells
+    # mcp:checkEditorAccess whether the Authorization header reaches PHP (it only answers true/false, never the value).
+    'UpAssist.Neos.Mcp:EditorAccessPublic':
+      matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\OAuthController->(metadata|token|revoke)Action()) || method(UpAssist\Neos\Mcp\EditorAccess\Controller\McpServerController->protectedResourceMetadataAction()) || method(UpAssist\Neos\Mcp\EditorAccess\Controller\DiagnosticsController->echoAuthAction())'
+    # The administrator part of the backend module "AI-assistent". The module privilege (below) also covers these
+    # actions, so AiAssistantController checks this target explicitly and answers 403 without it.
+    'UpAssist.Neos.Mcp:AiAssistantAdmin':
+      matcher: 'method(UpAssist\Neos\Mcp\EditorAccess\Controller\Module\AiAssistantController->(admin|adminRevoke)Action())'
+
+  # Backend module "AI-assistent" (Neos.Neos.modules.management.submodules.aiassistant). A ModulePrivilege is visibility in the
+  # menu plus access to every action of the module controller; granted to the role EditorAccess and to administrators
+  # (who need the module for the overview of all connections).
+  'Neos\Neos\Security\Authorization\Privilege\ModulePrivilege':
+    'UpAssist.Neos.Mcp:Module.AiAssistant':
+      label: 'Access to the AI assistant module'
+      matcher: 'management/aiassistant'
 
 roles:
+  'Neos.Flow:Everybody':
+    privileges:
+      - privilegeTarget: 'UpAssist.Neos.Mcp:EditorAccessPublic'
+        permission: GRANT
   'Neos.Neos:Administrator':
     privileges:
+      - privilegeTarget: 'UpAssist.Neos.Mcp:Module.AiAssistant'
+        permission: GRANT
+      - privilegeTarget: 'UpAssist.Neos.Mcp:AiAssistantAdmin'
+        permission: GRANT
       - privilegeTarget: 'UpAssist.Neos.Mcp:McpBridge'
         permission: GRANT
       - privilegeTarget: 'UpAssist.Neos.Mcp:EntityCrud'
+        permission: GRANT
+  'Neos.Flow:AuthenticatedUser':
+    privileges:
+      - privilegeTarget: 'UpAssist.Neos.Mcp:EditorAccessLogin'
+        permission: GRANT
+  'UpAssist.Neos.Mcp:EditorAccess':
+    label: 'AI assistant (Editor access)'
+    description: 'May connect Claude to Neos with their own account (Editor access).'
+    privileges:
+      - privilegeTarget: 'UpAssist.Neos.Mcp:EditorAccess'
+        permission: GRANT
+      - privilegeTarget: 'UpAssist.Neos.Mcp:Module.AiAssistant'
         permission: GRANT

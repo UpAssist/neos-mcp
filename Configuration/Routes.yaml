@@ -1,4 +1,105 @@
 -
+  name: 'MCP Editor access: authorization server metadata (RFC 8414)'
+  uriPattern: '.well-known/oauth-authorization-server'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'OAuth'
+    '@action': 'metadata'
+    '@format': 'json'
+  httpMethods: ['GET']
+
+-
+  name: 'MCP Editor access: authorize'
+  uriPattern: 'neos/mcp/oauth/authorize'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'OAuth'
+    '@action': 'authorize'
+    '@format': 'html'
+  # the Neos login sends the user back to the intercepted request with all its query parameters
+  appendExceedingArguments: true
+  httpMethods: ['GET']
+
+-
+  name: 'MCP Editor access: consent'
+  uriPattern: 'neos/mcp/oauth/authorize'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'OAuth'
+    '@action': 'consent'
+    '@format': 'html'
+  httpMethods: ['POST']
+
+-
+  name: 'MCP Editor access: token'
+  uriPattern: 'neos/mcp/oauth/token'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'OAuth'
+    '@action': 'token'
+    '@format': 'json'
+  httpMethods: ['POST']
+
+-
+  name: 'MCP Editor access: revoke (RFC 7009)'
+  uriPattern: 'neos/mcp/oauth/revoke'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'OAuth'
+    '@action': 'revoke'
+    '@format': 'json'
+  httpMethods: ['POST']
+
+-
+  name: 'MCP Editor access: MCP server (Streamable HTTP)'
+  uriPattern: 'neos/mcp/server'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'McpServer'
+    '@action': 'handle'
+    '@format': 'json'
+  httpMethods: ['POST', 'GET', 'DELETE']
+
+-
+  name: 'MCP Editor access: protected resource metadata (RFC 9728), root'
+  uriPattern: '.well-known/oauth-protected-resource'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'McpServer'
+    '@action': 'protectedResourceMetadata'
+    '@format': 'json'
+  httpMethods: ['GET']
+
+-
+  name: 'MCP Editor access: protected resource metadata (RFC 9728), for the resource path'
+  uriPattern: '.well-known/oauth-protected-resource/neos/mcp/server'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'McpServer'
+    '@action': 'protectedResourceMetadata'
+    '@format': 'json'
+  httpMethods: ['GET']
+
+-
+  name: 'MCP Editor access: diagnostics, is the Authorization header passed to PHP'
+  uriPattern: 'neos/mcp/diagnostics/echo-auth'
+  defaults:
+    '@package': 'UpAssist.Neos.Mcp'
+    '@subpackage': 'EditorAccess'
+    '@controller': 'Diagnostics'
+    '@action': 'echoAuth'
+    '@format': 'json'
+  httpMethods: ['GET']
+
+-
   name: 'MCP Entity CRUD'
   uriPattern: 'neos/mcp/entity/{@action}'
   defaults:

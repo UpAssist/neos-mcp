@@ -1,0 +1,767 @@
+[
+  {
+    "name": "neos_get_site_context",
+    "description": "Get the site context: site name, available content NodeTypes with their properties, current page tree, and editorial workflow instructions. Always call this first at the start of any Neos content editing session. On a multi-site instance \"sites\" lists all sites; pass \"site\" to get the context of another site than the default one. Neos 9: each node type also lists its \"references\" to other nodes, see neos_list_node_types. The \"dimensions\" in the result list the content dimensions (for example language or country) with their default and fallback chains; pass \"dimensions\" to the other tools to work in one of them.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "site": {
+          "type": "string",
+          "description": "Site node name (see neos_list_sites). Defaults to the default site of the instance."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_list_sites",
+    "description": "List all sites of the Neos instance: name, node name, online state, domains and which one is the default site. Pass a site node name as \"site\" to neos_get_site_context, neos_list_pages, neos_list_pending_changes and neos_publish_changes to work on a site other than the default one.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_setup_workspace",
+    "description": "Idempotently create the shared MCP review workspace. Call this once before making any content changes if the workspace does not exist yet.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_list_pages",
+    "description": "List all document nodes (pages) in the Neos CMS site as a flat tree with paths and titles. Neos 9: each page also lists its \"references\" (nodeAggregateIds of the referenced nodes).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string",
+          "default": "mcp",
+          "description": "Workspace name. Use \"live\" for published content, \"mcp\" for staged changes."
+        },
+        "site": {
+          "type": "string",
+          "description": "Site node name (see neos_list_sites). Defaults to the default site of the instance."
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content dimensions as an object, e.g. {\"language\":\"nl\"} or {\"language\":\"nl\",\"country\":\"be\"} (see \"dimensions\" in neos_get_site_context for the available values). Dimensions you leave out keep their default value; without this argument the default dimensions are used. Pages that only exist in another dimension and are shown through a fallback have \"fallback\": true."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_get_page_content",
+    "description": "Get all content nodes on a specific page with their properties. Neos 9: each node also lists its \"references\" (nodeAggregateIds of the referenced nodes, in the format neos_update_node_property accepts). Call neos_get_site_context first if you have not already done so this session.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "description": "Node identifier — use the nodeAggregateId (Neos 9) or path (Neos 8) from neos_get_site_context / neos_list_pages"
+        },
+        "workspace": {
+          "type": "string",
+          "default": "mcp",
+          "description": "Workspace name"
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content dimensions as an object, e.g. {\"language\":\"nl\"} or {\"language\":\"nl\",\"country\":\"be\"} (see \"dimensions\" in neos_get_site_context for the available values). Dimensions you leave out keep their default value; without this argument the default dimensions are used."
+        }
+      },
+      "required": [
+        "node_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_get_document_properties",
+    "description": "Get all properties of a document node (page) without its content nodes. Use this for SEO fields, meta data, and other document-level properties. Neos 9: the document's \"references\" (nodeAggregateIds of the referenced nodes) are listed next to \"properties\".",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "description": "Node identifier — use the nodeAggregateId (Neos 9) or path (Neos 8) from neos_get_site_context / neos_list_pages"
+        },
+        "workspace": {
+          "type": "string",
+          "default": "mcp",
+          "description": "Workspace name. Use \"live\" for published content, \"mcp\" for staged changes."
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content dimensions as an object, e.g. {\"language\":\"nl\"} or {\"language\":\"nl\",\"country\":\"be\"} (see \"dimensions\" in neos_get_site_context for the available values). Dimensions you leave out keep their default value; without this argument the default dimensions are used."
+        }
+      },
+      "required": [
+        "node_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_list_node_types",
+    "description": "List available content node types with their property schemas. Useful to know which types and properties are available before creating or updating nodes. Neos 9: references to other nodes (for example selected brands or a contact person) are listed separately under \"references\", each with \"type\" (\"reference\" for one node, \"references\" for several), \"label\" and \"targetNodeTypes\" (the node types that can be referenced, null if any node can). In Neos 8 references are regular properties of type \"reference\"/\"references\".",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "filter": {
+          "type": "string",
+          "enum": [
+            "content",
+            "document",
+            "all"
+          ],
+          "default": "content",
+          "description": "\"content\" for content elements, \"document\" for page types, \"all\" for everything"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_list_pending_changes",
+    "description": "List all content changes staged in the MCP workspace that have not yet been published to live. Call this before neos_publish_changes to review what will go live.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string",
+          "default": "mcp",
+          "description": "Workspace name to check for pending changes"
+        },
+        "site": {
+          "type": "string",
+          "description": "Only list changes of this site (site node name, see neos_list_sites). Without it, changes of all sites are listed, each with its \"site\"."
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content dimensions as an object, e.g. {\"language\":\"nl\"} or {\"language\":\"nl\",\"country\":\"be\"} (see \"dimensions\" in neos_get_site_context for the available values). Dimensions you leave out keep their default value; without this argument the default dimensions are used. Only list the changes made in these dimensions. Without it, the changes of all dimensions are listed, each with its \"dimensions\"."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_get_preview_url",
+    "description": "Generate a time-limited public preview URL for a page in the MCP workspace. The URL can be opened in any browser without logging into Neos — valid for 24 hours.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "description": "Node identifier — use the nodeAggregateId (Neos 9) or path (Neos 8) from neos_list_pages"
+        },
+        "workspace": {
+          "type": "string",
+          "default": "mcp",
+          "description": "Workspace to preview"
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content dimensions as an object, e.g. {\"language\":\"nl\"} or {\"language\":\"nl\",\"country\":\"be\"} (see \"dimensions\" in neos_get_site_context for the available values). Dimensions you leave out keep their default value; without this argument the default dimensions are used. The preview URL shows the page in these dimensions, including the URL prefix the site uses for them (e.g. /nl)."
+        }
+      },
+      "required": [
+        "node_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_create_content_node",
+    "description": "Create a new content element inside a page's content collection. Call neos_get_site_context first if you have not already done so this session. Always writes to the mcp workspace.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "parent_id": {
+          "type": "string",
+          "description": "Parent node identifier — the content collection to add to. Use nodeAggregateId (Neos 9) or path (Neos 8)."
+        },
+        "node_type": {
+          "type": "string",
+          "description": "Node type name, e.g. UpAssist.Site:Content.Headline"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {},
+          "default": {},
+          "description": "Property key-value pairs to set on the new node. Use neos_list_node_types to see available properties. Values are resolved like in neos_update_node_property (asset identifiers, link URIs or { href, … } objects, nodeAggregateIds for references)."
+        },
+        "workspace": {
+          "type": "string",
+          "default": "mcp",
+          "description": "Draft workspace name"
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content dimensions as an object, e.g. {\"language\":\"nl\"} or {\"language\":\"nl\",\"country\":\"be\"} (see \"dimensions\" in neos_get_site_context for the available values). Dimensions you leave out keep their default value; without this argument the default dimensions are used. The content is created in these dimensions; the parent has to exist there."
+        }
+      },
+      "required": [
+        "parent_id",
+        "node_type"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_update_node_property",
+    "description": "Update a single property on an existing content node. Call neos_get_site_context first if you have not already done so this session. Always writes to the mcp workspace.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "description": "Node identifier — use nodeAggregateId (Neos 9) or contextPath/path (Neos 8)"
+        },
+        "property": {
+          "type": "string",
+          "description": "Property or reference name to update"
+        },
+        "value": {
+          "description": "New property value (string, number, boolean, or object). Image/asset properties: the asset identifier. Link properties (type Neos\\Neos\\Domain\\Link\\Link): a URI string such as \"node://<nodeAggregateId>\", \"asset://<id>\" or \"https://…\", or an object { href, title?, target?, rel?, download? }; an empty string clears the link. A node:// target must exist in the workspace (check with neos_list_pages), otherwise the write is rejected. References (Neos 9: listed under \"references\" of the node type in neos_list_node_types, not under \"properties\"): a nodeAggregateId for type \"reference\", an array of nodeAggregateIds for type \"references\" (the complete new list in the desired order, it replaces the old one); an empty string or empty array clears them. Every target must exist in the workspace and be of one of the reference's \"targetNodeTypes\" (if set), otherwise the write is rejected. The current targets are shown under \"references\" in neos_get_page_content / neos_get_document_properties."
+        },
+        "workspace": {
+          "type": "string",
+          "default": "mcp",
+          "description": "Workspace to write to"
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content dimensions as an object, e.g. {\"language\":\"nl\"} or {\"language\":\"nl\",\"country\":\"be\"} (see \"dimensions\" in neos_get_site_context for the available values). Dimensions you leave out keep their default value; without this argument the default dimensions are used. The property is changed in exactly these dimensions; a node that only exists in another dimension is refused, create a variant first with neos_create_node_variant."
+        }
+      },
+      "required": [
+        "node_id",
+        "property"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_delete_node",
+    "description": "Mark a content node as removed in the mcp workspace. The deletion is staged and will only go live after neos_publish_changes is called. With \"dimensions\" only the variant in those dimensions is removed, the variants in other dimensions stay. Neos 8 refuses a node that is only shown through a fallback; Neos 9 then removes the page from the requested dimension (and its specializations) only, the page stays in the dimension it is stored in.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "description": "Node identifier — use nodeAggregateId (Neos 9) or contextPath/path (Neos 8)"
+        },
+        "workspace": {
+          "type": "string",
+          "default": "mcp",
+          "description": "Workspace to operate in"
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content dimensions as an object, e.g. {\"language\":\"nl\"} or {\"language\":\"nl\",\"country\":\"be\"} (see \"dimensions\" in neos_get_site_context for the available values). Dimensions you leave out keep their default value; without this argument the default dimensions are used."
+        }
+      },
+      "required": [
+        "node_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_publish_changes",
+    "description": "Publish all pending changes from the mcp workspace to live. This is irreversible. Always call neos_list_pending_changes first and confirm with the user before publishing. On a multi-site instance, pass \"site\" to publish only the changes of that site; without it, the changes of all sites go live. Without \"dimensions\" the changes of all content dimensions go live; with \"dimensions\" only the changes made in those dimensions (on Neos 9 a node that also changed in another dimension is skipped and listed in skippedNodes, because Neos publishes whole nodes).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "workspace": {
+          "type": "string",
+          "default": "mcp",
+          "description": "Workspace to publish from"
+        },
+        "site": {
+          "type": "string",
+          "description": "Only publish changes of this site (site node name, see neos_list_sites). Without it, all pending changes of all sites are published."
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content dimensions as an object, e.g. {\"language\":\"nl\"} or {\"language\":\"nl\",\"country\":\"be\"} (see \"dimensions\" in neos_get_site_context for the available values). Dimensions you leave out keep their default value; without this argument the default dimensions are used. Only publish the changes made in these dimensions. Without it, the changes of all dimensions go live."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_create_document_node",
+    "description": "Create a new page (document node) as a child of a parent page. Call neos_get_site_context first to see available document NodeTypes and the page tree. Always writes to the mcp workspace.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "parent_id": {
+          "type": "string",
+          "description": "Parent node identifier — use nodeAggregateId (Neos 9) or path (Neos 8)."
+        },
+        "node_type": {
+          "type": "string",
+          "description": "Document node type name, e.g. UpAssist.Site:Document.Page"
+        },
+        "properties": {
+          "type": "object",
+          "additionalProperties": {},
+          "default": {},
+          "description": "Property key-value pairs, e.g. { title: \"About us\", uriPathSegment: \"about-us\" }. Values are resolved like in neos_update_node_property (asset identifiers, link URIs or { href, … } objects, nodeAggregateIds for references)."
+        },
+        "workspace": {
+          "type": "string",
+          "default": "mcp",
+          "description": "Draft workspace name"
+        },
+        "node_name": {
+          "type": "string",
+          "description": "URL slug used as the node name (auto-generated from nodeType if omitted)"
+        },
+        "insert_before": {
+          "type": "string",
+          "description": "Sibling node identifier — insert the new page before this sibling"
+        },
+        "insert_after": {
+          "type": "string",
+          "description": "Sibling node identifier — insert the new page after this sibling"
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content dimensions as an object, e.g. {\"language\":\"nl\"} or {\"language\":\"nl\",\"country\":\"be\"} (see \"dimensions\" in neos_get_site_context for the available values). Dimensions you leave out keep their default value; without this argument the default dimensions are used. The page is created in these dimensions; the parent has to exist there."
+        }
+      },
+      "required": [
+        "parent_id",
+        "node_type"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_move_node",
+    "description": "Reorder or reparent a page or content node. Provide exactly one of insert_before, insert_after, or new_parent_id. Always writes to the mcp workspace.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "description": "Node identifier to move — use nodeAggregateId (Neos 9) or contextPath (Neos 8)"
+        },
+        "insert_before": {
+          "type": "string",
+          "description": "Sibling node identifier — move to appear before this sibling"
+        },
+        "insert_after": {
+          "type": "string",
+          "description": "Sibling node identifier — move to appear after this sibling"
+        },
+        "new_parent_id": {
+          "type": "string",
+          "description": "New parent node identifier — move into this parent (as last child)"
+        },
+        "workspace": {
+          "type": "string",
+          "default": "mcp",
+          "description": "Draft workspace name"
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Content dimensions as an object, e.g. {\"language\":\"nl\"} or {\"language\":\"nl\",\"country\":\"be\"} (see \"dimensions\" in neos_get_site_context for the available values). Dimensions you leave out keep their default value; without this argument the default dimensions are used."
+        }
+      },
+      "required": [
+        "node_id"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_create_node_variant",
+    "description": "Create a variant of a page or content node in another content dimension (for example a translation when the dimension is a language), starting from the node as it exists in the source dimensions. Use mode \"copy\" to start from the source content, or \"empty\" for a variant without properties and content. The parent has to exist in the target dimensions first: create variants top-down. Writes to the mcp workspace. Needed before you can change a node that is only shown in the target dimensions through a fallback.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "node_id": {
+          "type": "string",
+          "description": "Node identifier — use nodeAggregateId (Neos 9) or contextPath/path (Neos 8)"
+        },
+        "dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Target dimensions the variant is created in, e.g. {\"language\":\"nl\"}, several dimensions can be combined (see \"dimensions\" in neos_get_site_context)"
+        },
+        "source_dimensions": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Dimensions of the node to start from. Defaults to the default dimensions."
+        },
+        "mode": {
+          "type": "string",
+          "enum": [
+            "copy",
+            "empty"
+          ],
+          "default": "copy",
+          "description": "\"copy\": copy properties and content from the source. \"empty\": no properties (except the URL segment) and no content."
+        },
+        "workspace": {
+          "type": "string",
+          "default": "mcp",
+          "description": "Draft workspace name"
+        }
+      },
+      "required": [
+        "node_id",
+        "dimensions"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_restart",
+    "description": "Restart this Neos MCP server. Use after the MCP bridge code or MCP client has been rebuilt to pick up changes.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_list_assets",
+    "description": "List assets (images, documents, etc.) from the Neos Media Manager. Filter by media type or tag. Returns identifier, title, filename, mediaType, fileSize, tags, and collections.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "mediaType": {
+          "type": "string",
+          "default": "image",
+          "description": "Media type prefix to filter on, e.g. \"image\", \"video\", \"application\". Empty string for all types."
+        },
+        "tag": {
+          "type": "string",
+          "default": "",
+          "description": "Filter by tag label (exact match). Empty string for no tag filter."
+        },
+        "limit": {
+          "type": "number",
+          "default": 50,
+          "description": "Maximum number of assets to return (default 50)."
+        },
+        "offset": {
+          "type": "number",
+          "default": 0,
+          "description": "Offset for pagination (default 0)."
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_list_asset_tags",
+    "description": "List all available tags in the Neos Media Manager. Use these tags to filter assets with neos_list_assets.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_upload_asset",
+    "description": "Upload a file (image, PDF, video, …) into the Neos Media Manager. Provide exactly one source: a local file_path, a url to download, or base64_content. If a file with identical content already exists, the existing asset is returned (duplicate: true). The returned identifier can be used as value for image/asset properties via neos_update_node_property.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "file_path": {
+          "type": "string",
+          "description": "Absolute path to a local file to upload"
+        },
+        "url": {
+          "type": "string",
+          "description": "HTTP(S) URL of a file to download and upload"
+        },
+        "base64_content": {
+          "type": "string",
+          "description": "Base64 encoded file content (data URI prefix allowed); requires filename"
+        },
+        "filename": {
+          "type": "string",
+          "description": "Target filename incl. extension. Defaults to the name from file_path or url."
+        },
+        "title": {
+          "type": "string",
+          "default": "",
+          "description": "Asset title"
+        },
+        "caption": {
+          "type": "string",
+          "default": "",
+          "description": "Asset caption"
+        },
+        "copyright_notice": {
+          "type": "string",
+          "default": "",
+          "description": "Copyright notice"
+        },
+        "tags": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Tag labels to assign; missing tags are created"
+        },
+        "asset_collections": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "description": "Asset collection titles to add the asset to; missing collections are created"
+        },
+        "allow_duplicate": {
+          "type": "boolean",
+          "default": false,
+          "description": "Create a new asset even if identical content already exists"
+        }
+      },
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_entity_discover",
+    "description": "Discover all Doctrine entities exposed via MCP. Returns entity schemas with fields, filters, and available actions. Call this first before using other entity tools.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {},
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_entity_list",
+    "description": "List entities from a custom Doctrine table. Use neos_entity_discover first to see available entities and their filters.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "description": "Entity key from neos_entity_discover, e.g. \"notifications\""
+        },
+        "filter": {
+          "type": "string",
+          "default": "",
+          "description": "Named filter from the entity schema, e.g. \"active\" or \"byFilter\""
+        },
+        "filter_params": {
+          "type": "string",
+          "default": "{}",
+          "description": "JSON object of filter parameters, e.g. {\"filter\":\"draft\",\"limit\":10}"
+        },
+        "limit": {
+          "type": "number",
+          "default": 50,
+          "description": "Max items to return"
+        },
+        "offset": {
+          "type": "number",
+          "default": 0,
+          "description": "Pagination offset"
+        }
+      },
+      "required": [
+        "entity"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_entity_show",
+    "description": "Get a single entity by its UUID identifier.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "description": "Entity key, e.g. \"notifications\""
+        },
+        "identifier": {
+          "type": "string",
+          "description": "UUID of the entity"
+        }
+      },
+      "required": [
+        "entity",
+        "identifier"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_entity_create",
+    "description": "Create a new entity. Use neos_entity_discover to see required fields and their types. For markdown fields, pass raw markdown text.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "description": "Entity key, e.g. \"notifications\""
+        },
+        "properties": {
+          "type": "string",
+          "description": "JSON object of field values, e.g. {\"title\":\"New notification\",\"contentMarkdown\":\"**Hello** world\"}"
+        }
+      },
+      "required": [
+        "entity",
+        "properties"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_entity_update",
+    "description": "Update an existing entity. Only pass the fields you want to change.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "description": "Entity key, e.g. \"notifications\""
+        },
+        "identifier": {
+          "type": "string",
+          "description": "UUID of the entity to update"
+        },
+        "properties": {
+          "type": "string",
+          "description": "JSON object of fields to update, e.g. {\"title\":\"Updated title\"}"
+        }
+      },
+      "required": [
+        "entity",
+        "identifier",
+        "properties"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_entity_delete",
+    "description": "Delete an entity by its UUID.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "description": "Entity key, e.g. \"notifications\""
+        },
+        "identifier": {
+          "type": "string",
+          "description": "UUID of the entity to delete"
+        }
+      },
+      "required": [
+        "entity",
+        "identifier"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  },
+  {
+    "name": "neos_entity_action",
+    "description": "Execute a named action on an entity (e.g. publish, archive, unpublish). Use neos_entity_discover to see available actions.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "entity": {
+          "type": "string",
+          "description": "Entity key, e.g. \"notifications\""
+        },
+        "action": {
+          "type": "string",
+          "description": "Action name from entity schema, e.g. \"publish\""
+        },
+        "identifier": {
+          "type": "string",
+          "default": "",
+          "description": "UUID of the entity (required if the action operates on a specific entity)"
+        },
+        "params": {
+          "type": "string",
+          "default": "{}",
+          "description": "JSON object of additional action parameters"
+        }
+      },
+      "required": [
+        "entity",
+        "action"
+      ],
+      "additionalProperties": false,
+      "$schema": "http://json-schema.org/draft-07/schema#"
+    }
+  }
+]

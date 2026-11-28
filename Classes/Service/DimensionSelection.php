@@ -47,6 +47,21 @@ class DimensionSelection
     }
 
     /**
+     * Parses the "dimensions" argument (see parseArgument()) and checks every dimension and value against the
+     * available ones. Returns null when nothing was requested. Used by Editor access (the same method name as on the
+     * Neos 8 line); unlike Neos 8 the dimensions that are left out are not filled in here, because the defaults depend
+     * on the site: the content services complete them (see complete()).
+     *
+     * @return array<string, string>|null
+     * @throws InvalidDimensionsException
+     */
+    public function parse(mixed $raw): ?array
+    {
+        $requested = self::parseArgument($raw);
+        return $requested === null ? null : $this->complete($requested, []);
+    }
+
+    /**
      * Validates requested dimensions against the available ones and completes them with the
      * defaults (the site's default coordinates) for the dimensions that were left out.
      *

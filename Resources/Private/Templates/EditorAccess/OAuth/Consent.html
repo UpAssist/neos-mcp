@@ -1,0 +1,15 @@
+<f:layout name="EditorAccess" />
+
+<f:section name="title"><f:translate id="consent.title" package="UpAssist.Neos.Mcp" source="EditorAccess" /></f:section>
+
+<f:section name="content">
+    <p class="upassist-mcp-text"><f:translate id="consent.text" package="UpAssist.Neos.Mcp" source="EditorAccess" arguments="{0: userName, 1: siteNames}" /></p>
+    <p class="upassist-mcp-meta"><f:translate id="consent.client" package="UpAssist.Neos.Mcp" source="EditorAccess" arguments="{0: clientName, 1: clientHost}" /></p>
+    <f:form action="consent" method="post" name="consent">
+        <f:form.hidden name="pendingAuthorization" value="{pendingAuthorization}" />
+        <div class="upassist-mcp-actions">
+            <button type="submit" name="decision" value="deny" class="neos-button"><f:translate id="consent.deny" package="UpAssist.Neos.Mcp" source="EditorAccess" /></button>
+            <button type="submit" name="decision" value="allow" class="neos-button neos-button-primary"><f:translate id="consent.allow" package="UpAssist.Neos.Mcp" source="EditorAccess" /></button>
+        </div>
+    </f:form>
+</f:section>

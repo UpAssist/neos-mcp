@@ -17,3 +17,18 @@ UpAssist\Neos\Mcp\Http\Middleware\PreviewTokenMiddleware:
         arguments:
           1:
             value: 'UpAssist_Neos_Mcp_PreviewTokens'
+
+UpAssist\Neos\Mcp\EditorAccess\OAuth\ClientMetadataResolver:
+  properties:
+    cache:
+      object:
+        factoryObjectName: Neos\Flow\Cache\CacheManager
+        factoryMethodName: getCache
+        arguments:
+          1:
+            value: 'UpAssist_Neos_Mcp_ClientMetadata'
+
+
+# Neos 9: what a failed Editor-access tool call discards (temporary no-op until the write services land).
+UpAssist\Neos\Mcp\EditorAccess\Mcp\WriteRollback:
+  className: UpAssist\Neos\Mcp\Service\Content\Neos9WriteRollback
