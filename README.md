@@ -622,7 +622,7 @@ Pass the base URL with `--url`; without it the `resourceUrl` setting is used. Th
 ### What the assistant does in Editor access
 
 - All changes go to a private **AI workspace** per user, named `mcp-<hash>` (`AI – <full name>`), based on `live` and owned by the user. Other editors and administrators cannot open it.
-- The editor reviews the changes in the Workspaces module: **Beheer → Werkruimten** (*Management → Workspaces*) → `AI – <full name>` → **Herziening** (*Review*). There each change can be published or discarded. In Neos 8 the editor should **not** select the AI workspace as their own target workspace in the content module: their own publishes would then go into the AI workspace instead of live. Publishing to live from there needs Neos' own privilege to publish to live (a Restricted Editor can review and discard, not publish).
+- The editor reviews the changes in the Workspaces module: **Beheer → Werkruimten** (*Management → Workspaces*), at `AI – <full name>` (open its review; the button is called *Review* in English, *Herziening* in the Neos 8 Dutch UI). There each change can be published or discarded. The editor should **not** select the AI workspace as their own target workspace in the content module: their own publishes would then go into the AI workspace instead of live. Publishing to live from there needs Neos' own privilege to publish to live (a Restricted Editor can review and discard, not publish).
 - The assistant publishes only when the editor explicitly asks for it (`neos_publish_changes`, scope `neos:publish`); it publishes the AI workspace only. If the editor changed the same node in another workspace, whoever publishes last wins.
 - There are no preview links in Editor access, and the tools have no `workspace` argument.
 
