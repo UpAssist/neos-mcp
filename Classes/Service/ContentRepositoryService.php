@@ -302,6 +302,14 @@ class ContentRepositoryService
     }
 
     /**
+     * The content repository of the default site, whatever site is selected.
+     */
+    public function getDefaultSiteContentRepositoryId(): ContentRepositoryId
+    {
+        return $this->getDefaultSite()->getConfiguration()->contentRepositoryId;
+    }
+
+    /**
      * The site's configured default dimension space point (e.g. {language: de}).
      * Sites without content dimensions resolve this to the dimensionless point,
      * so this is safe to use in place of DimensionSpacePoint::createWithoutDimensions()

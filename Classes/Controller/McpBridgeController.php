@@ -456,7 +456,7 @@ class McpBridgeController extends ActionController
     public function publishChangesAction(string $workspace = 'mcp'): void
     {
         $this->checkAuth();
-        $this->assignFromService(fn () => $this->publishService->publish($workspace, $this->requestedSite, $this->requestedDimensions));
+        $this->assignFromService(fn () => $this->publishService->publishInSite($this->requestedSite, $workspace, $this->requestedDimensions));
     }
 
     // -------------------------------------------------------------------------

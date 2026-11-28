@@ -119,6 +119,44 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
     }
 
     /**
+     * The tools ask for the AI workspace before they select the site of the call (shared tool code), so the AI
+     * workspace always lives in the content repository of the default site, whatever site an earlier call in the same
+     * process selected (multi content repository: a known limit, see the Task 7 report).
+     *
+     * @test
+     */
+    public function testWorkspaceLivesInTheContentRepositoryOfTheDefaultSiteWhateverSiteIsSelected(): void
+    {
+        $site = new \Neos\Neos\Domain\Model\Site('other-cr-site');
+        $site->setName('Zzz Other CR'); // sorts after "Test Site", which stays the default site
+        $site->setState(\Neos\Neos\Domain\Model\Site::STATE_ONLINE);
+        $site->setSiteResourcesPackageKey('UpAssist.Neos.Mcp');
+        $this->objectManager->get(\Neos\Neos\Domain\Repository\SiteRepository::class)->add($site);
+        $this->persistenceManager->persistAll();
+        $contentRepositoryService = $this->objectManager->get(\UpAssist\Neos\Mcp\Service\ContentRepositoryService::class);
+        // as an earlier call (or request in a long-running process) could have left it
+        $contentRepositoryService->selectSite('other-cr-site');
+        self::assertSame('mcp_test_other', $contentRepositoryService->getContentRepositoryId()->value);
+
+        $this->authenticateAs('editor');
+        try {
+            $name = $this->service->ensureNameFor($this->user('editor'));
+        } finally {
+            $contentRepositoryService->selectSite(null);
+        }
+
+        self::assertNotNull($this->contentRepository()->findWorkspaceByName(WorkspaceName::fromString($name)));
+        self::assertSame([[self::CONTENT_REPOSITORY_ID, $name, $this->user('editor')->getId()->value]], $this->records());
+        // and again (adoption reads the same content repository)
+        $contentRepositoryService->selectSite('other-cr-site');
+        try {
+            self::assertSame($name, $this->service->ensureNameFor($this->user('editor')));
+        } finally {
+            $contentRepositoryService->selectSite(null);
+        }
+    }
+
+    /**
      * @test
      */
     public function testIdempotent(): void

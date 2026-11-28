@@ -76,8 +76,16 @@ Neos:
                 label: Nederland
               be:
                 label: België
+      # A second content repository, never set up: only the site "other-cr-site" uses it, and only tests that create
+      # that site (multi content repository behaviour of Editor access, see AiWorkspaceServiceTest).
+      mcp_test_other:
+        preset: default
+        contentDimensions: []
   Neos:
     sites:
+      other-cr-site:
+        preset: default
+        contentRepository: mcp_test_other
       test-site: &mcpTestSite
         preset: default
         contentRepository: mcp_test

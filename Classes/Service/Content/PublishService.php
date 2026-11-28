@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\Service\Content;
 
+use Neos\ContentRepository\Core\Feature\WorkspaceCommandSkipped;
 use Neos\Flow\Annotations as Flow;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 use UpAssist\Neos\Mcp\Service\ContentRepositoryService;
@@ -39,14 +40,42 @@ class PublishService
      * of the site, [] = all dimensions) limits the publishing to the changes made in those dimensions; a node that
      * also has pending changes in other dimensions is skipped and reported in "skippedNodes".
      *
-     * Failures of the content repository (e.g. nothing to publish without a site) are let through, as the REST bridge
-     * always did.
+     * Editor access (this contract method): a workspace without anything to publish is 0 published nodes, as on
+     * Neos 8. Other failures of the content repository are let through.
      *
      * @param array<string, string> $dimensions
      * @return array{success: bool, publishedNodes: int, workspace: string, site: ?string, targetWorkspace: string, dimensions?: array<string, string>, skippedNodes?: array<int, array<string, mixed>>}
      * @throws BridgeException 404 unknown workspace or site, 400 invalid dimensions
      */
     public function publish(string $workspaceName, ?string $site, array $dimensions = []): array
+    {
+        try {
+            return $this->publishInSite($site, $workspaceName, $dimensions);
+        } catch (WorkspaceCommandSkipped $exception) {
+            // Neos 9 refuses to publish a workspace without changes (only reached without site and dimensions: with
+            // either of them nothing to publish is 0 already)
+            if ($exception->getCode() !== 1730463156) {
+                throw $exception;
+            }
+            return [
+                'success' => true,
+                'publishedNodes' => 0,
+                'workspace' => $workspaceName,
+                'site' => null,
+                'targetWorkspace' => 'live',
+            ];
+        }
+    }
+
+    /**
+     * publish() as the REST bridge answers: failures of the content repository (e.g. nothing to publish without a
+     * site) are let through, as the REST bridge always did.
+     *
+     * @param array<string, string> $dimensions
+     * @return array{success: bool, publishedNodes: int, workspace: string, site: ?string, targetWorkspace: string, dimensions?: array<string, string>, skippedNodes?: array<int, array<string, mixed>>}
+     * @throws BridgeException 404 unknown workspace or site, 400 invalid dimensions
+     */
+    public function publishInSite(?string $site, string $workspaceName, array $dimensions = []): array
     {
         $this->nodeLocator->select($site, $dimensions);
         if (!$this->crService->workspaceExists($workspaceName)) {

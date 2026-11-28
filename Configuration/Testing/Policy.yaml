@@ -1,0 +1,7 @@
+# Testing only: a page nobody may edit (ToolBehaviourTest::testMissingEditPrivilegeReturnsToolError). The target is
+# granted to no role, so Neos' node privileges refuse every change to nodes with the subtree tag "locked" of the test
+# content repository (McpTestCase::createSites() tags the page /test-site/locked).
+privilegeTargets:
+  'Neos\Neos\Security\Authorization\Privilege\EditNodePrivilege':
+    'UpAssist.Neos.Mcp:Testing.LockedPage':
+      matcher: 'mcp_test:locked'

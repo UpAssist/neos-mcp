@@ -128,7 +128,7 @@ class ContentWriteService
      * copies properties and content; mode "empty" creates the variant without properties and content.
      *
      * @param array<string, string> $dimensions the dimensions to create the variant in
-     * @return array{success: bool, mode: string, node: array<string, mixed>}
+     * @return array{success: bool, mode: string, sourceDimensions: array<string, string>, node: array<string, mixed>}
      * @throws BridgeException
      */
     public function createNodeVariant(string $workspaceName, string $contextPath, string $sourceDimensions = '', string $mode = 'copy', array $dimensions = []): array
@@ -137,7 +137,15 @@ class ContentWriteService
         $source = self::parseSourceDimensions($sourceDimensions);
         // The node exists in the source dimensions, not (yet) in the target dimensions.
         $located = $this->nodeLocator->locate($workspaceName, $contextPath, $source ?? []);
-        return $this->doCreateNodeVariant($located['site'], $workspaceName, $located['nodeAggregateId'], $sourceDimensions, $mode, $dimensions, trim($contextPath));
+        $result = $this->doCreateNodeVariant($located['site'], $workspaceName, $located['nodeAggregateId'], $sourceDimensions, $mode, $dimensions, trim($contextPath));
+        // Editor access: the result keys of Neos 8, which also names the dimensions the variant was made from (completed
+        // with the defaults of the node's site, which doCreateNodeVariant() selected)
+        return [
+            'success' => $result['success'],
+            'mode' => $result['mode'],
+            'sourceDimensions' => $this->crService->resolveDimensionSpacePoint($source ?? [])->coordinates,
+            'node' => $result['node'],
+        ];
     }
 
     /**

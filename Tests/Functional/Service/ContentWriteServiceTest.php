@@ -108,6 +108,10 @@ class ContentWriteServiceTest extends ContentRepositoryTestCase
 
         $variant = $this->service->createNodeVariant(self::T1, self::ABOUT_ID, '', 'copy', ['language' => 'de']);
         self::assertSame('copy', $variant['mode']);
+        // Editor access gets the Neos 8 result keys: sourceDimensions (completed with the site's defaults), the REST
+        // bridge (createNodeVariantInSite) keeps its own result (snapshots)
+        self::assertSame(['success', 'mode', 'sourceDimensions', 'node'], array_keys($variant));
+        self::assertSame(['language' => 'en', 'country' => 'nl'], $variant['sourceDimensions']);
         self::assertSame(['language' => 'de', 'country' => 'nl'], $variant['node']['dimensions']);
         self::assertFalse($this->reader->getDocumentProperties(self::T1, self::ABOUT_ID, ['language' => 'de'])['fallback']);
         self::assertTrue($this->reader->getDocumentProperties('live', self::ABOUT_ID, ['language' => 'de'])['fallback']);

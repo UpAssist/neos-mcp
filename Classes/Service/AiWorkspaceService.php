@@ -99,7 +99,10 @@ class AiWorkspaceService
 
     /**
      * The name of the user's AI workspace, which is created (again, after it was deleted) when it does not exist. Safe
-     * to call repeatedly. The workspace lives in the content repository of the current site (ContentRepositoryService).
+     * to call repeatedly. The workspace lives in the content repository of the default site, whatever site is
+     * selected: the tools ask for it before they select the site of the call, so the site an earlier call left
+     * selected (singleton state) must not decide. With sites in several content repositories, Editor access works
+     * only on the sites of the default site's content repository (known limit).
      *
      * An existing workspace of that name is used only when both hold:
      * - provenance with instance binding: a record (AiWorkspaceRecords) says this package created it for this user,
@@ -119,8 +122,8 @@ class AiWorkspaceService
     public function ensureNameFor(User $user): string
     {
         $name = WorkspaceName::fromString($this->workspaceNameFor($user));
-        $contentRepositoryId = $this->contentRepositoryService->getContentRepositoryId();
-        $contentRepository = $this->contentRepositoryService->getContentRepository();
+        $contentRepositoryId = $this->contentRepositoryService->getDefaultSiteContentRepositoryId();
+        $contentRepository = $this->contentRepositoryRegistry->get($contentRepositoryId);
 
         $raceLost = false;
         if ($contentRepository->findWorkspaceByName($name) === null) {
@@ -239,7 +242,7 @@ class AiWorkspaceService
             return 'it is not the workspace instance Editor access created (re-created, pruned or unbound record)';
         }
 
-        $workspace = $this->contentRepositoryService->getContentRepository()->findWorkspaceByName($name);
+        $workspace = $this->contentRepositoryRegistry->get($contentRepositoryId)->findWorkspaceByName($name);
         $metadata = $this->workspaceService->getWorkspaceMetadata($contentRepositoryId, $name);
         $assignments = $this->workspaceService->getWorkspaceRoleAssignments($contentRepositoryId, $name);
         $isOurs = $workspace !== null

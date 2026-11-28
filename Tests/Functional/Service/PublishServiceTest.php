@@ -60,6 +60,31 @@ class PublishServiceTest extends ContentRepositoryTestCase
     }
 
     /**
+     * Editor access (the contract method) answers like Neos 8: nothing to publish is 0 published nodes. The REST
+     * bridge (publishInSite) keeps letting the content repository's refusal through (snapshot
+     * publishChanges-nothing-to-publish).
+     *
+     * @test
+     */
+    public function nothingToPublishIsZeroPublishedNodesForEditorAccessOnly(): void
+    {
+        self::assertSame(['success' => true, 'publishedNodes' => 0, 'workspace' => self::T1, 'site' => null, 'targetWorkspace' => 'live'], $this->service->publish(self::T1, null, []));
+        self::assertSame(0, $this->service->publish(self::T1, 'second-site', [])['publishedNodes']);
+        self::assertSame(0, $this->service->publish(self::T1, null, ['language' => 'de'])['publishedNodes']);
+
+        try {
+            $this->service->publishInSite(null, self::T1, []);
+            self::fail('Expected the content repository to refuse publishing nothing');
+        } catch (\Neos\ContentRepository\Core\Feature\WorkspaceCommandSkipped $exception) {
+            self::assertSame(1730463156, $exception->getCode());
+        }
+
+        // and a real publish afterwards still works
+        $this->writer->updateNodeProperty(self::T1, self::ABOUT_ID, 'title', 'About from t1', []);
+        self::assertSame(1, $this->service->publish(self::T1, null, [])['publishedNodes']);
+    }
+
+    /**
      * @test
      */
     public function siteAndDimensionsDoNotLeakBetweenCallsAlsoAfterAFailingCall(): void

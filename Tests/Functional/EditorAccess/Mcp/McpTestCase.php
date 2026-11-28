@@ -5,6 +5,13 @@ declare(strict_types=1);
 namespace UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp;
 
 use GuzzleHttp\Psr7\Utils;
+use Neos\ContentRepository\Core\DimensionSpace\DimensionSpacePoint;
+use Neos\ContentRepository\Core\DimensionSpace\OriginDimensionSpacePoint;
+use Neos\ContentRepository\Core\Feature\SubtreeTagging\Command\TagSubtree;
+use Neos\ContentRepository\Core\Feature\SubtreeTagging\Dto\SubtreeTag;
+use Neos\ContentRepository\Core\SharedModel\Node\NodeAggregateId;
+use Neos\ContentRepository\Core\SharedModel\Node\NodeVariantSelectionStrategy;
+use Neos\ContentRepository\Core\SharedModel\Workspace\WorkspaceName;
 use Neos\Flow\Cache\CacheManager;
 use Neos\Flow\Security\Authentication\AuthenticationProviderManager;
 use Neos\Flow\Security\Authentication\Token\BearerToken;
@@ -12,21 +19,39 @@ use Neos\Flow\Security\Authentication\TokenAndProviderFactoryInterface;
 use Neos\Flow\Security\Authentication\TokenInterface;
 use Neos\Flow\Security\Context as SecurityContext;
 use Neos\Neos\Domain\Model\User;
+use Neos\Neos\Domain\Model\WorkspaceDescription;
+use Neos\Neos\Domain\Model\WorkspaceTitle;
+use Neos\Neos\Domain\Service\WorkspaceService;
 use Neos\Party\Domain\Service\PartyService;
 use Neos\Utility\ObjectAccess;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestFactoryInterface;
 use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
+use UpAssist\Neos\Mcp\Service\Content\ContentReadService;
 use UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Security\EditorAccessTestCase;
+use UpAssist\Neos\Mcp\Tests\Functional\Support\ContentRepositoryFixture;
+use UpAssist\Neos\Mcp\Tests\Functional\Support\TestingDatabaseGuard;
 
 /**
  * Calls the MCP endpoint of Editor access over HTTP, as Claude does: Streamable HTTP with a Bearer access token.
  *
  * Security is real during a request: every request starts with a cleared security context (authorization checks on),
- * and the Flow provider authenticates the token.
+ * and the Flow provider authenticates the token. Test code that sets up or inspects content outside of a request uses
+ * withoutChecks().
+ *
+ * Tests that need content call createSites() (Neos 9: the content repository fixture of ContentRepositoryTestCase,
+ * which needs the MySQL/MariaDB Testing database).
  */
 abstract class McpTestCase extends EditorAccessTestCase
 {
+    use ContentRepositoryFixture;
+
+    /** A page of test-site nobody may edit (Testing Policy: EditNodePrivilege on the subtree tag "locked"). */
+    public const LOCKED_ID = 'mcp-test-locked';
+    public const LOCKED_MAIN_ID = 'mcp-test-locked-main';
+    public const LOCKED_TAG = 'locked';
+
+    private bool $contentWasSetUp = false;
     protected $testableHttpEnabled = true;
 
     protected const ENDPOINT = 'http://localhost/neos/mcp/server';
@@ -72,6 +97,9 @@ abstract class McpTestCase extends EditorAccessTestCase
     public function tearDown(): void
     {
         $this->resetTokens();
+        if ($this->contentWasSetUp) {
+            $this->resetContentRuntimeState();
+        }
         $configuration = $this->objectManager->get(EditorAccessConfiguration::class);
         ObjectAccess::setProperty($configuration, 'settings', $this->originalSettings, true);
         foreach ($this->originalStrategies as $className => $strategy) {
@@ -269,5 +297,68 @@ abstract class McpTestCase extends EditorAccessTestCase
         return $result;
     }
 
-    // Neos 9: the content fixtures (sites with pages, reading titles from a workspace) come with the content tasks.
+    /**
+     * The content repository fixture (ContentRepositoryFixture): sites "test-site" (default) and "second-site", in
+     * the live workspace. Neos 9 version of the Neos 8 fixture with "site-a" and "site-b": test-site also has a page
+     * "locked" (subtree tag "locked", see the Testing Policy: nobody may edit it). A personal workspace user-<name>
+     * (owned by that user, base live) for each given user.
+     *
+     * @param list<string> $personalWorkspacesFor
+     */
+    protected function createSites(array $personalWorkspacesFor = []): void
+    {
+        TestingDatabaseGuard::assertSafe();
+        $this->contentWasSetUp = true;
+        $this->setUpContentFixture();
+        $this->withoutChecks(function () use ($personalWorkspacesFor): void {
+            $origin = OriginDimensionSpacePoint::fromArray(self::DEFAULT_DIMENSIONS);
+            $this->createDocument(self::LOCKED_ID, self::SITE_ID, 'locked', 'Locked', self::LOCKED_MAIN_ID, $origin);
+            $this->contentRepository()->handle(TagSubtree::create(
+                WorkspaceName::forLive(),
+                NodeAggregateId::fromString(self::LOCKED_ID),
+                $origin->toDimensionSpacePoint(),
+                NodeVariantSelectionStrategy::STRATEGY_ALL_SPECIALIZATIONS,
+                SubtreeTag::fromString(self::LOCKED_TAG)
+            ));
+            foreach ($personalWorkspacesFor as $username) {
+                $this->objectManager->get(WorkspaceService::class)->createPersonalWorkspace(
+                    $this->contentRepositoryId(),
+                    WorkspaceName::fromString('user-' . $username),
+                    WorkspaceTitle::fromString('user-' . $username),
+                    WorkspaceDescription::createEmpty(),
+                    WorkspaceName::forLive(),
+                    $this->user($username)->getId()
+                );
+            }
+        });
+        $this->persistAndForget();
+    }
+
+    /**
+     * The title of a node in a workspace, read in the given dimensions (default: those of test-site); null when the
+     * node does not exist there.
+     *
+     * @param array<string, string> $dimensions
+     */
+    protected function titleIn(string $workspace, string $nodeAggregateId, array $dimensions = self::DEFAULT_DIMENSIONS): ?string
+    {
+        return $this->withoutChecks(function () use ($workspace, $nodeAggregateId, $dimensions): ?string {
+            $contentRepository = $this->contentRepository();
+            if ($contentRepository->findWorkspaceByName(WorkspaceName::fromString($workspace)) === null) {
+                return null;
+            }
+            $title = $contentRepository->getContentSubgraph(WorkspaceName::fromString($workspace), DimensionSpacePoint::fromArray($dimensions))
+                ->findNodeById(NodeAggregateId::fromString($nodeAggregateId))
+                ?->getProperty('title');
+            return is_string($title) ? $title : null;
+        });
+    }
+
+    /**
+     * The number of pending changes of a workspace (all sites, all dimensions).
+     */
+    protected function pendingIn(string $workspace): int
+    {
+        return $this->withoutChecks(fn (): int => $this->objectManager->get(ContentReadService::class)->listPendingChanges($workspace, null)['count'] ?? 0);
+    }
 }
