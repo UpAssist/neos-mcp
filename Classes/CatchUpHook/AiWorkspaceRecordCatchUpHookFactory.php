@@ -16,7 +16,11 @@ use UpAssist\Neos\Mcp\Service\AiWorkspaceRecords;
 class AiWorkspaceRecordCatchUpHookFactory implements CatchUpHookFactoryInterface
 {
     /**
-     * @Flow\Inject
+     * Not lazy: the hook's constructor takes an AiWorkspaceRecords, and a lazy injection is a DependencyProxy until
+     * first use (a TypeError whenever the content repository is built before anything else used the records, for
+     * instance in `./flow nodetypes:show` on Neos 9.0 and 9.1).
+     *
+     * @Flow\Inject(lazy=false)
      * @var AiWorkspaceRecords
      */
     protected $records;
