@@ -5,7 +5,17 @@ declare(strict_types=1);
 namespace UpAssist\Neos\Mcp\Service\Content;
 
 use Neos\ContentRepository\Core\Feature\WorkspaceCommandSkipped;
+use Neos\ContentRepository\Core\Feature\WorkspaceRebase\Command\RebaseWorkspace;
+use Neos\ContentRepository\Core\Feature\WorkspaceRebase\ConflictingEvent;
+use Neos\ContentRepository\Core\Feature\WorkspaceRebase\ConflictingEvents;
+use Neos\ContentRepository\Core\Feature\WorkspaceRebase\Dto\RebaseErrorHandlingStrategy;
+use Neos\ContentRepository\Core\Feature\WorkspaceRebase\Exception\PartialWorkspaceRebaseFailed;
+use Neos\ContentRepository\Core\Feature\WorkspaceRebase\Exception\WorkspaceRebaseFailed;
+use Neos\ContentRepository\Core\SharedModel\Node\NodeAggregateId;
+use Neos\ContentRepository\Core\SharedModel\Workspace\WorkspaceName;
+use Neos\ContentRepository\Core\SharedModel\Workspace\WorkspaceStatus;
 use Neos\Flow\Annotations as Flow;
+use Neos\Neos\Domain\NodeLabel\NodeLabelGeneratorInterface;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 use UpAssist\Neos\Mcp\Service\ContentRepositoryService;
 
@@ -40,6 +50,12 @@ class PublishService
     protected $guard;
 
     /**
+     * @Flow\Inject
+     * @var NodeLabelGeneratorInterface
+     */
+    protected $nodeLabelGenerator;
+
+    /**
      * Publishes the pending changes of $workspaceName to its base workspace. With a $site (site node name) only the
      * changes of that site are published; the changes of other sites stay in the workspace. Without it the changes of
      * all sites are published (the content repository of the default site). $dimensions (completed with the defaults
@@ -48,18 +64,25 @@ class PublishService
      *
      * Editor access (this contract method): a workspace without anything to publish is 0 published nodes, as on
      * Neos 8. A publish Neos refuses (no write permission on the workspace or its base, e.g. a RestrictedEditor and
-     * live) is Flow's AccessDeniedException (EditorAccessGuard). Other failures of the content repository are let
-     * through.
+     * live) is Flow's AccessDeniedException (EditorAccessGuard). A publish that conflicts with changes published to
+     * the base workspace in the meantime (Neos rebases while publishing; only a conflict fails) is a 409 that points
+     * to neos_sync_workspace; nothing is published then. Other failures of the content repository are let through.
      *
      * @param array<string, string> $dimensions
      * @return array{success: bool, publishedNodes: int, workspace: string, site: ?string, targetWorkspace: string, dimensions?: array<string, string>, skippedNodes?: array<int, array<string, mixed>>}
-     * @throws BridgeException 404 unknown workspace or site, 400 invalid dimensions
+     * @throws BridgeException 404 unknown workspace or site, 400 invalid dimensions, 409 conflicts with the base
      */
     public function publish(string $workspaceName, ?string $site, array $dimensions = []): array
     {
         $this->nodeLocator->requireEditorAccessSite($site);
         try {
             return $this->guard->run(fn (): array => $this->publishInSite($site, $workspaceName, $dimensions));
+        } catch (WorkspaceRebaseFailed|PartialWorkspaceRebaseFailed $exception) {
+            $conflicts = $this->describeConflicts($exception->conflictingEvents, $workspaceName);
+            throw new BridgeException(409, sprintf(
+                'Nothing was published: the AI workspace has changes that conflict with changes published to live in the meantime (%s). Call neos_sync_workspace to list the conflicting nodes and bring the AI workspace up to date, then publish again.',
+                implode(', ', array_map(static fn (array $conflict): string => sprintf('"%s" (%s)', $conflict['label'], $conflict['nodeAggregateId']), $conflicts))
+            ), ['conflicts' => $conflicts], 'Conflict');
         } catch (WorkspaceCommandSkipped $exception) {
             // Neos 9 refuses to publish a workspace without changes (only reached without site and dimensions: with
             // either of them nothing to publish is 0 already)
@@ -125,13 +148,113 @@ class PublishService
     }
 
     /**
-     * Brings $workspaceName up to date with its base workspace.
+     * Rebases $workspaceName onto its base workspace (Neos 9: the content repository command RebaseWorkspace, in the
+     * content repository of the default site, which is where Editor access keeps the AI workspace).
      *
-     * @return array<string, mixed>
-     * @throws BridgeException 501 until it is implemented
+     * - "up-to-date": the workspace already contains every change of its base; nothing happens (also with $force).
+     * - "rebased": the workspace was rebased; "discarded" lists what $force dropped ([] without conflicts).
+     * - "conflicts" (only without $force): some changes of the workspace cannot be applied to the current base;
+     *   nothing was changed (Neos' rebase strategy "fail": no event is written), "conflicts" lists them.
+     *
+     * With $force the conflicts are determined first (rebase with strategy "fail"), then the workspace is rebased with
+     * strategy "force", which drops the conflicting changes; those are returned as "discarded".
+     *
+     * Each conflict: the node aggregate id (null for a change that is not about one node), a label (of the node in the
+     * workspace, else in its base, else the id) and the reason Neos gives.
+     *
+     * Refused by Neos (no write permission on the workspace) is Flow's AccessDeniedException (EditorAccessGuard).
+     *
+     * @return array{status: 'up-to-date'|'rebased'|'conflicts', conflicts: list<array{nodeAggregateId: ?string, label: string, reason: string}>, discarded: list<array{nodeAggregateId: ?string, label: string, reason: string}>}
+     * @throws BridgeException 404 unknown workspace
      */
     public function syncWorkspace(string $workspaceName, bool $force): array
     {
-        throw new BridgeException(501, 'Not implemented on Neos 9 yet', [], 'Not Implemented');
+        $this->nodeLocator->select(null, []);
+        return $this->guard->run(function () use ($workspaceName, $force): array {
+            $contentRepository = $this->crService->getContentRepository();
+            $name = WorkspaceName::fromString($workspaceName);
+            $workspace = $contentRepository->findWorkspaceByName($name);
+            if ($workspace === null) {
+                throw new BridgeException(404, 'Workspace not found: ' . $workspaceName, [], 'Not Found');
+            }
+            if ($workspace->status === WorkspaceStatus::UP_TO_DATE) {
+                return self::syncResult('up-to-date');
+            }
+            $conflicts = [];
+            try {
+                $contentRepository->handle(RebaseWorkspace::create($name));
+                return self::syncResult('rebased');
+            } catch (WorkspaceCommandSkipped) {
+                return self::syncResult('up-to-date');
+            } catch (WorkspaceRebaseFailed $exception) {
+                $conflicts = $this->describeConflicts($exception->conflictingEvents, $workspaceName);
+                if (!$force) {
+                    return self::syncResult('conflicts', $conflicts);
+                }
+            }
+            $contentRepository->handle(RebaseWorkspace::create($name)->withErrorHandlingStrategy(RebaseErrorHandlingStrategy::STRATEGY_FORCE));
+            return self::syncResult('rebased', [], $conflicts);
+        });
+    }
+
+    /**
+     * @param list<array{nodeAggregateId: ?string, label: string, reason: string}> $conflicts
+     * @param list<array{nodeAggregateId: ?string, label: string, reason: string}> $discarded
+     * @return array{status: 'up-to-date'|'rebased'|'conflicts', conflicts: list<array{nodeAggregateId: ?string, label: string, reason: string}>, discarded: list<array{nodeAggregateId: ?string, label: string, reason: string}>}
+     */
+    private static function syncResult(string $status, array $conflicts = [], array $discarded = []): array
+    {
+        return ['status' => $status, 'conflicts' => $conflicts, 'discarded' => $discarded];
+    }
+
+    /**
+     * The conflicts of a failed rebase or publish, one per node and reason.
+     *
+     * @return list<array{nodeAggregateId: ?string, label: string, reason: string}>
+     */
+    private function describeConflicts(ConflictingEvents $conflictingEvents, string $workspaceName): array
+    {
+        $conflicts = [];
+        foreach ($conflictingEvents as $conflictingEvent) {
+            /** @var ConflictingEvent $conflictingEvent */
+            $nodeAggregateId = $conflictingEvent->getAffectedNodeAggregateId();
+            $reason = $conflictingEvent->getException()->getMessage();
+            $key = ($nodeAggregateId?->value ?? '') . "\0" . $reason;
+            if (isset($conflicts[$key])) {
+                continue;
+            }
+            $conflicts[$key] = [
+                'nodeAggregateId' => $nodeAggregateId?->value,
+                'label' => $nodeAggregateId !== null ? $this->labelOf($nodeAggregateId, $workspaceName) : 'Change without a node',
+                'reason' => $reason,
+            ];
+        }
+        return array_values($conflicts);
+    }
+
+    /**
+     * The label of a node in the workspace (any dimension), else in its base workspace, else its id.
+     */
+    private function labelOf(NodeAggregateId $nodeAggregateId, string $workspaceName): string
+    {
+        $contentRepository = $this->crService->getContentRepository();
+        $workspace = $contentRepository->findWorkspaceByName(WorkspaceName::fromString($workspaceName));
+        foreach ([$workspace?->workspaceName, $workspace?->baseWorkspaceName] as $name) {
+            if ($name === null) {
+                continue;
+            }
+            try {
+                $nodeAggregate = $contentRepository->getContentGraph($name)->findNodeAggregateById($nodeAggregateId);
+                foreach ($nodeAggregate?->getNodes() ?? [] as $node) {
+                    $label = trim($this->nodeLabelGenerator->getLabel($node));
+                    if ($label !== '') {
+                        return $label;
+                    }
+                }
+            } catch (\Throwable) {
+                // not readable there: try the next workspace
+            }
+        }
+        return $nodeAggregateId->value;
     }
 }

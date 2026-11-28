@@ -54,6 +54,10 @@
                 <source>This is Editor access to Neos for {0} (roles: {1}). Changes go to the AI workspace '{2}'. The editor reviews them in the Neos backend under Management → Workspaces → &quot;{3}&quot; → Review, where each change can be published or discarded. The editor should not select the AI workspace as their own target workspace: their own publishes would then go into it. Only publish when the user explicitly asks for it.</source>
                 <target>Dit is redacteurtoegang tot Neos voor {0} (rollen: {1}). Wijzigingen komen in de AI-workspace '{2}'. De redacteur bekijkt ze in de Neos-backend onder Beheer → Werkruimten (Workspaces) → &quot;{3}&quot; → Herziening (Review), waar elke wijziging gepubliceerd of verworpen kan worden. De redacteur moet de AI-workspace niet als eigen doel-workspace kiezen: eigen publicaties komen daar dan in terecht. Publiceer alleen als de gebruiker daar expliciet om vraagt.</target>
             </trans-unit>
+            <trans-unit id="mcp.instructions.sync" xml:space="preserve">
+                <source>If publishing fails because the AI workspace conflicts with changes published to live in the meantime, call neos_sync_workspace: it lists the conflicting nodes. Force it only when the user explicitly asks for it, after naming the changes that will be lost.</source>
+                <target>Mislukt publiceren doordat de AI-workspace botst met wijzigingen die intussen live zijn gezet, roep dan neos_sync_workspace aan: dat toont de botsende nodes. Forceer alleen als de gebruiker daar expliciet om vraagt, nadat je de wijzigingen hebt genoemd die verloren gaan.</target>
+            </trans-unit>
             <trans-unit id="module.label" xml:space="preserve">
                 <source>AI assistant</source>
                 <target>AI-assistent</target>

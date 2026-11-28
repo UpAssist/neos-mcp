@@ -12,7 +12,9 @@ namespace UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp;
  * - no neos_setup_workspace, neos_get_preview_url and neos_restart;
  * - entity CRUD only with editorAccess.tools.entityCrud and the privilege target UpAssist.Neos.Mcp:EntityCrud;
  * - no "workspace" property in any schema, and no "file_path" for neos_upload_asset;
- * - some descriptions get a fixed Editor-access sentence appended (below, literally).
+ * - some descriptions get a fixed Editor-access sentence appended (below, literally);
+ * - Neos 9 only: neos_sync_workspace (no client counterpart, right after neos_publish_changes), and the description
+ *   of neos_publish_changes names it.
  */
 class ToolParityTest extends McpTestCase
 {
@@ -40,8 +42,16 @@ class ToolParityTest extends McpTestCase
         'neos_publish_changes' => 'Editor access: publishes your own private AI workspace to live; there is no "workspace" argument. '
             . 'Only call this when the user explicitly asks to publish. '
             . "Drafts in the editor's personal workspace are never included. "
-            . 'If the editor also changed the same node themselves, whoever publishes last wins.',
+            . 'If the editor also changed the same node themselves, whoever publishes last wins. '
+            . 'If publishing fails because the AI workspace conflicts with changes published to live in the meantime, call neos_sync_workspace.',
         'neos_upload_asset' => 'Editor access: there is no file_path (the server cannot read your files); pass a url (https only, public hosts only, no redirects, at most 20 MiB) or base64_content (at most about 3 MiB of file data: the request body is limited to about 4 MiB). The asset goes into the shared Media Manager at once, not into your AI workspace: other editors see it, and its resource URL is public, even before anything is published. Missing tags and asset collections are created for the whole site.',
+    ];
+
+    /**
+     * Tools of Editor access without a counterpart in the client (JSON as tools/list gives it), after the named tool.
+     */
+    private const EDITOR_ACCESS_ONLY = [
+        'neos_publish_changes' => '{"name":"neos_sync_workspace","description":"Rebase the AI workspace onto its base. Without force a conflict changes nothing and lists the conflicting nodes. Use force only when the user explicitly asks for it, after naming the changes that will be lost.","inputSchema":{"type":"object","properties":{"force":{"type":"boolean","description":"Discard the changes of the AI workspace that conflict with its base and rebase anyway. Only when the user explicitly asks for it, after naming the changes that will be lost (the conflicts of a call without force)."}},"additionalProperties":false,"$schema":"http://json-schema.org/draft-07/schema#"}}',
     ];
 
     public function setUp(): void
@@ -95,7 +105,10 @@ class ToolParityTest extends McpTestCase
                 $tool['name'] . ' must be either offered or deliberately left out'
             );
         }
-        self::assertSame(count($fixture) - count(self::NOT_IN_EDITOR_ACCESS), count($offered), 'no tool beyond the client');
+        self::assertSame(count($fixture) - count(self::NOT_IN_EDITOR_ACCESS) + count(self::EDITOR_ACCESS_ONLY), count($offered), 'no tool beyond the client and EDITOR_ACCESS_ONLY');
+        foreach (self::EDITOR_ACCESS_ONLY as $json) {
+            self::assertContains(json_decode($json, false, 512, JSON_THROW_ON_ERROR)->name, $offered);
+        }
         foreach (array_keys(self::ADDITIONS) as $name) {
             self::assertContains($name, $offered);
         }
@@ -141,6 +154,9 @@ class ToolParityTest extends McpTestCase
                 $description .= ' ' . self::ADDITIONS[$tool->name];
             }
             $expected[] = (object)['name' => $tool->name, 'description' => $description, 'inputSchema' => $schema];
+            if (isset(self::EDITOR_ACCESS_ONLY[$tool->name])) {
+                $expected[] = json_decode(self::EDITOR_ACCESS_ONLY[$tool->name], false, 512, JSON_THROW_ON_ERROR);
+            }
         }
         return $expected;
     }

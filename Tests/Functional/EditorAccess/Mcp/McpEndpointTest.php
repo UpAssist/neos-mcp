@@ -189,7 +189,8 @@ class McpEndpointTest extends McpTestCase
             . "Wijzigingen komen in de AI-workspace '" . $this->workspaceName('editor') . "'. "
             . 'De redacteur bekijkt ze in de Neos-backend onder Beheer → Werkruimten (Workspaces) → "AI – Editor Tester" → Herziening (Review), waar elke wijziging gepubliceerd of verworpen kan worden. '
             . 'De redacteur moet de AI-workspace niet als eigen doel-workspace kiezen: eigen publicaties komen daar dan in terecht. '
-            . 'Publiceer alleen als de gebruiker daar expliciet om vraagt.',
+            . 'Publiceer alleen als de gebruiker daar expliciet om vraagt. '
+            . 'Mislukt publiceren doordat de AI-workspace botst met wijzigingen die intussen live zijn gezet, roep dan neos_sync_workspace aan: dat toont de botsende nodes. Forceer alleen als de gebruiker daar expliciet om vraagt, nadat je de wijzigingen hebt genoemd die verloren gaan.',
             $result['instructions']
         );
     }
@@ -210,7 +211,8 @@ class McpEndpointTest extends McpTestCase
             . "Changes go to the AI workspace '" . $this->workspaceName('editor') . "'. "
             . 'The editor reviews them in the Neos backend under Management → Workspaces → "AI – Editor Tester" → Review, where each change can be published or discarded. '
             . 'The editor should not select the AI workspace as their own target workspace: their own publishes would then go into it. '
-            . 'Only publish when the user explicitly asks for it.',
+            . 'Only publish when the user explicitly asks for it. '
+            . 'If publishing fails because the AI workspace conflicts with changes published to live in the meantime, call neos_sync_workspace: it lists the conflicting nodes. Force it only when the user explicitly asks for it, after naming the changes that will be lost.',
             $result['instructions']
         );
     }
@@ -239,6 +241,7 @@ class McpEndpointTest extends McpTestCase
             'neos_update_node_property',
             'neos_delete_node',
             'neos_publish_changes',
+            'neos_sync_workspace',
             'neos_create_document_node',
             'neos_move_node',
             'neos_create_node_variant',
