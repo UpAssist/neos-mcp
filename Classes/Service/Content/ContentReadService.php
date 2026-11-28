@@ -10,7 +10,6 @@ use Neos\Flow\Annotations as Flow;
 use Neos\Neos\Domain\Model\Site;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 use UpAssist\Neos\Mcp\Service\ContentRepositoryService;
-use UpAssist\Neos\Mcp\Service\InvalidDimensionsException;
 
 /**
  * Read operations on sites, pages, content and pending changes. Used by the REST bridge ("Developer access") and by
@@ -307,28 +306,12 @@ class ContentReadService
     }
 
     /**
-     * Selects the site (null or blank: the default site) and the dimensions (completed with the defaults of that
-     * site, [] for its defaults) for this call.
-     *
      * @param array<string, string> $dimensions
-     * @throws BridgeException 404 unknown site, 500 no site at all, 400 invalid dimensions
+     * @throws BridgeException
      */
     private function select(?string $site, array $dimensions): Site
     {
-        try {
-            $currentSite = $this->crService->selectSite($site);
-        } catch (\RuntimeException $e) {
-            if ($site === null || trim($site) === '') {
-                throw new BridgeException(500, $e->getMessage(), [], 'No site found');
-            }
-            throw new BridgeException(404, $e->getMessage(), [], 'Not Found');
-        }
-        try {
-            $this->crService->selectDimensions($dimensions === [] ? null : $dimensions);
-        } catch (InvalidDimensionsException $e) {
-            throw new BridgeException(400, $e->getMessage(), [], 'Bad Request');
-        }
-        return $currentSite;
+        return $this->nodeLocator->select($site, $dimensions);
     }
 
     /**

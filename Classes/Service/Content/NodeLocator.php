@@ -15,6 +15,7 @@ use Neos\Neos\Domain\Repository\SiteRepository;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 use UpAssist\Neos\Mcp\Service\ContentRepositoryService;
 use UpAssist\Neos\Mcp\Service\DimensionSelection;
+use UpAssist\Neos\Mcp\Service\InvalidDimensionsException;
 
 /**
  * Resolves node references and the "dimensions" argument for the content services.
@@ -64,6 +65,32 @@ class NodeLocator
             throw new BridgeException(500, $e->getMessage(), [], 'No site found');
         }
         return $this->crService->dimensionSelectionForSite($site);
+    }
+
+    /**
+     * Selects the site (null or blank: the default site) and the dimensions (completed with the defaults of that
+     * site, [] for its defaults) of ContentRepositoryService for one call of a content service. Every service method
+     * calls this first, so that nothing depends on the site or dimensions an earlier call selected.
+     *
+     * @param array<string, string> $dimensions
+     * @throws BridgeException 404 unknown site, 500 no site at all, 400 invalid dimensions
+     */
+    public function select(?string $site, array $dimensions): Site
+    {
+        try {
+            $currentSite = $this->crService->selectSite($site);
+        } catch (\RuntimeException $e) {
+            if ($site === null || trim($site) === '') {
+                throw new BridgeException(500, $e->getMessage(), [], 'No site found');
+            }
+            throw new BridgeException(404, $e->getMessage(), [], 'Not Found');
+        }
+        try {
+            $this->crService->selectDimensions($dimensions === [] ? null : $dimensions);
+        } catch (InvalidDimensionsException $e) {
+            throw new BridgeException(400, $e->getMessage(), [], 'Bad Request');
+        }
+        return $currentSite;
     }
 
     /**

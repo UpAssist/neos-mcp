@@ -4,24 +4,17 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\Controller;
 
-use Neos\ContentRepository\Core\Projection\ContentGraph\Node;
+use Neos\Cache\Frontend\StringFrontend;
 use Neos\Flow\Annotations as Flow;
 use Neos\Flow\Mvc\Controller\ActionController;
 use Neos\Flow\Mvc\View\JsonView;
-use Neos\Flow\Persistence\PersistenceManagerInterface;
-use Neos\Cache\Frontend\StringFrontend;
-use Neos\Flow\ResourceManagement\ResourceManager;
-use Neos\Media\Domain\Model\Asset;
-use Neos\Media\Domain\Model\AssetCollection;
-use Neos\Media\Domain\Model\Tag;
-use Neos\Media\Domain\Repository\AssetCollectionRepository;
-use Neos\Media\Domain\Repository\AssetRepository;
-use Neos\Media\Domain\Repository\TagRepository;
-use Neos\Media\Domain\Strategy\AssetModelMappingStrategyInterface;
 use UpAssist\Neos\Mcp\Service\BridgeException;
+use UpAssist\Neos\Mcp\Service\Content\AssetService;
 use UpAssist\Neos\Mcp\Service\Content\ContentReadService;
+use UpAssist\Neos\Mcp\Service\Content\ContentWriteService;
+use UpAssist\Neos\Mcp\Service\Content\PublishService;
+use UpAssist\Neos\Mcp\Service\Content\UploadSource;
 use UpAssist\Neos\Mcp\Service\ContentRepositoryService;
-use UpAssist\Neos\Mcp\Service\DimensionConflictException;
 use UpAssist\Neos\Mcp\Service\DimensionSelection;
 use UpAssist\Neos\Mcp\Service\InvalidDimensionsException;
 
@@ -45,39 +38,21 @@ class McpBridgeController extends ActionController
 
     /**
      * @Flow\Inject
-     * @var PersistenceManagerInterface
+     * @var ContentWriteService
      */
-    protected $persistenceManager;
+    protected $contentWriteService;
 
     /**
      * @Flow\Inject
-     * @var AssetRepository
+     * @var PublishService
      */
-    protected $assetRepository;
+    protected $publishService;
 
     /**
      * @Flow\Inject
-     * @var TagRepository
+     * @var AssetService
      */
-    protected $tagRepository;
-
-    /**
-     * @Flow\Inject
-     * @var AssetCollectionRepository
-     */
-    protected $assetCollectionRepository;
-
-    /**
-     * @Flow\Inject
-     * @var ResourceManager
-     */
-    protected $resourceManager;
-
-    /**
-     * @Flow\Inject
-     * @var AssetModelMappingStrategyInterface
-     */
-    protected $assetModelMappingStrategy;
+    protected $assetService;
 
     /**
      * @Flow\Inject
@@ -326,41 +301,15 @@ class McpBridgeController extends ActionController
         if ($parentNodeAggregateId === '' || $nodeType === '') {
             $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'parentNodeAggregateId and nodeType are required']));
         }
-
-        try {
-            $this->crService->ensureWorkspace($this->mcpWorkspaceName, $this->mcpWorkspaceTitle, $this->mcpWorkspaceDescription);
-
-            $parentNode = $this->crService->findNodeById($parentNodeAggregateId, $workspace);
-            if ($parentNode === null) {
-                $this->throwStatus(404, 'Not Found', json_encode(['error' => 'Parent node not found: ' . $parentNodeAggregateId]));
-            }
-
-            $safeName = strtolower(preg_replace('/[^a-z0-9]/i', '-', $nodeType));
-            $nodeName = $safeName . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
-
-            $newNodeId = $this->crService->createNode(
-                $workspace,
-                $parentNodeAggregateId,
-                $nodeType,
-                $properties,
-                $nodeName,
-            );
-
-            $newNode = $this->crService->findNodeById($newNodeId->value, $workspace);
-            $subgraph = $this->crService->getSubgraph($workspace);
-
-            $this->view->assign('value', [
-                'success' => true,
-                'node' => $newNode !== null ? $this->crService->serializeNode($newNode, $subgraph) : ['nodeAggregateId' => $newNodeId->value],
-            ]);
-        } catch (DimensionConflictException $e) {
-            $this->throwStatus($e->getStatusCode(), null, json_encode(['error' => $e->getMessage()]));
-        } catch (\Neos\Flow\Mvc\Exception\StopActionException $e) {
-            // throwStatus() inside the try block (404 etc.) must not be turned into a 500
-            throw $e;
-        } catch (\Exception $e) {
-            $this->throwStatus(500, 'Internal Server Error', json_encode(['error' => $e->getMessage()]));
-        }
+        $this->ensureMcpWorkspaceOr500();
+        $this->assignFromService(fn () => $this->contentWriteService->createContentNodeInSite(
+            $this->requestedSite,
+            $workspace,
+            $parentNodeAggregateId,
+            $nodeType,
+            $properties,
+            $this->requestedDimensions
+        ));
     }
 
     /** @Flow\SkipCsrfProtection */
@@ -377,62 +326,18 @@ class McpBridgeController extends ActionController
         if ($parentNodeAggregateId === '' || $nodeType === '') {
             $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'parentNodeAggregateId and nodeType are required']));
         }
-
-        try {
-            $this->crService->ensureWorkspace($this->mcpWorkspaceName, $this->mcpWorkspaceTitle, $this->mcpWorkspaceDescription);
-
-            $parentNode = $this->crService->findNodeById($parentNodeAggregateId, $workspace);
-            if ($parentNode === null) {
-                $this->throwStatus(404, 'Not Found', json_encode(['error' => 'Parent node not found: ' . $parentNodeAggregateId]));
-            }
-
-            if ($nodeName !== '') {
-                $safeName = strtolower(preg_replace('/[^a-z0-9-]/i', '-', $nodeName));
-            } else {
-                $safeName = strtolower(preg_replace('/[^a-z0-9]/i', '-', $nodeType));
-                $safeName = $safeName . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
-            }
-
-            // For insertBefore, pass the target as succeedingSibling
-            $succeedingSiblingId = $insertBefore !== '' ? $insertBefore : null;
-
-            $newNodeId = $this->crService->createNode(
-                $workspace,
-                $parentNodeAggregateId,
-                $nodeType,
-                $properties,
-                $safeName,
-                $succeedingSiblingId,
-            );
-
-            // For insertAfter, move the node after creation
-            if ($insertAfter !== '') {
-                // insertAfter means the new node should come after $insertAfter,
-                // so $insertAfter becomes the preceding sibling
-                $this->crService->moveNode(
-                    $workspace,
-                    $newNodeId->value,
-                    newPrecedingSiblingId: $insertAfter,
-                );
-            }
-
-            $newNode = $this->crService->findNodeById($newNodeId->value, $workspace);
-            $subgraph = $this->crService->getSubgraph($workspace);
-
-            $this->emitNodeMutated($newNode, 'New element added');
-
-            $this->view->assign('value', [
-                'success' => true,
-                'node' => $newNode !== null ? $this->crService->serializeNode($newNode, $subgraph) : ['nodeAggregateId' => $newNodeId->value],
-            ]);
-        } catch (DimensionConflictException $e) {
-            $this->throwStatus($e->getStatusCode(), null, json_encode(['error' => $e->getMessage()]));
-        } catch (\Neos\Flow\Mvc\Exception\StopActionException $e) {
-            // throwStatus() inside the try block (404 etc.) must not be turned into a 500
-            throw $e;
-        } catch (\Exception $e) {
-            $this->throwStatus(500, 'Internal Server Error', json_encode(['error' => $e->getMessage()]));
-        }
+        $this->ensureMcpWorkspaceOr500();
+        $this->assignFromService(fn () => $this->contentWriteService->createDocumentNodeInSite(
+            $this->requestedSite,
+            $workspace,
+            $parentNodeAggregateId,
+            $nodeType,
+            $properties,
+            $nodeName,
+            $insertBefore,
+            $insertAfter,
+            $this->requestedDimensions
+        ));
     }
 
     /** @Flow\SkipCsrfProtection */
@@ -451,40 +356,16 @@ class McpBridgeController extends ActionController
         if (count($provided) !== 1) {
             $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'Provide exactly one of insertBefore, insertAfter, or newParentId']));
         }
-
-        try {
-            $this->crService->ensureWorkspace($this->mcpWorkspaceName, $this->mcpWorkspaceTitle, $this->mcpWorkspaceDescription);
-
-            $node = $this->crService->findNodeById($nodeAggregateId, $workspace);
-            if ($node === null) {
-                $this->throwStatus(404, 'Not Found', json_encode(['error' => 'Node not found: ' . $nodeAggregateId]));
-            }
-
-            if ($insertBefore !== '') {
-                // insertBefore: the target becomes the succeeding sibling
-                $this->crService->moveNode($workspace, $nodeAggregateId, newSucceedingSiblingId: $insertBefore);
-            } elseif ($insertAfter !== '') {
-                // insertAfter: the target becomes the preceding sibling
-                $this->crService->moveNode($workspace, $nodeAggregateId, newPrecedingSiblingId: $insertAfter);
-            } else {
-                // Move into new parent
-                $this->crService->moveNode($workspace, $nodeAggregateId, newParentId: $newParentId);
-            }
-
-            $this->emitNodeMutated($node, 'Element moved');
-
-            $this->view->assign('value', [
-                'success' => true,
-                'nodeAggregateId' => $nodeAggregateId,
-            ]);
-        } catch (DimensionConflictException $e) {
-            $this->throwStatus($e->getStatusCode(), null, json_encode(['error' => $e->getMessage()]));
-        } catch (\Neos\Flow\Mvc\Exception\StopActionException $e) {
-            // throwStatus() inside the try block (404 etc.) must not be turned into a 500
-            throw $e;
-        } catch (\Exception $e) {
-            $this->throwStatus(500, 'Internal Server Error', json_encode(['error' => $e->getMessage()]));
-        }
+        $this->ensureMcpWorkspaceOr500();
+        $this->assignFromService(fn () => $this->contentWriteService->moveNodeInSite(
+            $this->requestedSite,
+            $workspace,
+            $nodeAggregateId,
+            $insertBefore,
+            $insertAfter,
+            $newParentId,
+            $this->requestedDimensions
+        ));
     }
 
     /**
@@ -513,72 +394,15 @@ class McpBridgeController extends ActionController
         if ($nodeAggregateId === '' || $property === '') {
             $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'nodeAggregateId and property are required']));
         }
-
-        try {
-            $this->crService->ensureWorkspace($this->mcpWorkspaceName, $this->mcpWorkspaceTitle, $this->mcpWorkspaceDescription);
-
-            $node = $this->crService->findNodeById($nodeAggregateId, $workspace);
-            if ($node === null) {
-                $this->throwStatus(404, 'Not Found', json_encode(['error' => 'Node not found: ' . $nodeAggregateId]));
-            }
-
-            // System properties with dedicated handlers
-            if ($property === '_hidden') {
-                $hidden = is_string($value) ? strtolower($value) === 'true' || $value === '1' : (bool) $value;
-                $this->crService->setNodeHidden($workspace, $nodeAggregateId, $hidden);
-                $this->emitNodeMutated($node, "Property '_hidden' changed");
-                $this->view->assign('value', [
-                    'success' => true,
-                    'nodeAggregateId' => $nodeAggregateId,
-                    'property' => $property,
-                    'newValue' => $hidden,
-                ]);
-                return;
-            }
-
-            // Check property type for references
-            $cr = $this->crService->getContentRepository();
-            $nodeType = $cr->getNodeTypeManager()->getNodeType($node->nodeTypeName);
-            $referenceKind = $nodeType !== null ? $this->crService->getReferenceKind($nodeType, $property) : null;
-
-            // Handle reference types via SetNodeReferences command
-            if ($referenceKind !== null) {
-                $targetIds = $this->crService->resolveReferenceTargets($nodeType, $property, $value, $workspace);
-                $this->crService->setNodeReferences($workspace, $nodeAggregateId, $property, $targetIds);
-                $this->emitNodeMutated($node, "Property '{$property}' changed");
-                $this->view->assign('value', [
-                    'success' => true,
-                    'nodeAggregateId' => $nodeAggregateId,
-                    'property' => $property,
-                    'newValue' => $referenceKind === 'reference' ? ($targetIds[0] ?? null) : $targetIds,
-                ]);
-                return;
-            }
-
-            // Regular property — resolve value type and set
-            $resolvedValue = $this->crService->resolvePropertyValue($node, $property, $value, $workspace);
-            $this->crService->setNodeProperties($workspace, $nodeAggregateId, [$property => $resolvedValue]);
-
-            $this->emitNodeMutated($node, "Property '{$property}' changed");
-
-            $displayValue = $resolvedValue instanceof \Neos\Media\Domain\Model\AssetInterface
-                ? 'asset,' . $this->persistenceManager->getIdentifierByObject($resolvedValue)
-                : $value;
-
-            $this->view->assign('value', [
-                'success' => true,
-                'nodeAggregateId' => $nodeAggregateId,
-                'property' => $property,
-                'newValue' => $displayValue,
-            ]);
-        } catch (DimensionConflictException $e) {
-            $this->throwStatus($e->getStatusCode(), null, json_encode(['error' => $e->getMessage()]));
-        } catch (\Neos\Flow\Mvc\Exception\StopActionException $e) {
-            // throwStatus() inside the try block (404 etc.) must not be turned into a 500
-            throw $e;
-        } catch (\Exception $e) {
-            $this->throwStatus(500, 'Internal Server Error', json_encode(['error' => $e->getMessage()]));
-        }
+        $this->ensureMcpWorkspaceOr500();
+        $this->assignFromService(fn () => $this->contentWriteService->updateNodePropertyInSite(
+            $this->requestedSite,
+            $workspace,
+            $nodeAggregateId,
+            $property,
+            $value,
+            $this->requestedDimensions
+        ));
     }
 
     /** @Flow\SkipCsrfProtection */
@@ -588,26 +412,13 @@ class McpBridgeController extends ActionController
         if ($nodeAggregateId === '') {
             $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'nodeAggregateId is required']));
         }
-
-        $this->crService->ensureWorkspace($this->mcpWorkspaceName, $this->mcpWorkspaceTitle, $this->mcpWorkspaceDescription);
-
-        $node = $this->crService->findNodeById($nodeAggregateId, $workspace);
-        if ($node === null) {
-            $this->throwStatus(404, 'Not Found', json_encode(['error' => 'Node not found: ' . $nodeAggregateId]));
-        }
-
-        $this->emitNodeMutated($node, 'Element removed');
-        $this->crService->removeNode($workspace, $nodeAggregateId);
-
-        $value = [
-            'success' => true,
-            'removedNodeAggregateId' => $nodeAggregateId,
-        ];
-        if ($this->crService->hasRequestedDimensions()) {
-            $value['removedFromDimensions'] = $this->crService->getDefaultDimensionSpacePoint()->coordinates;
-            $value['storedInDimensions'] = $node->originDimensionSpacePoint->coordinates;
-        }
-        $this->view->assign('value', $value);
+        $this->ensureMcpWorkspace();
+        $this->assignFromService(fn () => $this->contentWriteService->deleteNodeInSite(
+            $this->requestedSite,
+            $workspace,
+            $nodeAggregateId,
+            $this->requestedDimensions
+        ));
     }
 
     /**
@@ -628,154 +439,42 @@ class McpBridgeController extends ActionController
         if ($nodeAggregateId === '') {
             $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'nodeAggregateId is required']));
         }
-        $source = $this->parseDimensionsArgument($sourceDimensions);
-
-        try {
-            $this->crService->ensureWorkspace($this->mcpWorkspaceName, $this->mcpWorkspaceTitle, $this->mcpWorkspaceDescription);
-            $node = $this->crService->createNodeVariant($workspace, $nodeAggregateId, $source, $mode);
-            $this->emitNodeMutated($node, 'Variant created');
-
-            $this->view->assign('value', [
-                'success' => true,
-                'mode' => $mode,
-                'node' => $this->crService->serializeNode($node, $this->crService->getSubgraph($workspace)),
-            ]);
-        } catch (DimensionConflictException $e) {
-            $this->throwStatus($e->getStatusCode(), null, json_encode(['error' => $e->getMessage()]));
-        } catch (\InvalidArgumentException $e) {
-            $this->throwStatus(400, 'Bad Request', json_encode(['error' => $e->getMessage()]));
-        }
+        // Validated before the workspace is ensured, as before; the service parses it again.
+        $this->parseDimensionsArgument($sourceDimensions);
+        $this->ensureMcpWorkspace();
+        $this->assignFromService(fn () => $this->contentWriteService->createNodeVariantInSite(
+            $this->requestedSite,
+            $workspace,
+            $nodeAggregateId,
+            $sourceDimensions,
+            $mode,
+            $this->requestedDimensions
+        ));
     }
 
     /** @Flow\SkipCsrfProtection */
     public function publishChangesAction(string $workspace = 'mcp'): void
     {
         $this->checkAuth();
-        if (!$this->crService->workspaceExists($workspace)) {
-            $this->throwStatus(404, 'Not Found', json_encode(['error' => 'Workspace not found: ' . $workspace]));
-        }
-
-        $site = $this->crService->hasSelectedSite() ? $this->crService->getCurrentSite() : null;
-        $skipped = [];
-        if ($this->crService->hasRequestedDimensions()) {
-            $result = $this->crService->publishRequestedDimensions($workspace, $site);
-            $count = $result['published'];
-            $skipped = $result['skipped'];
-        } else {
-            $count = $this->crService->publishWorkspace($workspace, $site);
-        }
-
-        $value = [
-            'success' => true,
-            'publishedNodes' => $count,
-            'workspace' => $workspace,
-            'site' => $site?->getNodeName()->value,
-            'targetWorkspace' => 'live',
-        ];
-        if ($this->crService->hasRequestedDimensions()) {
-            $value['dimensions'] = $this->crService->getDefaultDimensionSpacePoint()->coordinates;
-            $value['skippedNodes'] = $skipped;
-        }
-        $this->view->assign('value', $value);
+        $this->assignFromService(fn () => $this->publishService->publish($workspace, $this->requestedSite, $this->requestedDimensions));
     }
 
     // -------------------------------------------------------------------------
-    // Assets / Media (unchanged — Neos Media API is stable)
+    // Assets / Media
     // -------------------------------------------------------------------------
 
     /** @Flow\SkipCsrfProtection */
     public function listAssetsAction(string $mediaType = 'image', string $tag = '', int $limit = 50, int $offset = 0): void
     {
         $this->checkAuth();
-
-        $query = $this->assetRepository->createQuery();
-        $constraints = [];
-
-        if ($mediaType !== '') {
-            $constraints[] = $query->like('resource.mediaType', $mediaType . '/%');
-        }
-
-        if ($tag !== '') {
-            // Filter in the query (not afterwards), so total, limit and offset describe the filtered set.
-            $tagObject = $this->tagRepository->findOneByLabel($tag);
-            if ($tagObject === null) {
-                $this->view->assign('value', [
-                    'assets' => [],
-                    'total' => 0,
-                    'limit' => $limit,
-                    'offset' => $offset,
-                    'mediaTypeFilter' => $mediaType,
-                    'tagFilter' => $tag,
-                ]);
-                return;
-            }
-            $constraints[] = $query->contains('tags', $tagObject);
-        }
-
-        if (!empty($constraints)) {
-            $query->matching($query->logicalAnd($constraints));
-        }
-
-        // Count before limit/offset are applied: count() honours them, which would cap total at the page size.
-        $total = $query->count();
-
-        $query->setOrderings(['lastModified' => \Neos\Flow\Persistence\QueryInterface::ORDER_DESCENDING]);
-        $query->setLimit($limit);
-        $query->setOffset($offset);
-
-        $assets = $query->execute();
-
-        $result = [];
-        foreach ($assets as $asset) {
-            $resource = $asset->getResource();
-            $tags = [];
-            foreach ($asset->getTags() as $assetTag) {
-                $tags[] = $assetTag->getLabel();
-            }
-
-            $collections = [];
-            foreach ($asset->getAssetCollections() as $collection) {
-                $collections[] = $collection->getTitle();
-            }
-
-            $result[] = [
-                'identifier' => $this->persistenceManager->getIdentifierByObject($asset),
-                'title' => $asset->getTitle() ?: '',
-                'caption' => $asset->getCaption() ?: '',
-                'filename' => $resource ? $resource->getFilename() : '',
-                'mediaType' => $resource ? $resource->getMediaType() : '',
-                'fileSize' => $resource ? $resource->getFileSize() : 0,
-                'tags' => $tags,
-                'collections' => $collections,
-                'lastModified' => $asset->getLastModified() ? $asset->getLastModified()->format('c') : null,
-            ];
-        }
-
-        $this->view->assign('value', [
-            'assets' => $result,
-            'total' => $total,
-            'limit' => $limit,
-            'offset' => $offset,
-            'mediaTypeFilter' => $mediaType,
-            'tagFilter' => $tag,
-        ]);
+        $this->assignFromService(fn () => $this->assetService->listAssets($mediaType, $tag, $limit, $offset));
     }
 
     /** @Flow\SkipCsrfProtection */
     public function listAssetTagsAction(): void
     {
         $this->checkAuth();
-
-        $tags = $this->tagRepository->findAll();
-        $result = [];
-        foreach ($tags as $tag) {
-            $result[] = [
-                'identifier' => $this->persistenceManager->getIdentifierByObject($tag),
-                'label' => $tag->getLabel(),
-            ];
-        }
-
-        $this->view->assign('value', ['tags' => $result]);
+        $this->assignFromService(fn () => $this->assetService->listAssetTags());
     }
 
     /**
@@ -799,114 +498,41 @@ class McpBridgeController extends ActionController
         bool $allowDuplicate = false
     ): void {
         $this->checkAuth();
-        if ($filename === '' || $content === '') {
-            $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'filename and content (base64) are required']));
-        }
-
-        $filename = basename(str_replace('\\', '/', $filename));
-        $binary = base64_decode($content, true);
-        if ($binary === false || $binary === '') {
-            $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'content is not valid base64']));
-        }
-
-        try {
-            if (!$allowDuplicate) {
-                $existing = $this->assetRepository->findOneByResourceSha1(sha1($binary));
-                if ($existing !== null) {
-                    $this->view->assign('value', [
-                        'success' => true,
-                        'duplicate' => true,
-                        'asset' => $this->serializeAsset($existing),
-                    ]);
-                    return;
-                }
-            }
-
-            $resource = $this->resourceManager->importResourceFromContent($binary, $filename);
-            $assetClassName = $this->assetModelMappingStrategy->map($resource);
-            /** @var Asset $asset */
-            $asset = new $assetClassName($resource);
-
-            if ($title !== '') {
-                $asset->setTitle($title);
-            }
-            if ($caption !== '') {
-                $asset->setCaption($caption);
-            }
-            if ($copyrightNotice !== '') {
-                $asset->setCopyrightNotice($copyrightNotice);
-            }
-
-            foreach (array_unique(array_filter(array_map('trim', $tags))) as $label) {
-                $tag = $this->tagRepository->findOneByLabel($label);
-                if ($tag === null) {
-                    $tag = new Tag($label);
-                    $this->tagRepository->add($tag);
-                }
-                $asset->addTag($tag);
-            }
-
-            $this->assetRepository->add($asset);
-
-            foreach (array_unique(array_filter(array_map('trim', $assetCollections))) as $collectionTitle) {
-                $collection = $this->assetCollectionRepository->findOneByTitle($collectionTitle);
-                if ($collection === null) {
-                    $collection = new AssetCollection($collectionTitle);
-                    $this->assetCollectionRepository->add($collection);
-                }
-                if ($collection->addAsset($asset)) {
-                    $asset->getAssetCollections()->add($collection);
-                }
-                $this->assetCollectionRepository->update($collection);
-            }
-
-            $this->persistenceManager->persistAll();
-
-            $this->view->assign('value', [
-                'success' => true,
-                'duplicate' => false,
-                'asset' => $this->serializeAsset($asset),
-            ]);
-        } catch (\Neos\Flow\Mvc\Exception\StopActionException $e) {
-            throw $e;
-        } catch (DimensionConflictException $e) {
-            $this->throwStatus($e->getStatusCode(), null, json_encode(['error' => $e->getMessage()]));
-        } catch (\Neos\Flow\Mvc\Exception\StopActionException $e) {
-            // throwStatus() inside the try block (404 etc.) must not be turned into a 500
-            throw $e;
-        } catch (\Exception $e) {
-            $this->throwStatus(500, 'Internal Server Error', json_encode(['error' => $e->getMessage()]));
-        }
+        $this->assignFromService(fn () => $this->assetService->uploadAsset(
+            UploadSource::fromBase64($content, $filename),
+            [
+                'title' => $title,
+                'caption' => $caption,
+                'copyrightNotice' => $copyrightNotice,
+                'tags' => $tags,
+                'assetCollections' => $assetCollections,
+                'allowDuplicate' => $allowDuplicate,
+            ]
+        ));
     }
 
     // -------------------------------------------------------------------------
     // Helpers
     // -------------------------------------------------------------------------
 
-    private function serializeAsset(\Neos\Media\Domain\Model\AssetInterface $asset): array
+    /**
+     * Ensures the shared "mcp" workspace of Developer access (and its role assignments) before a write.
+     */
+    private function ensureMcpWorkspace(): void
     {
-        $resource = $asset->getResource();
-        $tags = [];
-        foreach ($asset->getTags() as $assetTag) {
-            $tags[] = $assetTag->getLabel();
-        }
-        $collections = [];
-        foreach ($asset->getAssetCollections() as $collection) {
-            $collections[] = $collection->getTitle();
-        }
+        $this->crService->ensureWorkspace($this->mcpWorkspaceName, $this->mcpWorkspaceTitle, $this->mcpWorkspaceDescription);
+    }
 
-        return [
-            'identifier' => $this->persistenceManager->getIdentifierByObject($asset),
-            'title' => $asset->getTitle() ?: '',
-            'caption' => $asset->getCaption() ?: '',
-            'filename' => $resource ? $resource->getFilename() : '',
-            'mediaType' => $resource ? $resource->getMediaType() : '',
-            'fileSize' => $resource ? (int) $resource->getFileSize() : 0,
-            'assetType' => (new \ReflectionClass($asset))->getShortName(),
-            'publicUri' => $resource ? $this->resourceManager->getPublicPersistentResourceUri($resource) : null,
-            'tags' => $tags,
-            'collections' => $collections,
-        ];
+    /**
+     * ensureMcpWorkspace() for the writes that answered every failure with a 500 and its message.
+     */
+    private function ensureMcpWorkspaceOr500(): void
+    {
+        try {
+            $this->ensureMcpWorkspace();
+        } catch (\Exception $e) {
+            $this->throwStatus(500, 'Internal Server Error', json_encode(['error' => $e->getMessage()]));
+        }
     }
 
     /**
@@ -934,18 +560,5 @@ class McpBridgeController extends ActionController
         if ($workspaceName !== 'live' && !$this->crService->workspaceExists($workspaceName)) {
             $this->throwStatus(400, 'Workspace not found', json_encode(['error' => "Workspace '{$workspaceName}' does not exist. Call setupWorkspace first."]));
         }
-    }
-
-    // -------------------------------------------------------------------------
-    // Signals
-    // -------------------------------------------------------------------------
-
-    /**
-     * Signal emitted after a content node is mutated via MCP.
-     *
-     * @Flow\Signal
-     */
-    protected function emitNodeMutated(?Node $node, string $changeDescription): void
-    {
     }
 }

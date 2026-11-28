@@ -6,7 +6,7 @@ namespace UpAssist\Neos\Mcp;
 
 use Neos\Flow\Core\Bootstrap;
 use Neos\Flow\Package\Package as BasePackage;
-use UpAssist\Neos\Mcp\Controller\McpBridgeController;
+use UpAssist\Neos\Mcp\Service\Content\ContentWriteService;
 use UpAssist\Neos\Mcp\Service\ReviewStatusService;
 
 class Package extends BasePackage
@@ -15,8 +15,10 @@ class Package extends BasePackage
     {
         $dispatcher = $bootstrap->getSignalSlotDispatcher();
 
+        // Every write, through the REST bridge or Editor access, goes through ContentWriteService. The review status
+        // is marked by this signal only: the CommandHook below clears the changelog on approval and marks nothing.
         $dispatcher->connect(
-            McpBridgeController::class,
+            ContentWriteService::class,
             'nodeMutated',
             ReviewStatusService::class,
             'handleNodeMutated'

@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+## Unreleased – Editor access
+
+Not tagged yet: 2.6.0 ships together with 1.4.0 (Neos 8).
+
+### Changes that can affect existing sites
+
+* The `nodeMutated` signal moved from `McpBridgeController::nodeMutated` to `ContentWriteService::nodeMutated` (same arguments): every write, through the REST API or Editor access, now goes through `ContentWriteService`. A site that connects its own slot to the old signal must connect it to `UpAssist\Neos\Mcp\Service\Content\ContentWriteService`, `nodeMutated` instead.
+
 ### [2.5.2](https://github.com/UpAssist/neos-mcp/compare/2.5.1...2.5.2) (2026-11-30)
 
 
