@@ -4,18 +4,14 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\Tests\Functional;
 
-use Neos\Flow\Tests\FunctionalTestCase;
+use UpAssist\Neos\Mcp\Tests\Functional\Support\ContentRepositoryTestCase;
 
 /**
  * GET /neos/mcp/listAssets: filtering must happen in the query, so that total, limit and offset
  * all describe the filtered result set.
  */
-class ListAssetsTest extends FunctionalTestCase
+class ListAssetsTest extends ContentRepositoryTestCase
 {
-    protected static $testablePersistenceEnabled = true;
-
-    protected $testableHttpEnabled = true;
-
     private const TOKEN = 'functional-test-token';
 
     private const PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';

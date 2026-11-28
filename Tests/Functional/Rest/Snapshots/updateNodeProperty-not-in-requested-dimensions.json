@@ -1,0 +1,7 @@
+{
+    "status": 409,
+    "contentType": "",
+    "body": {
+        "error": "Node mcp-test-about only exists in {\"language\":\"en\",\"country\":\"nl\"} and is visible in {\"language\":\"de\",\"country\":\"nl\"} through a dimension fallback. Create a variant first with createNodeVariant."
+    }
+}

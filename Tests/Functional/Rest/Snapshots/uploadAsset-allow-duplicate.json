@@ -1,0 +1,73 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "duplicate": false,
+        "asset": {
+            "identifier": "<id>",
+            "title": "",
+            "caption": "",
+            "filename": "pixel.png",
+            "mediaType": "image/png",
+            "fileSize": 70,
+            "assetType": "Image",
+            "publicUri": "http://localhost/_Resources/Testing/Persistent/<sha1>/pixel.png",
+            "tags": [],
+            "collections": []
+        }
+    },
+    "after": [
+        {
+            "request": "GET listAssets {\"mediaType\":\"\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "assets": [
+                    {
+                        "identifier": "<id>",
+                        "title": "",
+                        "caption": "",
+                        "filename": "pixel.png",
+                        "mediaType": "image/png",
+                        "fileSize": "70",
+                        "tags": [],
+                        "collections": [],
+                        "lastModified": "<date>"
+                    },
+                    {
+                        "identifier": "<id>",
+                        "title": "Notes",
+                        "caption": "",
+                        "filename": "notes.txt",
+                        "mediaType": "text/plain",
+                        "fileSize": "10",
+                        "tags": [],
+                        "collections": [],
+                        "lastModified": "<date>"
+                    },
+                    {
+                        "identifier": "<id>",
+                        "title": "Pixel",
+                        "caption": "",
+                        "filename": "pixel.png",
+                        "mediaType": "image/png",
+                        "fileSize": "70",
+                        "tags": [
+                            "rest-tag"
+                        ],
+                        "collections": [
+                            "rest-collection"
+                        ],
+                        "lastModified": "<date>"
+                    }
+                ],
+                "total": 3,
+                "limit": 50,
+                "offset": 0,
+                "mediaTypeFilter": "",
+                "tagFilter": ""
+            }
+        }
+    ]
+}

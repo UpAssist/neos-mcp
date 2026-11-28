@@ -1,0 +1,25 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "publishedNodes": 2,
+        "workspace": "mcp",
+        "site": null,
+        "targetWorkspace": "live"
+    },
+    "after": [
+        {
+            "request": "GET listPendingChanges []",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "workspace": "mcp",
+                "site": null,
+                "dimensions": null,
+                "count": 0,
+                "pendingChanges": []
+            }
+        }
+    ]
+}

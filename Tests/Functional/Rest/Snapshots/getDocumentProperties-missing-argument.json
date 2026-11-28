@@ -1,0 +1,7 @@
+{
+    "status": 400,
+    "contentType": "",
+    "body": {
+        "error": "nodeAggregateId is required"
+    }
+}

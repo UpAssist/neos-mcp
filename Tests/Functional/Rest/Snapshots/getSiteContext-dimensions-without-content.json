@@ -1,0 +1,167 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "apiVersion": 2,
+        "dimensions": [
+            {
+                "name": "language",
+                "default": "en",
+                "values": [
+                    {
+                        "value": "en",
+                        "label": "English",
+                        "fallback": []
+                    },
+                    {
+                        "value": "de",
+                        "label": "Deutsch",
+                        "fallback": [
+                            "en"
+                        ]
+                    },
+                    {
+                        "value": "fr",
+                        "label": "Français",
+                        "fallback": []
+                    }
+                ]
+            },
+            {
+                "name": "country",
+                "default": "nl",
+                "values": [
+                    {
+                        "value": "nl",
+                        "label": "Nederland",
+                        "fallback": []
+                    },
+                    {
+                        "value": "be",
+                        "label": "België",
+                        "fallback": []
+                    }
+                ]
+            }
+        ],
+        "siteName": "Test Site",
+        "siteNodeName": "test-site",
+        "siteNodeAggregateId": "mcp-test-site",
+        "sites": [
+            {
+                "name": "Test Site",
+                "nodeName": "test-site",
+                "online": true,
+                "default": true,
+                "primaryDomain": "test-site.localhost"
+            },
+            {
+                "name": "Zulu Site",
+                "nodeName": "second-site",
+                "online": true,
+                "default": false,
+                "primaryDomain": "second-site.localhost"
+            }
+        ],
+        "mcpWorkspace": "mcp",
+        "nodeTypes": [
+            {
+                "name": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                "isContent": true,
+                "isDocument": false,
+                "properties": {
+                    "enableAfterDateTime": {
+                        "type": "DateTime",
+                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.enableAfterDateTime"
+                    },
+                    "disableAfterDateTime": {
+                        "type": "DateTime",
+                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.disableAfterDateTime"
+                    },
+                    "title": {
+                        "type": "string",
+                        "label": "title"
+                    },
+                    "image": {
+                        "type": "Neos\\Media\\Domain\\Model\\ImageInterface",
+                        "label": "image"
+                    }
+                },
+                "references": []
+            },
+            {
+                "name": "UpAssist.Neos.Mcp:Test.Site",
+                "isContent": false,
+                "isDocument": true,
+                "properties": {
+                    "enableAfterDateTime": {
+                        "type": "DateTime",
+                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.enableAfterDateTime"
+                    },
+                    "disableAfterDateTime": {
+                        "type": "DateTime",
+                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.disableAfterDateTime"
+                    },
+                    "title": {
+                        "type": "string",
+                        "label": "Neos.Neos:NodeTypes.Document:properties.title"
+                    },
+                    "uriPathSegment": {
+                        "type": "string",
+                        "label": "Neos.Neos:NodeTypes.Document:properties.uriPathSegment"
+                    },
+                    "hiddenInMenu": {
+                        "type": "boolean",
+                        "label": "Neos.Neos:NodeTypes.Document:properties.hiddenInMenu"
+                    }
+                },
+                "references": []
+            },
+            {
+                "name": "UpAssist.Neos.Mcp:Test.Page",
+                "isContent": false,
+                "isDocument": true,
+                "properties": {
+                    "enableAfterDateTime": {
+                        "type": "DateTime",
+                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.enableAfterDateTime"
+                    },
+                    "disableAfterDateTime": {
+                        "type": "DateTime",
+                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.disableAfterDateTime"
+                    },
+                    "title": {
+                        "type": "string",
+                        "label": "Neos.Neos:NodeTypes.Document:properties.title"
+                    },
+                    "uriPathSegment": {
+                        "type": "string",
+                        "label": "Neos.Neos:NodeTypes.Document:properties.uriPathSegment"
+                    },
+                    "hiddenInMenu": {
+                        "type": "boolean",
+                        "label": "Neos.Neos:NodeTypes.Document:properties.hiddenInMenu"
+                    }
+                },
+                "references": []
+            }
+        ],
+        "pages": [
+            {
+                "nodeAggregateId": "mcp-test-site",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Site",
+                "name": "test-site",
+                "path": "/test-site",
+                "dimensions": {
+                    "language": "fr",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "title": "Test Site",
+                "hidden": false,
+                "depth": 0
+            }
+        ],
+        "workflowInstructions": "Always write content changes to the \"mcp\" workspace. Use neos_list_pending_changes to review staged changes. Use neos_get_preview_url to get a preview link without logging in to Neos. Only call neos_publish_changes after the user explicitly confirms they want to go live. This Neos instance has 2 sites; this context is for \"test-site\". Pass \"site\" (a site node name from \"sites\") to work on another site."
+    }
+}

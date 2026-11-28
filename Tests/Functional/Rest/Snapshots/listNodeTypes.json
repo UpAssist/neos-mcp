@@ -1,0 +1,32 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "nodeTypes": [
+            {
+                "name": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                "isContent": true,
+                "isDocument": false,
+                "properties": {
+                    "enableAfterDateTime": {
+                        "type": "DateTime",
+                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.enableAfterDateTime"
+                    },
+                    "disableAfterDateTime": {
+                        "type": "DateTime",
+                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.disableAfterDateTime"
+                    },
+                    "title": {
+                        "type": "string",
+                        "label": "title"
+                    },
+                    "image": {
+                        "type": "Neos\\Media\\Domain\\Model\\ImageInterface",
+                        "label": "image"
+                    }
+                },
+                "references": []
+            }
+        ]
+    }
+}

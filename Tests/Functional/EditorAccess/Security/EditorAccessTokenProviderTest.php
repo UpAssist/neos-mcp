@@ -19,6 +19,7 @@ use Neos\Party\Domain\Repository\PartyRepository;
 use Neos\Party\Domain\Service\PartyService;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\Repository\AccessTokenRepository;
 use UpAssist\Neos\Mcp\EditorAccess\Security\EditorAccessTokenProvider;
+use UpAssist\Neos\Mcp\Tests\Functional\Support\ContentRepositoryFixture;
 
 /**
  * The provider UpAssist.Neos.Mcp:EditorAccess turns the Bearer JWT into the editor's own Neos account.
@@ -26,6 +27,8 @@ use UpAssist\Neos\Mcp\EditorAccess\Security\EditorAccessTokenProvider;
  */
 class EditorAccessTokenProviderTest extends EditorAccessTestCase
 {
+    use ContentRepositoryFixture;
+
     protected $testableHttpEnabled = true;
 
     private const PROVIDER = 'UpAssist.Neos.Mcp:EditorAccess';
@@ -247,15 +250,38 @@ class EditorAccessTokenProviderTest extends EditorAccessTestCase
      */
     public function testDeveloperTokenStillWorksOnRestEndpoints(): void
     {
-        self::markTestSkipped('Neos 9: listSites of the REST bridge needs a site in the content repository (content fixtures come with the content tasks)');
+        // The REST bridge needs a (default) site in a content repository
+        $this->setUpContentFixture();
+        try {
+            $this->assertDeveloperTokenAndEditorJwtOnRestEndpoints();
+        } finally {
+            $this->resetContentRuntimeState();
+        }
+    }
+
+    private function assertDeveloperTokenAndEditorJwtOnRestEndpoints(): void
+    {
         $response = $this->browser->request('http://localhost/neos/mcp/listSites', 'GET', [], [], ['HTTP_ACCEPT' => 'application/json', 'HTTP_AUTHORIZATION' => 'Bearer functional-test-token']);
         self::assertSame(200, $response->getStatusCode(), (string)$response->getBody());
+        $sites = json_decode((string)$response->getBody(), true);
+        self::assertSame(['test-site', 'second-site'], array_column($sites['sites'], 'nodeName'));
 
         $jwt = $this->issueToken('editor');
         $this->persistAndForget();
         $this->resetSecurity();
         $response = $this->browser->request('http://localhost/neos/mcp/listSites', 'GET', [], [], ['HTTP_ACCEPT' => 'application/json', 'HTTP_AUTHORIZATION' => 'Bearer ' . $jwt]);
         self::assertNotSame(200, $response->getStatusCode(), 'an editor token must not open developer endpoints');
+        self::assertStringNotContainsString('test-site', (string)$response->getBody());
+
+        // also not via the X-MCP-Token fallback header
+        $this->resetSecurity();
+        $_SERVER['HTTP_X_MCP_TOKEN'] = $jwt;
+        try {
+            $response = $this->browser->request('http://localhost/neos/mcp/listSites', 'GET', [], [], ['HTTP_ACCEPT' => 'application/json', 'HTTP_X_MCP_TOKEN' => $jwt]);
+        } finally {
+            unset($_SERVER['HTTP_X_MCP_TOKEN']);
+        }
+        self::assertNotSame(200, $response->getStatusCode(), 'an editor token must not open developer endpoints via X-MCP-Token');
     }
 
     /**

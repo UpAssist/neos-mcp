@@ -1,0 +1,100 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "mode": "copy",
+        "node": {
+            "nodeAggregateId": "mcp-test-about",
+            "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+            "name": "about",
+            "path": "/test-site/about",
+            "dimensions": {
+                "language": "fr",
+                "country": "nl"
+            },
+            "fallback": false
+        }
+    },
+    "after": [
+        {
+            "request": "GET getDocumentProperties {\"nodeAggregateId\":\"mcp-test-about\",\"dimensions\":{\"language\":\"fr\"}}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "nodeAggregateId": "mcp-test-about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "path": "/test-site/about",
+                "dimensions": {
+                    "language": "fr",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "title": "About",
+                "hidden": false,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "About",
+                    "uriPathSegment": "about",
+                    "hiddenInMenu": null
+                },
+                "references": []
+            }
+        },
+        {
+            "request": "GET listPages {\"dimensions\":{\"language\":\"fr\"}}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "pages": [
+                    {
+                        "nodeAggregateId": "mcp-test-site",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Site",
+                        "name": "test-site",
+                        "path": "/test-site",
+                        "dimensions": {
+                            "language": "fr",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "title": "Test Site",
+                        "hidden": false,
+                        "depth": 0,
+                        "properties": {
+                            "enableAfterDateTime": null,
+                            "disableAfterDateTime": null,
+                            "title": "Test Site",
+                            "uriPathSegment": "test-site",
+                            "hiddenInMenu": null
+                        },
+                        "references": []
+                    },
+                    {
+                        "nodeAggregateId": "mcp-test-about",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "name": "about",
+                        "path": "/test-site/about",
+                        "dimensions": {
+                            "language": "fr",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "title": "About",
+                        "hidden": false,
+                        "depth": 1,
+                        "properties": {
+                            "enableAfterDateTime": null,
+                            "disableAfterDateTime": null,
+                            "title": "About",
+                            "uriPathSegment": "about",
+                            "hiddenInMenu": null
+                        },
+                        "references": []
+                    }
+                ]
+            }
+        }
+    ]
+}

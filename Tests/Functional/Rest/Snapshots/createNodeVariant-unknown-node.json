@@ -1,0 +1,7 @@
+{
+    "status": 404,
+    "contentType": "",
+    "body": {
+        "error": "Node mcp-test-nope not found in {\"language\":\"en\",\"country\":\"nl\"}"
+    }
+}

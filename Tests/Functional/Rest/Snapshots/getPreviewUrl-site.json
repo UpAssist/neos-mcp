@@ -1,0 +1,12 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "previewUrl": "http://second-site.localhost/blog?_mcpPreview=<token>",
+        "site": "second-site",
+        "token": "<token>",
+        "workspace": "mcp",
+        "nodeAggregateId": "mcp-second-blog",
+        "expiresAt": "<date>"
+    }
+}

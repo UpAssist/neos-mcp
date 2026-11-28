@@ -47,3 +47,56 @@ UpAssist:
             +wIDAQAB
             -----END PUBLIC KEY-----
           encryptionKey: 'dGVzdC1lbmNyeXB0aW9uLWtleS1vbmx5LWZvci10ZXN0cy0zMi1ieXRlcw=='
+
+# Content fixture of the functional tests (Tests/Functional/Support/ContentRepositoryTestCase): a content repository of
+# its own with fixed dimensions, so that the tests neither touch nor depend on the dimensions of the installation.
+# Only the two fixture sites use it; Testing context only.
+Neos:
+  ContentRepositoryRegistry:
+    contentRepositories:
+      mcp_test:
+        preset: default
+        contentDimensions:
+          language:
+            label: Language
+            values:
+              en:
+                label: English
+                specializations:
+                  # de falls back to en
+                  de:
+                    label: Deutsch
+              # fr has no fallback
+              fr:
+                label: Français
+          country:
+            label: Country
+            values:
+              nl:
+                label: Nederland
+              be:
+                label: België
+  Neos:
+    sites:
+      test-site: &mcpTestSite
+        preset: default
+        contentRepository: mcp_test
+        uriPathSuffix: ''
+        contentDimensions:
+          defaultDimensionSpacePoint:
+            language: en
+            country: nl
+          resolver:
+            factoryClassName: Neos\Neos\FrontendRouting\DimensionResolution\Resolver\UriPathResolverFactory
+            options:
+              segments:
+                - dimensionIdentifier: language
+                  dimensionValueMapping:
+                    en: en
+                    de: de
+                    fr: fr
+                - dimensionIdentifier: country
+                  dimensionValueMapping:
+                    nl: nl
+                    be: be
+      second-site: *mcpTestSite

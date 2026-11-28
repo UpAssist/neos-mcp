@@ -1,0 +1,38 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "nodeAggregateId": "mcp-test-about",
+        "property": "title",
+        "newValue": "{\"a\":\"b\"}"
+    },
+    "after": [
+        {
+            "request": "GET getDocumentProperties {\"nodeAggregateId\":\"mcp-test-about\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "nodeAggregateId": "mcp-test-about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "path": "/test-site/about",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "title": "{\"a\":\"b\"}",
+                "hidden": false,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "{\"a\":\"b\"}",
+                    "uriPathSegment": "about",
+                    "hiddenInMenu": null
+                },
+                "references": []
+            }
+        }
+    ]
+}

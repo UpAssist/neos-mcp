@@ -1,0 +1,22 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "workspace": "mcp",
+        "site": "test-site",
+        "dimensions": null,
+        "count": 1,
+        "pendingChanges": [
+            {
+                "nodeAggregateId": "mcp-test-about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "changeType": "modified",
+                "site": "test-site",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                }
+            }
+        ]
+    }
+}

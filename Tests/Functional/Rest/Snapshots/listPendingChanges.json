@@ -1,0 +1,11 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "workspace": "mcp",
+        "site": null,
+        "dimensions": null,
+        "count": 0,
+        "pendingChanges": []
+    }
+}

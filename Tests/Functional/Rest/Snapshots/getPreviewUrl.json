@@ -1,0 +1,12 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "previewUrl": "http://test-site.localhost/about?_mcpPreview=<token>",
+        "site": "test-site",
+        "token": "<token>",
+        "workspace": "mcp",
+        "nodeAggregateId": "mcp-test-about",
+        "expiresAt": "<date>"
+    }
+}

@@ -1,0 +1,45 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "workspace": "mcp",
+        "site": null,
+        "dimensions": {
+            "language": "de",
+            "country": "nl"
+        },
+        "count": 3,
+        "pendingChanges": [
+            {
+                "nodeAggregateId": "mcp-test-about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "changeType": "added",
+                "site": "test-site",
+                "dimensions": {
+                    "language": "de",
+                    "country": "nl"
+                }
+            },
+            {
+                "nodeAggregateId": "mcp-test-about-main",
+                "nodeType": "Neos.Neos:ContentCollection",
+                "changeType": "added",
+                "site": "test-site",
+                "dimensions": {
+                    "language": "de",
+                    "country": "nl"
+                }
+            },
+            {
+                "nodeAggregateId": "mcp-test-intro",
+                "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                "changeType": "added",
+                "site": "test-site",
+                "dimensions": {
+                    "language": "de",
+                    "country": "nl"
+                }
+            }
+        ]
+    }
+}

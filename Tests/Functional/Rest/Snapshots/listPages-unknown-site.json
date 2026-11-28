@@ -1,0 +1,7 @@
+{
+    "status": 404,
+    "contentType": "",
+    "body": {
+        "error": "Site not found: nope"
+    }
+}

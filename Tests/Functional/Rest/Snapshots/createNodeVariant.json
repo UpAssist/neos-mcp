@@ -1,0 +1,166 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "mode": "copy",
+        "node": {
+            "nodeAggregateId": "mcp-test-about",
+            "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+            "name": "about",
+            "path": "/test-site/about",
+            "dimensions": {
+                "language": "de",
+                "country": "nl"
+            },
+            "fallback": false
+        }
+    },
+    "after": [
+        {
+            "request": "GET getDocumentProperties {\"nodeAggregateId\":\"mcp-test-about\",\"dimensions\":{\"language\":\"de\"}}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "nodeAggregateId": "mcp-test-about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "path": "/test-site/about",
+                "dimensions": {
+                    "language": "de",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "title": "About",
+                "hidden": false,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "About",
+                    "uriPathSegment": "about",
+                    "hiddenInMenu": null
+                },
+                "references": []
+            }
+        },
+        {
+            "request": "GET getPageContent {\"nodeAggregateId\":\"mcp-test-about\",\"dimensions\":{\"language\":\"de\"}}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "page": {
+                    "nodeAggregateId": "mcp-test-about",
+                    "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                    "name": "about",
+                    "path": "/test-site/about",
+                    "dimensions": {
+                        "language": "de",
+                        "country": "nl"
+                    },
+                    "fallback": false,
+                    "title": "About",
+                    "properties": {
+                        "enableAfterDateTime": null,
+                        "disableAfterDateTime": null,
+                        "title": "About",
+                        "uriPathSegment": "about",
+                        "hiddenInMenu": null
+                    },
+                    "references": []
+                },
+                "contentCollections": [
+                    {
+                        "nodeAggregateId": "mcp-test-about-main",
+                        "nodeType": "Neos.Neos:ContentCollection",
+                        "name": "main",
+                        "path": "/test-site/about/main",
+                        "dimensions": {
+                            "language": "de",
+                            "country": "nl"
+                        },
+                        "fallback": false
+                    }
+                ],
+                "contentNodes": [
+                    {
+                        "nodeAggregateId": "mcp-test-about-main",
+                        "nodeType": "Neos.Neos:ContentCollection",
+                        "name": "main",
+                        "path": "/test-site/about/main",
+                        "dimensions": {
+                            "language": "de",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "properties": [],
+                        "references": []
+                    },
+                    {
+                        "nodeAggregateId": "mcp-test-intro",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                        "name": "intro",
+                        "path": "/test-site/about/main/intro",
+                        "dimensions": {
+                            "language": "de",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "properties": {
+                            "enableAfterDateTime": null,
+                            "disableAfterDateTime": null,
+                            "title": "Intro",
+                            "image": null
+                        },
+                        "references": []
+                    }
+                ]
+            }
+        },
+        {
+            "request": "GET listPendingChanges {\"dimensions\":{\"language\":\"de\"}}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "workspace": "mcp",
+                "site": null,
+                "dimensions": {
+                    "language": "de",
+                    "country": "nl"
+                },
+                "count": 3,
+                "pendingChanges": [
+                    {
+                        "nodeAggregateId": "mcp-test-about",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "changeType": "added",
+                        "site": "test-site",
+                        "dimensions": {
+                            "language": "de",
+                            "country": "nl"
+                        }
+                    },
+                    {
+                        "nodeAggregateId": "mcp-test-about-main",
+                        "nodeType": "Neos.Neos:ContentCollection",
+                        "changeType": "added",
+                        "site": "test-site",
+                        "dimensions": {
+                            "language": "de",
+                            "country": "nl"
+                        }
+                    },
+                    {
+                        "nodeAggregateId": "mcp-test-intro",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                        "changeType": "added",
+                        "site": "test-site",
+                        "dimensions": {
+                            "language": "de",
+                            "country": "nl"
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

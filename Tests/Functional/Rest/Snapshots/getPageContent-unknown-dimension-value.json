@@ -1,0 +1,7 @@
+{
+    "status": 400,
+    "contentType": "",
+    "body": {
+        "error": "Unknown value \"xx\" for dimension \"language\". Available: en, de, fr"
+    }
+}

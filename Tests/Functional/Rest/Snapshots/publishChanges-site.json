@@ -1,0 +1,88 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "publishedNodes": 1,
+        "workspace": "mcp",
+        "site": "second-site",
+        "targetWorkspace": "live"
+    },
+    "after": [
+        {
+            "request": "GET listPendingChanges []",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "workspace": "mcp",
+                "site": null,
+                "dimensions": null,
+                "count": 1,
+                "pendingChanges": [
+                    {
+                        "nodeAggregateId": "mcp-test-about",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "changeType": "modified",
+                        "site": "test-site",
+                        "dimensions": {
+                            "language": "en",
+                            "country": "nl"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "request": "GET getDocumentProperties {\"nodeAggregateId\":\"mcp-second-blog\",\"workspace\":\"live\",\"site\":\"second-site\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "nodeAggregateId": "mcp-second-blog",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "blog",
+                "path": "/second-site/blog",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "title": "Changed blog",
+                "hidden": false,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "Changed blog",
+                    "uriPathSegment": "blog",
+                    "hiddenInMenu": null
+                },
+                "references": []
+            }
+        },
+        {
+            "request": "GET getDocumentProperties {\"nodeAggregateId\":\"mcp-test-about\",\"workspace\":\"live\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "nodeAggregateId": "mcp-test-about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "path": "/test-site/about",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "title": "About",
+                "hidden": false,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "About",
+                    "uriPathSegment": "about",
+                    "hiddenInMenu": null
+                },
+                "references": []
+            }
+        }
+    ]
+}

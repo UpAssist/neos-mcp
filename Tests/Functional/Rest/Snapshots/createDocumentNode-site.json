@@ -1,0 +1,95 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "node": {
+            "nodeAggregateId": "<id>",
+            "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+            "name": "archive",
+            "path": "/second-site/archive",
+            "dimensions": {
+                "language": "en",
+                "country": "nl"
+            },
+            "fallback": false
+        }
+    },
+    "after": [
+        {
+            "request": "GET listPages {\"site\":\"second-site\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "pages": [
+                    {
+                        "nodeAggregateId": "mcp-second-site",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Site",
+                        "name": "second-site",
+                        "path": "/second-site",
+                        "dimensions": {
+                            "language": "en",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "title": "Zulu Site",
+                        "hidden": false,
+                        "depth": 0,
+                        "properties": {
+                            "enableAfterDateTime": null,
+                            "disableAfterDateTime": null,
+                            "title": "Zulu Site",
+                            "uriPathSegment": "second-site",
+                            "hiddenInMenu": null
+                        },
+                        "references": []
+                    },
+                    {
+                        "nodeAggregateId": "mcp-second-blog",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "name": "blog",
+                        "path": "/second-site/blog",
+                        "dimensions": {
+                            "language": "en",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "title": "Blog",
+                        "hidden": false,
+                        "depth": 1,
+                        "properties": {
+                            "enableAfterDateTime": null,
+                            "disableAfterDateTime": null,
+                            "title": "Blog",
+                            "uriPathSegment": "blog",
+                            "hiddenInMenu": null
+                        },
+                        "references": []
+                    },
+                    {
+                        "nodeAggregateId": "<id>",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "name": "archive",
+                        "path": "/second-site/archive",
+                        "dimensions": {
+                            "language": "en",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "title": "Archive",
+                        "hidden": false,
+                        "depth": 1,
+                        "properties": {
+                            "enableAfterDateTime": null,
+                            "disableAfterDateTime": null,
+                            "title": "Archive",
+                            "uriPathSegment": "archive",
+                            "hiddenInMenu": null
+                        },
+                        "references": []
+                    }
+                ]
+            }
+        }
+    ]
+}

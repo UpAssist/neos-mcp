@@ -1,0 +1,64 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "nodeTypes": [
+            {
+                "name": "UpAssist.Neos.Mcp:Test.Site",
+                "isContent": false,
+                "isDocument": true,
+                "properties": {
+                    "enableAfterDateTime": {
+                        "type": "DateTime",
+                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.enableAfterDateTime"
+                    },
+                    "disableAfterDateTime": {
+                        "type": "DateTime",
+                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.disableAfterDateTime"
+                    },
+                    "title": {
+                        "type": "string",
+                        "label": "Neos.Neos:NodeTypes.Document:properties.title"
+                    },
+                    "uriPathSegment": {
+                        "type": "string",
+                        "label": "Neos.Neos:NodeTypes.Document:properties.uriPathSegment"
+                    },
+                    "hiddenInMenu": {
+                        "type": "boolean",
+                        "label": "Neos.Neos:NodeTypes.Document:properties.hiddenInMenu"
+                    }
+                },
+                "references": []
+            },
+            {
+                "name": "UpAssist.Neos.Mcp:Test.Page",
+                "isContent": false,
+                "isDocument": true,
+                "properties": {
+                    "enableAfterDateTime": {
+                        "type": "DateTime",
+                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.enableAfterDateTime"
+                    },
+                    "disableAfterDateTime": {
+                        "type": "DateTime",
+                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.disableAfterDateTime"
+                    },
+                    "title": {
+                        "type": "string",
+                        "label": "Neos.Neos:NodeTypes.Document:properties.title"
+                    },
+                    "uriPathSegment": {
+                        "type": "string",
+                        "label": "Neos.Neos:NodeTypes.Document:properties.uriPathSegment"
+                    },
+                    "hiddenInMenu": {
+                        "type": "boolean",
+                        "label": "Neos.Neos:NodeTypes.Document:properties.hiddenInMenu"
+                    }
+                },
+                "references": []
+            }
+        ]
+    }
+}

@@ -1,0 +1,32 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "workspace": "mcp",
+        "site": null,
+        "dimensions": null,
+        "count": 2,
+        "pendingChanges": [
+            {
+                "nodeAggregateId": "mcp-second-blog",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "changeType": "modified",
+                "site": "second-site",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                }
+            },
+            {
+                "nodeAggregateId": "mcp-test-about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "changeType": "modified",
+                "site": "test-site",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                }
+            }
+        ]
+    }
+}

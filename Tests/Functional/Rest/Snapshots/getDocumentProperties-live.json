@@ -1,0 +1,25 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "nodeAggregateId": "mcp-test-about",
+        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+        "name": "about",
+        "path": "/test-site/about",
+        "dimensions": {
+            "language": "en",
+            "country": "nl"
+        },
+        "fallback": false,
+        "title": "About",
+        "hidden": false,
+        "properties": {
+            "enableAfterDateTime": null,
+            "disableAfterDateTime": null,
+            "title": "About",
+            "uriPathSegment": "about",
+            "hiddenInMenu": null
+        },
+        "references": []
+    }
+}

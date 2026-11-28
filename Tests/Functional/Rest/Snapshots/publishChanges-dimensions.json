@@ -1,0 +1,82 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "publishedNodes": 3,
+        "workspace": "mcp",
+        "site": null,
+        "targetWorkspace": "live",
+        "dimensions": {
+            "language": "de",
+            "country": "nl"
+        },
+        "skippedNodes": []
+    },
+    "after": [
+        {
+            "request": "GET listPendingChanges []",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "workspace": "mcp",
+                "site": null,
+                "dimensions": null,
+                "count": 0,
+                "pendingChanges": []
+            }
+        },
+        {
+            "request": "GET getDocumentProperties {\"nodeAggregateId\":\"mcp-test-about\",\"workspace\":\"live\",\"dimensions\":{\"language\":\"de\"}}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "nodeAggregateId": "mcp-test-about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "path": "/test-site/about",
+                "dimensions": {
+                    "language": "de",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "title": "Über",
+                "hidden": false,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "Über",
+                    "uriPathSegment": "about",
+                    "hiddenInMenu": null
+                },
+                "references": []
+            }
+        },
+        {
+            "request": "GET getDocumentProperties {\"nodeAggregateId\":\"mcp-test-about\",\"workspace\":\"live\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "nodeAggregateId": "mcp-test-about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "path": "/test-site/about",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "title": "About",
+                "hidden": false,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "About",
+                    "uriPathSegment": "about",
+                    "hiddenInMenu": null
+                },
+                "references": []
+            }
+        }
+    ]
+}

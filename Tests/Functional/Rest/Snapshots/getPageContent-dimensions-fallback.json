@@ -1,0 +1,72 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "page": {
+            "nodeAggregateId": "mcp-test-about",
+            "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+            "name": "about",
+            "path": "/test-site/about",
+            "dimensions": {
+                "language": "en",
+                "country": "nl"
+            },
+            "fallback": true,
+            "title": "About",
+            "properties": {
+                "enableAfterDateTime": null,
+                "disableAfterDateTime": null,
+                "title": "About",
+                "uriPathSegment": "about",
+                "hiddenInMenu": null
+            },
+            "references": []
+        },
+        "contentCollections": [
+            {
+                "nodeAggregateId": "mcp-test-about-main",
+                "nodeType": "Neos.Neos:ContentCollection",
+                "name": "main",
+                "path": "/test-site/about/main",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                },
+                "fallback": true
+            }
+        ],
+        "contentNodes": [
+            {
+                "nodeAggregateId": "mcp-test-about-main",
+                "nodeType": "Neos.Neos:ContentCollection",
+                "name": "main",
+                "path": "/test-site/about/main",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                },
+                "fallback": true,
+                "properties": [],
+                "references": []
+            },
+            {
+                "nodeAggregateId": "mcp-test-intro",
+                "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                "name": "intro",
+                "path": "/test-site/about/main/intro",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                },
+                "fallback": true,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "Intro",
+                    "image": null
+                },
+                "references": []
+            }
+        ]
+    }
+}

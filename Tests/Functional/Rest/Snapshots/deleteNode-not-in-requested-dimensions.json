@@ -1,0 +1,16 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "removedNodeAggregateId": "mcp-test-about",
+        "removedFromDimensions": {
+            "language": "de",
+            "country": "nl"
+        },
+        "storedInDimensions": {
+            "language": "en",
+            "country": "nl"
+        }
+    }
+}

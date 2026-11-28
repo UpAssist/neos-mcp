@@ -1,0 +1,12 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "tags": [
+            {
+                "identifier": "<id>",
+                "label": "rest-tag"
+            }
+        ]
+    }
+}

@@ -1,0 +1,18 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "node": {
+            "nodeAggregateId": "<id>",
+            "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+            "name": "upassist-neos-mcp-test-page-<id>",
+            "path": "/test-site/upassist-neos-mcp-test-page-<id>",
+            "dimensions": {
+                "language": "en",
+                "country": "nl"
+            },
+            "fallback": false
+        }
+    }
+}

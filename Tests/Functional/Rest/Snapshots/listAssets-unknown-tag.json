@@ -1,0 +1,12 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "assets": [],
+        "total": 0,
+        "limit": 50,
+        "offset": 0,
+        "mediaTypeFilter": "image",
+        "tagFilter": "no-such-tag"
+    }
+}

@@ -1,0 +1,98 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "removedNodeAggregateId": "mcp-test-intro"
+    },
+    "after": [
+        {
+            "request": "GET getPageContent {\"nodeAggregateId\":\"mcp-test-about\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "page": {
+                    "nodeAggregateId": "mcp-test-about",
+                    "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                    "name": "about",
+                    "path": "/test-site/about",
+                    "dimensions": {
+                        "language": "en",
+                        "country": "nl"
+                    },
+                    "fallback": false,
+                    "title": "About",
+                    "properties": {
+                        "enableAfterDateTime": null,
+                        "disableAfterDateTime": null,
+                        "title": "About",
+                        "uriPathSegment": "about",
+                        "hiddenInMenu": null
+                    },
+                    "references": []
+                },
+                "contentCollections": [
+                    {
+                        "nodeAggregateId": "mcp-test-about-main",
+                        "nodeType": "Neos.Neos:ContentCollection",
+                        "name": "main",
+                        "path": "/test-site/about/main",
+                        "dimensions": {
+                            "language": "en",
+                            "country": "nl"
+                        },
+                        "fallback": false
+                    }
+                ],
+                "contentNodes": [
+                    {
+                        "nodeAggregateId": "mcp-test-about-main",
+                        "nodeType": "Neos.Neos:ContentCollection",
+                        "name": "main",
+                        "path": "/test-site/about/main",
+                        "dimensions": {
+                            "language": "en",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "properties": [],
+                        "references": []
+                    }
+                ]
+            }
+        },
+        {
+            "request": "GET listPendingChanges []",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "workspace": "mcp",
+                "site": null,
+                "dimensions": null,
+                "count": 2,
+                "pendingChanges": [
+                    {
+                        "nodeAggregateId": "mcp-test-intro",
+                        "nodeType": "unknown",
+                        "changeType": "removed",
+                        "site": "test-site",
+                        "dimensions": {
+                            "language": "de",
+                            "country": "nl"
+                        }
+                    },
+                    {
+                        "nodeAggregateId": "mcp-test-intro",
+                        "nodeType": "unknown",
+                        "changeType": "removed",
+                        "site": "test-site",
+                        "dimensions": {
+                            "language": "en",
+                            "country": "nl"
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

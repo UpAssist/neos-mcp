@@ -1,0 +1,20 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "duplicate": false,
+        "asset": {
+            "identifier": "<id>",
+            "title": "",
+            "caption": "",
+            "filename": "doc.txt",
+            "mediaType": "text/plain",
+            "fileSize": 10,
+            "assetType": "Document",
+            "publicUri": "http://localhost/_Resources/Testing/Persistent/<sha1>/doc.txt",
+            "tags": [],
+            "collections": []
+        }
+    }
+}

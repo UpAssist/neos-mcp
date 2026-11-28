@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\Tests\Functional;
 
-use Neos\Flow\Tests\FunctionalTestCase;
+use UpAssist\Neos\Mcp\Tests\Functional\Support\ContentRepositoryTestCase;
 use Neos\Media\Domain\Repository\AssetCollectionRepository;
 use Neos\Media\Domain\Repository\AssetRepository;
 use Neos\Media\Domain\Repository\TagRepository;
@@ -14,12 +14,8 @@ use Neos\Media\Domain\Repository\TagRepository;
  * argument mapping, persistence), so the same test runs unchanged on the Neos 8 and
  * the Neos 9 branch of the bridge.
  */
-class UploadAssetTest extends FunctionalTestCase
+class UploadAssetTest extends ContentRepositoryTestCase
 {
-    protected static $testablePersistenceEnabled = true;
-
-    protected $testableHttpEnabled = true;
-
     private const TOKEN = 'functional-test-token';
 
     /** 1x1 transparent PNG */
