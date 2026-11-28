@@ -63,6 +63,7 @@ class OAuthController extends ActionController
      */
     private const PENDING_LIFETIME_SECONDS = 600;
 
+    private const HTML_CONTENT_TYPE = 'text/html; charset=UTF-8';
     private const TEMPLATE_PATH = 'resource://UpAssist.Neos.Mcp/Private/Templates/EditorAccess/OAuth/';
 
     /**
@@ -183,7 +184,7 @@ class OAuthController extends ActionController
             $this->response->setStatusCode(503);
             if (in_array($this->actionMethodName, ['authorizeAction', 'consentAction'], true)) {
                 $this->noStoreNoFrame();
-                $this->response->setContentType('text/html');
+                $this->response->setContentType(self::HTML_CONTENT_TYPE);
                 $this->view->setTemplatePathAndFilename(self::TEMPLATE_PATH . 'Unavailable.html');
                 $this->response->setContent($this->view->render());
                 return;
@@ -285,7 +286,7 @@ class OAuthController extends ActionController
             'clientHost' => (string)parse_url($client->getIdentifier(), PHP_URL_HOST),
             'pendingAuthorization' => $pendingId,
         ]);
-        return $this->view->render();
+        return $this->renderHtml();
     }
 
     /**
@@ -577,7 +578,7 @@ class OAuthController extends ActionController
         $this->logInfo('authorize/consent error page: ' . $cause, $clientId);
         $this->response->setStatusCode(400);
         $this->view->setTemplatePathAndFilename(self::TEMPLATE_PATH . 'Error.html');
-        return $this->view->render();
+        return $this->renderHtml();
     }
 
     /**
@@ -592,6 +593,16 @@ class OAuthController extends ActionController
             'state' => $state,
             'iss' => $this->editorAccessConfiguration->issuer(),
         ]));
+        return $this->renderHtml();
+    }
+
+    /**
+     * Renders the prepared template as an HTML page. The content type is set explicitly: without it the page is
+     * labelled by Flow's content negotiation (application/json when the Accept header is a wildcard or missing).
+     */
+    private function renderHtml(): string
+    {
+        $this->response->setContentType(self::HTML_CONTENT_TYPE);
         return $this->view->render();
     }
 

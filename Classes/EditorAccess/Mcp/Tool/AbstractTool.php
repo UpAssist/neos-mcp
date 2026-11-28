@@ -9,12 +9,11 @@ use Mcp\Schema\Result\CallToolResult;
 use Mcp\Schema\Tool;
 use Mcp\Server\ClientGateway;
 use Mcp\Server\Handler\ToolHandlerInterface;
-use Neos\ContentRepository\Domain\Service\ContextFactoryInterface;
 use Neos\Flow\Annotations as Flow;
-use Neos\Flow\Persistence\PersistenceManagerInterface;
 use Neos\Flow\Security\Exception\AccessDeniedException;
 use Psr\Log\LoggerInterface;
 use UpAssist\Neos\Mcp\EditorAccess\Mcp\EditorContext;
+use UpAssist\Neos\Mcp\EditorAccess\Mcp\WriteRollback;
 use UpAssist\Neos\Mcp\Service\AiWorkspaceService;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 use UpAssist\Neos\Mcp\Service\Content\NodeLocator;
@@ -24,7 +23,7 @@ use UpAssist\Neos\Mcp\Service\InvalidDimensionsException;
  * One MCP tool of Editor access: the PHP counterpart of a tool of the stdio client (same name, description and input
  * schema, see ToolParityTest), working for one editor (EditorContext).
  *
- * - The workspace is always the editor's own AI workspace (AiWorkspaceService::ensureFor), never one from the input:
+ * - The workspace is always the editor's own AI workspace (AiWorkspaceService::ensureNameFor), never one from the input:
  *   no schema has a "workspace" property, and the SDK refuses arguments that are not in the schema.
  * - Everything runs with the editor's own Neos account and its node privileges (no authorization checks are skipped).
  * - Failures are tool results with isError (the model sees them), never an HTTP 500 or a JSON-RPC internal error:
@@ -63,15 +62,9 @@ abstract class AbstractTool implements ToolHandlerInterface
 
     /**
      * @Flow\Inject
-     * @var PersistenceManagerInterface
+     * @var WriteRollback
      */
-    protected $persistenceManager;
-
-    /**
-     * @Flow\Inject
-     * @var ContextFactoryInterface
-     */
-    protected $contextFactory;
+    protected $writeRollback;
 
     /**
      * @Flow\Inject(name="Neos.Flow:SystemLogger")
@@ -158,7 +151,7 @@ abstract class AbstractTool implements ToolHandlerInterface
      */
     protected function aiWorkspaceName(): string
     {
-        return $this->aiWorkspaceService->ensureFor($this->context->user)->getName();
+        return $this->aiWorkspaceService->ensureNameFor($this->context->user);
     }
 
     /**
@@ -217,8 +210,7 @@ abstract class AbstractTool implements ToolHandlerInterface
     private function discardPendingChanges(): void
     {
         try {
-            $this->persistenceManager->clearState();
-            $this->contextFactory->reset();
+            $this->writeRollback->discardPendingChanges();
         } catch (\Throwable $exception) {
             $this->logger->warning('Editor access: could not discard pending changes: ' . $exception->getMessage());
         }

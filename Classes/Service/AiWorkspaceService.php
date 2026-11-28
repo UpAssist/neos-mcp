@@ -51,6 +51,17 @@ class AiWorkspaceService
     }
 
     /**
+     * The name of the user's AI workspace, which is created when it does not exist yet. The only method Editor access
+     * uses to get at the workspace: it never touches a Workspace object, which differs between Neos 8 and Neos 9.
+     *
+     * @throws BridgeException 409 when the name is taken by a workspace that is not this user's AI workspace
+     */
+    public function ensureNameFor(User $user): string
+    {
+        return $this->ensureFor($user)->getName();
+    }
+
+    /**
      * The user's AI workspace, created when it does not exist yet. Safe to call repeatedly. A workspace of that name that
      * is not ours (other owner or another base than live) is never adopted.
      *

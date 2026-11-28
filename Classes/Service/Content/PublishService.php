@@ -92,4 +92,24 @@ class PublishService
             'targetWorkspace' => 'live',
         ];
     }
+
+    /**
+     * Whether syncWorkspace() works on this Neos line: not in Neos 8 (the Workspaces module rebases there), yes in
+     * Neos 9.
+     */
+    public function supportsSync(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Brings $workspaceName up to date with its base workspace. Not available on this Neos line.
+     *
+     * @return array<string, mixed>
+     * @throws BridgeException 501 when supportsSync() is false
+     */
+    public function syncWorkspace(string $workspaceName, bool $force): array
+    {
+        throw new BridgeException(501, 'Synchronising a workspace is not supported on this Neos version.', [], 'Not Implemented');
+    }
 }

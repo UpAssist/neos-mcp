@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\Tests\Functional\EditorAccess\Mcp\Fixtures;
 
+use Neos\ContentRepository\Domain\Service\ContextFactoryInterface;
+use Neos\Flow\Annotations as Flow;
 use UpAssist\Neos\Mcp\EditorAccess\Mcp\Tool\AbstractTool;
 
 /**
@@ -11,6 +13,12 @@ use UpAssist\Neos\Mcp\EditorAccess\Mcp\Tool\AbstractTool;
  */
 class HalfWritingTestTool extends AbstractTool
 {
+    /**
+     * @Flow\Inject
+     * @var ContextFactoryInterface
+     */
+    protected $contextFactory;
+
     public static bool $changed = false;
 
     public static function name(): string

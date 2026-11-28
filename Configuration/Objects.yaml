@@ -27,3 +27,7 @@ UpAssist\Neos\Mcp\EditorAccess\OAuth\ClientMetadataResolver:
         arguments:
           1:
             value: 'UpAssist_Neos_Mcp_ClientMetadata'
+
+# Neos 8: a failed Editor-access tool call discards pending changes through the unit of work and the node contexts.
+UpAssist\Neos\Mcp\EditorAccess\Mcp\WriteRollback:
+  className: UpAssist\Neos\Mcp\Service\Content\Neos8WriteRollback

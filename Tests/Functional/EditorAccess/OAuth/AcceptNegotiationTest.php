@@ -163,6 +163,42 @@ class AcceptNegotiationTest extends OAuthFlowTestCase
     }
 
     /**
+     * The HTML pages (consent, error, no access) are text/html for every Accept header: without an explicit content
+     * type Flow labels them application/json for Accept: *\/* or no Accept header.
+     *
+     * @test
+     * @testWith ["*\/*"]
+     *           [null]
+     *           ["text/html,application/xhtml+xml,application/xml;q=0.9,*\/*;q=0.8"]
+     */
+    public function htmlPagesAreLabelledTextHtml(?string $accept): void
+    {
+        $this->login('editor');
+        $consent = $this->send('GET', $this->authorizeUri(), [], true, $this->accept($accept));
+        self::assertSame(200, $consent->getStatusCode());
+        self::assertSame('text/html; charset=UTF-8', $consent->getHeaderLine('Content-Type'), 'consent page');
+
+        $error = $this->send('GET', $this->authorizeUri(['redirect_uri' => 'https://evil.example/cb']), [], true, $this->accept($accept));
+        self::assertSame(400, $error->getStatusCode());
+        self::assertSame('text/html; charset=UTF-8', $error->getHeaderLine('Content-Type'), 'error page');
+    }
+
+    /**
+     * @test
+     * @testWith ["*\/*"]
+     *           [null]
+     *           ["text/html,application/xhtml+xml,application/xml;q=0.9,*\/*;q=0.8"]
+     */
+    public function noAccessPageIsLabelledTextHtml(?string $accept): void
+    {
+        $this->login('plain');
+        $response = $this->send('GET', $this->authorizeUri(), [], true, $this->accept($accept));
+
+        self::assertSame(403, $response->getStatusCode(), substr((string)$response->getBody(), 0, 300));
+        self::assertSame('text/html; charset=UTF-8', $response->getHeaderLine('Content-Type'));
+    }
+
+    /**
      * The backend module is an HTML page for browsers like every Neos module; it keeps Flow's text/html default and
      * does not answer JSON clients (Accept: application/json gets 406 there, as in all of Neos).
      *

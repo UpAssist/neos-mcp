@@ -1,0 +1,999 @@
+{
+    "AiWorkspaceService": {
+        "parent": null,
+        "constants": [],
+        "methods": {
+            "ensureNameFor": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "user",
+                        "type": "Neos\\Neos\\Domain\\Model\\User",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "string"
+            },
+            "workspaceNameFor": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "user",
+                        "type": "Neos\\Neos\\Domain\\Model\\User",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "string"
+            },
+            "workspaceTitleFor": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "user",
+                        "type": "Neos\\Neos\\Domain\\Model\\User",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "string"
+            }
+        }
+    },
+    "BridgeException": {
+        "parent": "RuntimeException",
+        "constants": [],
+        "methods": {
+            "__construct": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "statusCode",
+                        "type": "int",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "message",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "details",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    },
+                    {
+                        "name": "statusText",
+                        "type": "?string",
+                        "nullable": true,
+                        "optional": true,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": null
+            }
+        }
+    },
+    "InvalidDimensionsException": {
+        "parent": "InvalidArgumentException",
+        "constants": [],
+        "methods": []
+    },
+    "EntityCrudService": {
+        "parent": null,
+        "constants": [],
+        "methods": {
+            "createEntity": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "entityKey",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "properties",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "deleteEntity": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "entityKey",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "identifier",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "executeAction": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "entityKey",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "action",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "identifier",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": true,
+                        "default": "",
+                        "variadic": false
+                    },
+                    {
+                        "name": "params",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "getEntityConfigurations": {
+                "public": true,
+                "static": false,
+                "parameters": [],
+                "returnType": "array"
+            },
+            "listEntities": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "entityKey",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "filter",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": true,
+                        "default": "",
+                        "variadic": false
+                    },
+                    {
+                        "name": "filterParams",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    },
+                    {
+                        "name": "limit",
+                        "type": "int",
+                        "nullable": false,
+                        "optional": true,
+                        "default": 50,
+                        "variadic": false
+                    },
+                    {
+                        "name": "offset",
+                        "type": "int",
+                        "nullable": false,
+                        "optional": true,
+                        "default": 0,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "showEntity": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "entityKey",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "identifier",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "updateEntity": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "entityKey",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "identifier",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "properties",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            }
+        }
+    },
+    "Content\\ContentReadService": {
+        "parent": null,
+        "constants": [],
+        "methods": {
+            "getDocumentProperties": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "workspaceName",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "nodePath",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "dimensions",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "getPageContent": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "workspaceName",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "nodePath",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "dimensions",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "getSiteContext": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "site",
+                        "type": "?string",
+                        "nullable": true,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "dimensions",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    },
+                    {
+                        "name": "workspaceName",
+                        "type": "?string",
+                        "nullable": true,
+                        "optional": true,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "workflowInstructions",
+                        "type": "?string",
+                        "nullable": true,
+                        "optional": true,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "listNodeTypes": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "filter",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": true,
+                        "default": "content",
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "listPages": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "workspaceName",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "site",
+                        "type": "?string",
+                        "nullable": true,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "dimensions",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "listPendingChanges": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "workspaceName",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "site",
+                        "type": "?string",
+                        "nullable": true,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "dimensions",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "listSites": {
+                "public": true,
+                "static": false,
+                "parameters": [],
+                "returnType": "array"
+            }
+        }
+    },
+    "Content\\ContentWriteService": {
+        "parent": null,
+        "constants": [],
+        "methods": {
+            "createContentNode": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "workspaceName",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "parentPath",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "nodeType",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "properties",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    },
+                    {
+                        "name": "dimensions",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "createDocumentNode": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "workspaceName",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "parentPath",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "nodeType",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "properties",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    },
+                    {
+                        "name": "nodeName",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": true,
+                        "default": "",
+                        "variadic": false
+                    },
+                    {
+                        "name": "insertBefore",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": true,
+                        "default": "",
+                        "variadic": false
+                    },
+                    {
+                        "name": "insertAfter",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": true,
+                        "default": "",
+                        "variadic": false
+                    },
+                    {
+                        "name": "dimensions",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "createNodeVariant": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "workspaceName",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "contextPath",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "sourceDimensions",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": true,
+                        "default": "",
+                        "variadic": false
+                    },
+                    {
+                        "name": "mode",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": true,
+                        "default": "copy",
+                        "variadic": false
+                    },
+                    {
+                        "name": "dimensions",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "deleteNode": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "workspaceName",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "contextPath",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "dimensions",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "moveNode": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "workspaceName",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "contextPath",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "insertBefore",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": true,
+                        "default": "",
+                        "variadic": false
+                    },
+                    {
+                        "name": "insertAfter",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": true,
+                        "default": "",
+                        "variadic": false
+                    },
+                    {
+                        "name": "newParentPath",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": true,
+                        "default": "",
+                        "variadic": false
+                    },
+                    {
+                        "name": "dimensions",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "updateNodeProperty": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "workspaceName",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "contextPath",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "property",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "value",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "dimensions",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            }
+        }
+    },
+    "Content\\AssetService": {
+        "parent": null,
+        "constants": [],
+        "methods": {
+            "listAssetTags": {
+                "public": true,
+                "static": false,
+                "parameters": [],
+                "returnType": "array"
+            },
+            "listAssets": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "mediaType",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": true,
+                        "default": "image",
+                        "variadic": false
+                    },
+                    {
+                        "name": "tag",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": true,
+                        "default": "",
+                        "variadic": false
+                    },
+                    {
+                        "name": "limit",
+                        "type": "int",
+                        "nullable": false,
+                        "optional": true,
+                        "default": 50,
+                        "variadic": false
+                    },
+                    {
+                        "name": "offset",
+                        "type": "int",
+                        "nullable": false,
+                        "optional": true,
+                        "default": 0,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "uploadAsset": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "source",
+                        "type": "UpAssist\\Neos\\Mcp\\Service\\Content\\UploadSource",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "metadata",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            }
+        }
+    },
+    "Content\\PublishService": {
+        "parent": null,
+        "constants": [],
+        "methods": {
+            "publish": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "workspaceName",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "site",
+                        "type": "?string",
+                        "nullable": true,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "dimensions",
+                        "type": "array",
+                        "nullable": false,
+                        "optional": true,
+                        "default": [],
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            },
+            "supportsSync": {
+                "public": true,
+                "static": false,
+                "parameters": [],
+                "returnType": "bool"
+            },
+            "syncWorkspace": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "workspaceName",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "force",
+                        "type": "bool",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "array"
+            }
+        }
+    },
+    "Content\\UploadSource": {
+        "parent": null,
+        "constants": {
+            "MAX_URL_BYTES": 20971520
+        },
+        "methods": {
+            "fromBase64": {
+                "public": true,
+                "static": true,
+                "parameters": [
+                    {
+                        "name": "data",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    },
+                    {
+                        "name": "filename",
+                        "type": "string",
+                        "nullable": false,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "UpAssist\\Neos\\Mcp\\Service\\Content\\UploadSource"
+            }
+        }
+    },
+    "Content\\NodeLocator": {
+        "parent": null,
+        "constants": [],
+        "methods": {
+            "dimensionSelection": {
+                "public": true,
+                "static": false,
+                "parameters": [],
+                "returnType": "UpAssist\\Neos\\Mcp\\Service\\DimensionSelection"
+            }
+        }
+    },
+    "DimensionSelection": {
+        "parent": null,
+        "constants": [],
+        "methods": {
+            "parse": {
+                "public": true,
+                "static": false,
+                "parameters": [
+                    {
+                        "name": "raw",
+                        "type": "mixed",
+                        "nullable": true,
+                        "optional": false,
+                        "default": null,
+                        "variadic": false
+                    }
+                ],
+                "returnType": "?array"
+            }
+        }
+    }
+}
