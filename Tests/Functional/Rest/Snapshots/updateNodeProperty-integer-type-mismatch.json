@@ -1,0 +1,42 @@
+{
+    "status": 500,
+    "contentType": "",
+    "body": {
+        "error": "Property \"priority\" cannot be set to a value of type \"string\", must be of type \"integer\"."
+    },
+    "after": [
+        {
+            "request": "GET getDocumentProperties {\"nodeAggregateId\":\"mcp-test-about\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "nodeAggregateId": "mcp-test-about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "path": "/test-site/about",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "title": "About",
+                "hidden": false,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "About",
+                    "uriPathSegment": "about",
+                    "hiddenInMenu": null,
+                    "priority": null,
+                    "publishedAt": null
+                },
+                "references": {
+                    "relatedPage": "mcp-test-contact",
+                    "relatedPages": [
+                        "mcp-test-contact"
+                    ]
+                }
+            }
+        }
+    ]
+}

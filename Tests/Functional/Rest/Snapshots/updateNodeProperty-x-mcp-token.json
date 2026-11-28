@@ -1,0 +1,45 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "nodeAggregateId": "mcp-test-about",
+        "property": "title",
+        "newValue": "Via X-MCP-Token"
+    },
+    "after": [
+        {
+            "request": "GET getDocumentProperties {\"nodeAggregateId\":\"mcp-test-about\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "nodeAggregateId": "mcp-test-about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "path": "/test-site/about",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "title": "Via X-MCP-Token",
+                "hidden": false,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "Via X-MCP-Token",
+                    "uriPathSegment": "about",
+                    "hiddenInMenu": null,
+                    "priority": null,
+                    "publishedAt": null
+                },
+                "references": {
+                    "relatedPage": "mcp-test-contact",
+                    "relatedPages": [
+                        "mcp-test-contact"
+                    ]
+                }
+            }
+        }
+    ]
+}

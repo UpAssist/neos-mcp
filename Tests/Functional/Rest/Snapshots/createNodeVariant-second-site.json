@@ -1,0 +1,95 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "mode": "copy",
+        "node": {
+            "nodeAggregateId": "mcp-second-blog",
+            "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+            "name": "blog",
+            "path": "/second-site/blog",
+            "dimensions": {
+                "language": "en",
+                "country": "nl"
+            },
+            "fallback": false
+        }
+    },
+    "after": [
+        {
+            "request": "GET getDocumentProperties {\"nodeAggregateId\":\"mcp-second-blog\",\"dimensions\":{\"language\":\"en\"},\"site\":\"second-site\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "nodeAggregateId": "mcp-second-blog",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "blog",
+                "path": "/second-site/blog",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "title": "Blog",
+                "hidden": false,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "Blog",
+                    "uriPathSegment": "blog",
+                    "hiddenInMenu": null,
+                    "priority": null,
+                    "publishedAt": null
+                },
+                "references": {
+                    "relatedPage": null,
+                    "relatedPages": []
+                }
+            }
+        },
+        {
+            "request": "GET listPendingChanges {\"site\":\"second-site\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "workspace": "mcp",
+                "site": "second-site",
+                "dimensions": null,
+                "count": 3,
+                "pendingChanges": [
+                    {
+                        "nodeAggregateId": "mcp-second-blog",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "changeType": "added",
+                        "site": "second-site",
+                        "dimensions": {
+                            "language": "en",
+                            "country": "nl"
+                        }
+                    },
+                    {
+                        "nodeAggregateId": "mcp-second-blog-main",
+                        "nodeType": "Neos.Neos:ContentCollection",
+                        "changeType": "added",
+                        "site": "second-site",
+                        "dimensions": {
+                            "language": "en",
+                            "country": "nl"
+                        }
+                    },
+                    {
+                        "nodeAggregateId": "mcp-second-post",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                        "changeType": "added",
+                        "site": "second-site",
+                        "dimensions": {
+                            "language": "en",
+                            "country": "nl"
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

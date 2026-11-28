@@ -27,9 +27,16 @@
                         "disableAfterDateTime": null,
                         "title": "About",
                         "uriPathSegment": "about",
-                        "hiddenInMenu": null
+                        "hiddenInMenu": null,
+                        "priority": null,
+                        "publishedAt": null
                     },
-                    "references": []
+                    "references": {
+                        "relatedPage": "mcp-test-contact",
+                        "relatedPages": [
+                            "mcp-test-contact"
+                        ]
+                    }
                 },
                 "contentCollections": [
                     {

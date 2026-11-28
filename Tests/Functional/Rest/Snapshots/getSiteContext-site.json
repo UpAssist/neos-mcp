@@ -6,7 +6,7 @@
         "dimensions": [
             {
                 "name": "language",
-                "default": "en",
+                "default": "fr",
                 "values": [
                     {
                         "value": "en",
@@ -85,9 +85,26 @@
                     "image": {
                         "type": "Neos\\Media\\Domain\\Model\\ImageInterface",
                         "label": "image"
+                    },
+                    "link": {
+                        "type": "Neos\\Neos\\Domain\\Link\\Link",
+                        "label": "link"
                     }
                 },
-                "references": []
+                "references": {
+                    "author": {
+                        "type": "reference",
+                        "label": "author",
+                        "targetNodeTypes": [
+                            "UpAssist.Neos.Mcp:Test.Page"
+                        ]
+                    },
+                    "pages": {
+                        "type": "references",
+                        "label": "pages",
+                        "targetNodeTypes": null
+                    }
+                }
             },
             {
                 "name": "UpAssist.Neos.Mcp:Test.Site",
@@ -141,9 +158,28 @@
                     "hiddenInMenu": {
                         "type": "boolean",
                         "label": "Neos.Neos:NodeTypes.Document:properties.hiddenInMenu"
+                    },
+                    "priority": {
+                        "type": "integer",
+                        "label": "priority"
+                    },
+                    "publishedAt": {
+                        "type": "DateTime",
+                        "label": "publishedAt"
                     }
                 },
-                "references": []
+                "references": {
+                    "relatedPage": {
+                        "type": "reference",
+                        "label": "relatedPage",
+                        "targetNodeTypes": null
+                    },
+                    "relatedPages": {
+                        "type": "references",
+                        "label": "relatedPages",
+                        "targetNodeTypes": null
+                    }
+                }
             }
         ],
         "pages": [
@@ -153,7 +189,7 @@
                 "name": "second-site",
                 "path": "/second-site",
                 "dimensions": {
-                    "language": "en",
+                    "language": "fr",
                     "country": "nl"
                 },
                 "fallback": false,
@@ -167,11 +203,25 @@
                 "name": "blog",
                 "path": "/second-site/blog",
                 "dimensions": {
-                    "language": "en",
+                    "language": "fr",
                     "country": "nl"
                 },
                 "fallback": false,
                 "title": "Blog",
+                "hidden": false,
+                "depth": 1
+            },
+            {
+                "nodeAggregateId": "mcp-second-archive",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "archive",
+                "path": "/second-site/archive",
+                "dimensions": {
+                    "language": "fr",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "title": "Archive",
                 "hidden": false,
                 "depth": 1
             }

@@ -1,0 +1,95 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "page": {
+            "nodeAggregateId": "mcp-test-about",
+            "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+            "name": "about",
+            "path": "/test-site/about",
+            "dimensions": {
+                "language": "en",
+                "country": "nl"
+            },
+            "fallback": false,
+            "title": "About",
+            "properties": {
+                "enableAfterDateTime": null,
+                "disableAfterDateTime": null,
+                "title": "About",
+                "uriPathSegment": "about",
+                "hiddenInMenu": null,
+                "priority": null,
+                "publishedAt": null
+            },
+            "references": {
+                "relatedPage": "mcp-test-contact",
+                "relatedPages": [
+                    "mcp-test-contact"
+                ]
+            }
+        },
+        "contentCollections": [
+            {
+                "nodeAggregateId": "mcp-test-about-main",
+                "nodeType": "Neos.Neos:ContentCollection",
+                "name": "main",
+                "path": "/test-site/about/main",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                },
+                "fallback": false
+            }
+        ],
+        "contentNodes": [
+            {
+                "nodeAggregateId": "mcp-test-about-main",
+                "nodeType": "Neos.Neos:ContentCollection",
+                "name": "main",
+                "path": "/test-site/about/main",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "properties": [],
+                "references": []
+            },
+            {
+                "nodeAggregateId": "mcp-test-intro",
+                "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                "name": "intro",
+                "path": "/test-site/about/main/intro",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "Intro",
+                    "image": {
+                        "__type": "asset",
+                        "identifier": "<id>"
+                    },
+                    "link": {
+                        "href": "node://mcp-test-contact",
+                        "title": null,
+                        "target": null,
+                        "rel": [],
+                        "download": false
+                    }
+                },
+                "references": {
+                    "author": "mcp-test-contact",
+                    "pages": [
+                        "mcp-test-about",
+                        "mcp-test-contact"
+                    ]
+                }
+            }
+        ]
+    }
+}

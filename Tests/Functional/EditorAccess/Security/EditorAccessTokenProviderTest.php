@@ -270,7 +270,8 @@ class EditorAccessTokenProviderTest extends EditorAccessTestCase
         $this->persistAndForget();
         $this->resetSecurity();
         $response = $this->browser->request('http://localhost/neos/mcp/listSites', 'GET', [], [], ['HTTP_ACCEPT' => 'application/json', 'HTTP_AUTHORIZATION' => 'Bearer ' . $jwt]);
-        self::assertNotSame(200, $response->getStatusCode(), 'an editor token must not open developer endpoints');
+        // 403 in the functional test; 401 in a real request (Flow's Testing-only providers change the "no token authenticated" path)
+        self::assertSame(403, $response->getStatusCode(), 'an editor token must not open developer endpoints');
         self::assertStringNotContainsString('test-site', (string)$response->getBody());
 
         // also not via the X-MCP-Token fallback header
@@ -281,7 +282,7 @@ class EditorAccessTokenProviderTest extends EditorAccessTestCase
         } finally {
             unset($_SERVER['HTTP_X_MCP_TOKEN']);
         }
-        self::assertNotSame(200, $response->getStatusCode(), 'an editor token must not open developer endpoints via X-MCP-Token');
+        self::assertSame(403, $response->getStatusCode(), 'an editor token must not open developer endpoints via X-MCP-Token');
     }
 
     /**

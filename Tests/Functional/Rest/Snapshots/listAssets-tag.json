@@ -2,24 +2,8 @@
     "status": 200,
     "contentType": "application/json",
     "body": {
-        "assets": [
-            {
-                "identifier": "<id>",
-                "title": "Pixel",
-                "caption": "",
-                "filename": "pixel.png",
-                "mediaType": "image/png",
-                "fileSize": "70",
-                "tags": [
-                    "rest-tag"
-                ],
-                "collections": [
-                    "rest-collection"
-                ],
-                "lastModified": "<date>"
-            }
-        ],
-        "total": 1,
+        "assets": [],
+        "total": 0,
         "limit": 50,
         "offset": 0,
         "mediaTypeFilter": "",

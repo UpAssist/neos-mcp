@@ -99,4 +99,23 @@ Neos:
                   dimensionValueMapping:
                     nl: nl
                     be: be
-      second-site: *mcpTestSite
+      # Its own default dimensions (fr has no fallback), so that using test-site's defaults for it finds nothing
+      second-site:
+        <<: *mcpTestSite
+        contentDimensions:
+          defaultDimensionSpacePoint:
+            language: fr
+            country: nl
+          resolver:
+            factoryClassName: Neos\Neos\FrontendRouting\DimensionResolution\Resolver\UriPathResolverFactory
+            options:
+              segments:
+                - dimensionIdentifier: language
+                  dimensionValueMapping:
+                    en: en
+                    de: de
+                    fr: fr
+                - dimensionIdentifier: country
+                  dimensionValueMapping:
+                    nl: nl
+                    be: be

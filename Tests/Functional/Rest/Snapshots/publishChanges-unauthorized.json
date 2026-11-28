@@ -1,0 +1,30 @@
+{
+    "status": 403,
+    "contentType": "",
+    "body": "(not JSON) \nUncaught Exception in Flow #1222268609: Access denied for method\nMethod: UpAssist\\Neos\\Mcp\\Controller\\McpBridgeController::publishChangesAction()\n\nEvaluated following 2 privilege target(s):\n\"Neos.Neos:AllControllerActions\": ABSTAIN\n\"UpAssist.Neos.Mcp:McpBridge\": ABSTAIN\n(0 granted, 0 denied, 2 abst",
+    "after": [
+        {
+            "request": "GET listPendingChanges []",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "workspace": "mcp",
+                "site": null,
+                "dimensions": null,
+                "count": 1,
+                "pendingChanges": [
+                    {
+                        "nodeAggregateId": "mcp-test-about",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "changeType": "modified",
+                        "site": "test-site",
+                        "dimensions": {
+                            "language": "en",
+                            "country": "nl"
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

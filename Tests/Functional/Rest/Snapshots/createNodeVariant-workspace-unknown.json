@@ -1,0 +1,40 @@
+{
+    "status": 500,
+    "contentType": "",
+    "body": "(not JSON) \nUncaught Exception in Flow #1729014760: Read access denied for workspace \"nope\": User is a Neos Administrator without explicit role for workspace \"nope\"",
+    "after": [
+        {
+            "request": "GET getDocumentProperties {\"nodeAggregateId\":\"mcp-test-about\",\"workspace\":\"live\",\"dimensions\":{\"language\":\"de\"}}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "nodeAggregateId": "mcp-test-about",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "about",
+                "path": "/test-site/about",
+                "dimensions": {
+                    "language": "en",
+                    "country": "nl"
+                },
+                "fallback": true,
+                "title": "About",
+                "hidden": false,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "About",
+                    "uriPathSegment": "about",
+                    "hiddenInMenu": null,
+                    "priority": null,
+                    "publishedAt": null
+                },
+                "references": {
+                    "relatedPage": "mcp-test-contact",
+                    "relatedPages": [
+                        "mcp-test-contact"
+                    ]
+                }
+            }
+        }
+    ]
+}

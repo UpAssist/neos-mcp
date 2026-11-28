@@ -23,9 +23,26 @@
                     "image": {
                         "type": "Neos\\Media\\Domain\\Model\\ImageInterface",
                         "label": "image"
+                    },
+                    "link": {
+                        "type": "Neos\\Neos\\Domain\\Link\\Link",
+                        "label": "link"
                     }
                 },
-                "references": []
+                "references": {
+                    "author": {
+                        "type": "reference",
+                        "label": "author",
+                        "targetNodeTypes": [
+                            "UpAssist.Neos.Mcp:Test.Page"
+                        ]
+                    },
+                    "pages": {
+                        "type": "references",
+                        "label": "pages",
+                        "targetNodeTypes": null
+                    }
+                }
             }
         ]
     }

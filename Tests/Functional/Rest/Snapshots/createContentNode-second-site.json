@@ -1,0 +1,124 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "node": {
+            "nodeAggregateId": "<id>",
+            "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+            "name": "upassist-neos-mcp-test-contentwithimage-<id>",
+            "path": "/second-site/blog/main/upassist-neos-mcp-test-contentwithimage-<id>",
+            "dimensions": {
+                "language": "fr",
+                "country": "nl"
+            },
+            "fallback": false
+        }
+    },
+    "after": [
+        {
+            "request": "GET getPageContent {\"nodeAggregateId\":\"mcp-second-blog\",\"site\":\"second-site\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "page": {
+                    "nodeAggregateId": "mcp-second-blog",
+                    "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                    "name": "blog",
+                    "path": "/second-site/blog",
+                    "dimensions": {
+                        "language": "fr",
+                        "country": "nl"
+                    },
+                    "fallback": false,
+                    "title": "Blog",
+                    "properties": {
+                        "enableAfterDateTime": null,
+                        "disableAfterDateTime": null,
+                        "title": "Blog",
+                        "uriPathSegment": "blog",
+                        "hiddenInMenu": null,
+                        "priority": null,
+                        "publishedAt": null
+                    },
+                    "references": {
+                        "relatedPage": null,
+                        "relatedPages": []
+                    }
+                },
+                "contentCollections": [
+                    {
+                        "nodeAggregateId": "mcp-second-blog-main",
+                        "nodeType": "Neos.Neos:ContentCollection",
+                        "name": "main",
+                        "path": "/second-site/blog/main",
+                        "dimensions": {
+                            "language": "fr",
+                            "country": "nl"
+                        },
+                        "fallback": false
+                    }
+                ],
+                "contentNodes": [
+                    {
+                        "nodeAggregateId": "mcp-second-blog-main",
+                        "nodeType": "Neos.Neos:ContentCollection",
+                        "name": "main",
+                        "path": "/second-site/blog/main",
+                        "dimensions": {
+                            "language": "fr",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "properties": [],
+                        "references": []
+                    },
+                    {
+                        "nodeAggregateId": "mcp-second-post",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                        "name": "post",
+                        "path": "/second-site/blog/main/post",
+                        "dimensions": {
+                            "language": "fr",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "properties": {
+                            "enableAfterDateTime": null,
+                            "disableAfterDateTime": null,
+                            "title": "Post",
+                            "image": null,
+                            "link": null
+                        },
+                        "references": {
+                            "author": null,
+                            "pages": []
+                        }
+                    },
+                    {
+                        "nodeAggregateId": "<id>",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
+                        "name": "upassist-neos-mcp-test-contentwithimage-<id>",
+                        "path": "/second-site/blog/main/upassist-neos-mcp-test-contentwithimage-<id>",
+                        "dimensions": {
+                            "language": "fr",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "properties": {
+                            "enableAfterDateTime": null,
+                            "disableAfterDateTime": null,
+                            "title": "Nouveau",
+                            "image": null,
+                            "link": null
+                        },
+                        "references": {
+                            "author": null,
+                            "pages": []
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

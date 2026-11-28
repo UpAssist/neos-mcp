@@ -30,6 +30,15 @@ use Neos\Neos\Domain\Repository\SiteRepository;
 use Neos\Neos\Domain\Service\NodeTypeNameFactory;
 use Neos\Neos\Domain\Service\WorkspaceService;
 use Neos\Utility\ObjectAccess;
+use Neos\Flow\ResourceManagement\ResourceManager;
+use Neos\Media\Domain\Model\Image;
+use Neos\Media\Domain\Repository\AssetRepository;
+use Neos\Neos\Domain\Link\Link;
+use Neos\ContentRepository\Core\Feature\NodeReferencing\Command\SetNodeReferences;
+use Neos\ContentRepository\Core\Feature\NodeReferencing\Dto\NodeReferencesForName;
+use Neos\ContentRepository\Core\Feature\NodeReferencing\Dto\NodeReferencesToWrite;
+use Neos\ContentRepository\Core\SharedModel\Node\NodeAggregateIds;
+use Neos\ContentRepository\Core\SharedModel\Node\ReferenceName;
 use UpAssist\Neos\Mcp\Service\ContentRepositoryService;
 
 /**
@@ -37,16 +46,19 @@ use UpAssist\Neos\Mcp\Service\ContentRepositoryService;
  * repository of its own ("mcp_test", see Configuration/Testing/Settings.yaml) with the dimensions language (en, de
  * falling back to en, fr) and country (nl, be), and two sites in the live workspace:
  *
- *   test-site (default, "Test Site", domain test-site.localhost)
+ *   test-site (default, "Test Site", domain test-site.localhost), content in {language: en, country: nl}
  *     main (content collection)
- *     about ("About")        main → intro ("Intro", UpAssist.Neos.Mcp:Test.ContentWithImage)
+ *     about ("About", relatedPage → contact, relatedPages → [contact])
+ *       main → intro ("Intro", Test.ContentWithImage: image = the fixture image, link → node://contact,
+ *                     author → contact, pages → [about, contact])
  *     contact ("Contact")
- *   second-site ("Zulu Site", domain second-site.localhost)
- *     blog ("Blog")
+ *   second-site ("Zulu Site", domain second-site.localhost), content in {language: fr, country: nl}, its default
+ *     blog ("Blog")          main → post ("Post")
+ *     archive ("Archive")
  *
- * All content is created in {language: en, country: nl}; the site nodes also exist in the other root dimension
- * space points (as Neos creates them). Node aggregate ids are fixed (see the constants), so that tests and
- * snapshots can name them.
+ * The site nodes also exist in the other root dimension space points (as Neos creates them). Node aggregate ids are
+ * fixed (see the constants), so that tests and snapshots can name them. One image asset ("fixture.png", title
+ * "Fixture image") exists in the media library.
  *
  * Requires a MySQL/MariaDB Testing database (the Neos 9 content repository does not run on SQLite). Flow drops
  * every table of that database after each test (PersistenceManager::tearDown()), the content repository tables
@@ -68,13 +80,24 @@ trait ContentRepositoryFixture
     public const SECOND_SITE_MAIN_ID = 'mcp-second-site-main';
     public const BLOG_ID = 'mcp-second-blog';
     public const BLOG_MAIN_ID = 'mcp-second-blog-main';
+    public const POST_ID = 'mcp-second-post';
+    public const ARCHIVE_ID = 'mcp-second-archive';
+    public const ARCHIVE_MAIN_ID = 'mcp-second-archive-main';
 
     public const SITE_TYPE = 'UpAssist.Neos.Mcp:Test.Site';
     public const PAGE_TYPE = 'UpAssist.Neos.Mcp:Test.Page';
     public const CONTENT_TYPE = 'UpAssist.Neos.Mcp:Test.ContentWithImage';
 
-    /** The dimension space point all fixture content is created in (the sites' default). */
+    /** The dimension space point the content of test-site is created in (its default). */
     public const DEFAULT_DIMENSIONS = ['language' => 'en', 'country' => 'nl'];
+
+    /** The dimension space point the content of second-site is created in (its default). */
+    public const SECOND_SITE_DIMENSIONS = ['language' => 'fr', 'country' => 'nl'];
+
+    public const FIXTURE_PNG_BASE64 = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+    /** Persistence identifier of the fixture image (an UUID, set by createContentFixture()). */
+    protected string $fixtureImageId = '';
 
     private const NEOS_TABLES_OUTSIDE_OF_THE_ORM = [
         // Neos.Neos Version20240906102606
@@ -111,6 +134,7 @@ trait ContentRepositoryFixture
      */
     protected function setUpContentFixture(): void
     {
+        TestingDatabaseGuard::assertSafe();
         $start = microtime(true);
         $this->resetContentRuntimeState();
         $this->setUpContentRepository();
@@ -169,7 +193,8 @@ trait ContentRepositoryFixture
 
     protected function createContentFixture(): void
     {
-        $this->objectManager->get(SecurityContext::class)->withoutAuthorizationChecks(function (): void {
+        $image = $this->createFixtureImage();
+        $this->objectManager->get(SecurityContext::class)->withoutAuthorizationChecks(function () use ($image): void {
             $this->objectManager->get(WorkspaceService::class)->createRootWorkspace(
                 $this->contentRepositoryId(),
                 WorkspaceName::forLive(),
@@ -185,13 +210,23 @@ trait ContentRepositoryFixture
                 NodeTypeNameFactory::forSites()
             ));
 
-            $this->createSiteNode(self::SITE_ID, 'test-site', 'Test Site', self::SITE_MAIN_ID);
-            $this->createDocument(self::ABOUT_ID, self::SITE_ID, 'about', 'About', self::ABOUT_MAIN_ID);
-            $this->createDocument(self::CONTACT_ID, self::SITE_ID, 'contact', 'Contact', self::CONTACT_MAIN_ID);
-            $this->createContent(self::INTRO_ID, self::ABOUT_MAIN_ID, 'intro', ['title' => 'Intro']);
+            $en = OriginDimensionSpacePoint::fromArray(self::DEFAULT_DIMENSIONS);
+            $this->createSiteNode(self::SITE_ID, 'test-site', 'Test Site', self::SITE_MAIN_ID, $en);
+            $this->createDocument(self::ABOUT_ID, self::SITE_ID, 'about', 'About', self::ABOUT_MAIN_ID, $en);
+            $this->createDocument(self::CONTACT_ID, self::SITE_ID, 'contact', 'Contact', self::CONTACT_MAIN_ID, $en);
+            $this->createContent(self::INTRO_ID, self::ABOUT_MAIN_ID, 'intro', [
+                'title' => 'Intro',
+                'image' => $image,
+                'link' => Link::fromString('node://' . self::CONTACT_ID),
+            ], $en);
+            $this->setReferences(self::ABOUT_ID, $en, ['relatedPage' => [self::CONTACT_ID], 'relatedPages' => [self::CONTACT_ID]]);
+            $this->setReferences(self::INTRO_ID, $en, ['author' => [self::CONTACT_ID], 'pages' => [self::ABOUT_ID, self::CONTACT_ID]]);
 
-            $this->createSiteNode(self::SECOND_SITE_ID, 'second-site', 'Zulu Site', self::SECOND_SITE_MAIN_ID);
-            $this->createDocument(self::BLOG_ID, self::SECOND_SITE_ID, 'blog', 'Blog', self::BLOG_MAIN_ID);
+            $fr = OriginDimensionSpacePoint::fromArray(self::SECOND_SITE_DIMENSIONS);
+            $this->createSiteNode(self::SECOND_SITE_ID, 'second-site', 'Zulu Site', self::SECOND_SITE_MAIN_ID, $fr);
+            $this->createDocument(self::BLOG_ID, self::SECOND_SITE_ID, 'blog', 'Blog', self::BLOG_MAIN_ID, $fr);
+            $this->createDocument(self::ARCHIVE_ID, self::SECOND_SITE_ID, 'archive', 'Archive', self::ARCHIVE_MAIN_ID, $fr);
+            $this->createContent(self::POST_ID, self::BLOG_MAIN_ID, 'post', ['title' => 'Post'], $fr);
         });
 
         // "Zulu Site" sorts after "Test Site", so that test-site is the default (first online) site.
@@ -199,16 +234,45 @@ trait ContentRepositoryFixture
         $this->createSite('second-site', 'Zulu Site');
     }
 
-    private function defaultOrigin(): OriginDimensionSpacePoint
+    private function createFixtureImage(): Image
     {
-        return OriginDimensionSpacePoint::fromArray(self::DEFAULT_DIMENSIONS);
+        $resource = $this->objectManager->get(ResourceManager::class)->importResourceFromContent((string)base64_decode(self::FIXTURE_PNG_BASE64), 'fixture.png');
+        $image = new Image($resource);
+        $image->setTitle('Fixture image');
+        $this->objectManager->get(AssetRepository::class)->add($image);
+        $this->persistenceManager->persistAll();
+        $this->fixtureImageId = (string)$this->persistenceManager->getIdentifierByObject($image);
+        // older than anything a test uploads, so that listAssets (ordered by lastModified, in seconds) is deterministic
+        $this->objectManager->get(EntityManagerInterface::class)->getConnection()->executeStatement(
+            'UPDATE neos_media_domain_model_asset SET lastmodified = ? WHERE persistence_object_identifier = ?',
+            ['2019-01-01 10:00:00', $this->fixtureImageId]
+        );
+        return $image;
+    }
+
+    /** @param array<string, list<string>> $referencesByName */
+    private function setReferences(string $sourceId, OriginDimensionSpacePoint $origin, array $referencesByName): void
+    {
+        $references = [];
+        foreach ($referencesByName as $name => $targetIds) {
+            $references[] = NodeReferencesForName::fromTargets(
+                ReferenceName::fromString($name),
+                NodeAggregateIds::fromArray(array_map(static fn (string $id) => NodeAggregateId::fromString($id), $targetIds))
+            );
+        }
+        $this->contentRepository()->handle(SetNodeReferences::create(
+            WorkspaceName::forLive(),
+            NodeAggregateId::fromString($sourceId),
+            $origin,
+            NodeReferencesToWrite::create(...$references)
+        ));
     }
 
     /**
      * Like SiteServiceInternals::createSiteNodeIfNotExists(): the site node in the default dimensions and peer
      * variants in the other root dimension space points.
      */
-    private function createSiteNode(string $id, string $nodeName, string $title, string $mainId): void
+    private function createSiteNode(string $id, string $nodeName, string $title, string $mainId, OriginDimensionSpacePoint $origin): void
     {
         $cr = $this->contentRepository();
         $cr->handle(
@@ -216,7 +280,7 @@ trait ContentRepositoryFixture
                 WorkspaceName::forLive(),
                 NodeAggregateId::fromString($id),
                 NodeTypeName::fromString(self::SITE_TYPE),
-                $this->defaultOrigin(),
+                $origin,
                 NodeAggregateId::fromString(self::SITES_ROOT_ID),
                 null,
                 PropertyValuesToWrite::fromArray(['title' => $title, 'uriPathSegment' => $nodeName])
@@ -225,22 +289,22 @@ trait ContentRepositoryFixture
                 ->withTetheredDescendantNodeAggregateIds(NodeAggregateIdsByNodePaths::fromArray(['main' => $mainId]))
         );
         foreach ($cr->getVariationGraph()->getRootGeneralizations() as $rootPoint) {
-            $origin = OriginDimensionSpacePoint::fromDimensionSpacePoint($rootPoint);
-            if ($origin->equals($this->defaultOrigin())) {
+            $peer = OriginDimensionSpacePoint::fromDimensionSpacePoint($rootPoint);
+            if ($peer->equals($origin)) {
                 continue;
             }
-            $cr->handle(CreateNodeVariant::create(WorkspaceName::forLive(), NodeAggregateId::fromString($id), $this->defaultOrigin(), $origin));
+            $cr->handle(CreateNodeVariant::create(WorkspaceName::forLive(), NodeAggregateId::fromString($id), $origin, $peer));
         }
     }
 
-    private function createDocument(string $id, string $parentId, string $nodeName, string $title, string $mainId): void
+    private function createDocument(string $id, string $parentId, string $nodeName, string $title, string $mainId, OriginDimensionSpacePoint $origin): void
     {
         $this->contentRepository()->handle(
             CreateNodeAggregateWithNode::create(
                 WorkspaceName::forLive(),
                 NodeAggregateId::fromString($id),
                 NodeTypeName::fromString(self::PAGE_TYPE),
-                $this->defaultOrigin(),
+                $origin,
                 NodeAggregateId::fromString($parentId),
                 null,
                 PropertyValuesToWrite::fromArray(['title' => $title, 'uriPathSegment' => $nodeName])
@@ -251,14 +315,14 @@ trait ContentRepositoryFixture
     }
 
     /** @param array<string, mixed> $properties */
-    private function createContent(string $id, string $parentId, string $nodeName, array $properties): void
+    private function createContent(string $id, string $parentId, string $nodeName, array $properties, OriginDimensionSpacePoint $origin): void
     {
         $this->contentRepository()->handle(
             CreateNodeAggregateWithNode::create(
                 WorkspaceName::forLive(),
                 NodeAggregateId::fromString($id),
                 NodeTypeName::fromString(self::CONTENT_TYPE),
-                $this->defaultOrigin(),
+                $origin,
                 NodeAggregateId::fromString($parentId),
                 null,
                 PropertyValuesToWrite::fromArray($properties)

@@ -1,0 +1,7 @@
+{
+    "status": 401,
+    "contentType": "",
+    "body": {
+        "error": "Unauthorized"
+    }
+}

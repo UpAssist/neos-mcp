@@ -48,17 +48,13 @@
                     },
                     {
                         "identifier": "<id>",
-                        "title": "Pixel",
+                        "title": "Fixture image",
                         "caption": "",
-                        "filename": "pixel.png",
+                        "filename": "fixture.png",
                         "mediaType": "image/png",
                         "fileSize": "70",
-                        "tags": [
-                            "rest-tag"
-                        ],
-                        "collections": [
-                            "rest-collection"
-                        ],
+                        "tags": [],
+                        "collections": [],
                         "lastModified": "<date>"
                     }
                 ],

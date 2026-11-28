@@ -9,11 +9,11 @@
         "pendingChanges": [
             {
                 "nodeAggregateId": "mcp-second-blog",
-                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "nodeType": "unknown",
                 "changeType": "modified",
-                "site": "second-site",
+                "site": null,
                 "dimensions": {
-                    "language": "en",
+                    "language": "fr",
                     "country": "nl"
                 }
             },

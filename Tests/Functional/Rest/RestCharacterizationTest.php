@@ -41,6 +41,15 @@ class RestCharacterizationTest extends ContentRepositoryTestCase
 
     private const UNKNOWN = 'mcp-test-nope';
 
+    private const ARCHIVE = self::ARCHIVE_ID;
+
+    private const POST = self::POST_ID;
+
+    private const SECOND = ['site' => 'second-site'];
+
+    /** Replaced by the persistence identifier of the fixture image when the request is sent. */
+    private const FIXTURE_IMAGE = '%fixtureImage%';
+
     private const DE = ['language' => 'de'];
 
     private const SEO_PROPERTIES = [
@@ -136,7 +145,7 @@ class RestCharacterizationTest extends ContentRepositoryTestCase
             'createDocumentNode-insert-before' => ['POST', 'createDocumentNode', ['parentNodeAggregateId' => self::SITE, 'nodeType' => self::PAGE_TYPE, 'nodeName' => 'first', 'insertBefore' => self::PAGE, 'properties' => ['title' => 'First', 'uriPathSegment' => 'first']], 'mcp', [['GET', 'listPages', []]]],
             'createDocumentNode-missing-argument' => ['POST', 'createDocumentNode', ['parentNodeAggregateId' => self::SITE], 'mcp'],
             'createDocumentNode-unknown-parent' => ['POST', 'createDocumentNode', ['parentNodeAggregateId' => self::UNKNOWN, 'nodeType' => self::PAGE_TYPE], 'mcp'],
-            'createDocumentNode-site' => ['POST', 'createDocumentNode', ['parentNodeAggregateId' => self::SECOND_SITE_ID, 'nodeType' => self::PAGE_TYPE, 'nodeName' => 'archive', 'properties' => ['title' => 'Archive', 'uriPathSegment' => 'archive'], 'site' => 'second-site'], 'mcp', [['GET', 'listPages', ['site' => 'second-site']]]],
+            'createDocumentNode-site' => ['POST', 'createDocumentNode', ['parentNodeAggregateId' => self::SECOND_SITE_ID, 'nodeType' => self::PAGE_TYPE, 'nodeName' => 'news', 'properties' => ['title' => 'News', 'uriPathSegment' => 'news'], 'site' => 'second-site'], 'mcp', [['GET', 'listPages', ['site' => 'second-site']]]],
 
             // --- move -----------------------------------------------------------------------------------------
             'moveNode-insert-before' => ['POST', 'moveNode', ['nodeAggregateId' => self::CONTACT, 'insertBefore' => self::PAGE], 'mcp', [['GET', 'listPages', []]]],
@@ -222,6 +231,97 @@ class RestCharacterizationTest extends ContentRepositoryTestCase
             'entity-delete-missing-argument' => ['POST', 'entity/delete', [], 'none'],
             'entity-execute' => ['POST', 'entity/execute', ['entity' => 'unknown', 'action' => 'a'], 'none'],
             'entity-execute-missing-argument' => ['POST', 'entity/execute', [], 'none'],
+
+            // --- property typing: references, links, assets, scalar types -------------------------------------
+            'updateNodeProperty-reference' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'author', 'value' => self::PAGE], 'mcp', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-reference-clear' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'author', 'value' => ''], 'mcp', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-reference-unknown-target' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'author', 'value' => self::UNKNOWN], 'mcp', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-references' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'pages', 'value' => [self::CONTACT, self::PAGE]], 'mcp', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-references-json-string' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'pages', 'value' => '["' . self::CONTACT . '"]'], 'mcp', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-references-clear' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'pages', 'value' => []], 'mcp', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-document-reference' => ['POST', 'updateNodeProperty', $page + ['property' => 'relatedPage', 'value' => self::PAGE], 'mcp', [['GET', 'getDocumentProperties', $page]]],
+            'updateNodeProperty-document-references-clear' => ['POST', 'updateNodeProperty', $page + ['property' => 'relatedPages', 'value' => ''], 'mcp', [['GET', 'getDocumentProperties', $page]]],
+            'updateNodeProperty-link-url' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'link', 'value' => 'https://example.com/page'], 'mcp', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-link-node' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'link', 'value' => 'node://' . self::PAGE], 'mcp', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-link-object' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'link', 'value' => ['href' => 'node://' . self::PAGE, 'title' => 'About us', 'target' => '_blank']], 'mcp', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-link-unknown-node' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'link', 'value' => 'node://' . self::UNKNOWN], 'mcp', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-link-object-without-href' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'link', 'value' => ['title' => 'x']], 'mcp'],
+            'updateNodeProperty-link-clear' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'link', 'value' => ''], 'mcp', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-asset' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'image', 'value' => self::FIXTURE_IMAGE], 'asset', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-asset-json' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'image', 'value' => '{"__type":"asset","identifier":"' . self::FIXTURE_IMAGE . '"}'], 'mcp', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-asset-unknown' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'image', 'value' => '00000000-0000-0000-0000-000000000000'], 'mcp', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-asset-clear' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::CONTENT, 'property' => 'image', 'value' => ''], 'mcp', [['GET', 'getPageContent', $page]]],
+            'updateNodeProperty-integer' => ['POST', 'updateNodeProperty', $page + ['property' => 'priority', 'value' => '5'], 'mcp', [['GET', 'getDocumentProperties', $page]]],
+            'updateNodeProperty-integer-type-mismatch' => ['POST', 'updateNodeProperty', $page + ['property' => 'priority', 'value' => 'abc'], 'mcp', [['GET', 'getDocumentProperties', $page]]],
+            'updateNodeProperty-date' => ['POST', 'updateNodeProperty', $page + ['property' => 'publishedAt', 'value' => '2026-01-02T03:04:05+00:00'], 'mcp', [['GET', 'getDocumentProperties', $page]]],
+            'updateNodeProperty-invalid-date' => ['POST', 'updateNodeProperty', $page + ['property' => 'publishedAt', 'value' => 'not a date'], 'mcp'],
+            'updateNodeProperty-unknown-property' => ['POST', 'updateNodeProperty', $page + ['property' => 'nope', 'value' => 'x'], 'mcp', [['GET', 'getDocumentProperties', $page]]],
+            'createContentNode-typed-properties' => ['POST', 'createContentNode', ['parentNodeAggregateId' => self::PAGE_MAIN, 'nodeType' => self::CONTENT_TYPE, 'properties' => ['title' => 'Typed', 'author' => self::CONTACT, 'pages' => [self::PAGE, self::CONTACT], 'link' => 'node://' . self::CONTACT, 'image' => ['__type' => 'asset', 'identifier' => self::FIXTURE_IMAGE]]], 'mcp', [['GET', 'getPageContent', $page]]],
+            'createContentNode-unknown-reference-target' => ['POST', 'createContentNode', ['parentNodeAggregateId' => self::PAGE_MAIN, 'nodeType' => self::CONTENT_TYPE, 'properties' => ['author' => self::UNKNOWN]], 'mcp', [['GET', 'getPageContent', $page]]],
+            'createDocumentNode-typed-properties' => ['POST', 'createDocumentNode', ['parentNodeAggregateId' => self::SITE, 'nodeType' => self::PAGE_TYPE, 'nodeName' => 'typed', 'properties' => ['title' => 'Typed', 'uriPathSegment' => 'typed', 'priority' => 3, 'relatedPages' => [self::PAGE]]], 'mcp', [['GET', 'listPages', []]]],
+
+            // --- content repository constraints and errors --------------------------------------------------
+            'createContentNode-constraint-violation' => ['POST', 'createContentNode', ['parentNodeAggregateId' => self::PAGE, 'nodeType' => self::CONTENT_TYPE], 'mcp', [['GET', 'getPageContent', $page]]],
+            'createDocumentNode-under-content' => ['POST', 'createDocumentNode', ['parentNodeAggregateId' => self::CONTENT, 'nodeType' => self::PAGE_TYPE, 'nodeName' => 'nested'], 'mcp', [['GET', 'listPages', []]]],
+            'createDocumentNode-duplicate-name' => ['POST', 'createDocumentNode', ['parentNodeAggregateId' => self::SITE, 'nodeType' => self::PAGE_TYPE, 'nodeName' => 'about', 'properties' => ['title' => 'Second about']], 'mcp', [['GET', 'listPages', []]]],
+            'moveNode-disallowed-parent' => ['POST', 'moveNode', ['nodeAggregateId' => self::CONTACT, 'newParentId' => self::CONTENT], 'mcp', [['GET', 'listPages', []]]],
+            'moveNode-into-content-collection' => ['POST', 'moveNode', ['nodeAggregateId' => self::CONTACT, 'newParentId' => self::PAGE_MAIN], 'mcp', [['GET', 'listPages', []]]],
+            'moveNode-into-itself' => ['POST', 'moveNode', ['nodeAggregateId' => self::PAGE, 'newParentId' => self::PAGE], 'mcp', [['GET', 'listPages', []]]],
+            'moveNode-into-own-descendant' => ['POST', 'moveNode', ['nodeAggregateId' => self::PAGE, 'newParentId' => self::PAGE_MAIN], 'mcp', [['GET', 'listPages', []]]],
+            'moveNode-unknown-target' => ['POST', 'moveNode', ['nodeAggregateId' => self::PAGE, 'insertBefore' => self::UNKNOWN], 'mcp', [['GET', 'listPages', []]]],
+
+            // --- non-default workspaces: live and unknown ---------------------------------------------------
+            'updateNodeProperty-workspace-live' => ['POST', 'updateNodeProperty', $page + ['property' => 'title', 'value' => 'Live title', 'workspace' => 'live'], 'mcp', [['GET', 'getDocumentProperties', $page + ['workspace' => 'live']], ['GET', 'listPendingChanges', []]]],
+            'updateNodeProperty-workspace-unknown' => ['POST', 'updateNodeProperty', $page + ['property' => 'title', 'value' => 'x', 'workspace' => 'nope'], 'mcp', [['GET', 'getDocumentProperties', $page + ['workspace' => 'live']]]],
+            'createContentNode-workspace-live' => ['POST', 'createContentNode', ['parentNodeAggregateId' => self::PAGE_MAIN, 'nodeType' => self::CONTENT_TYPE, 'properties' => ['title' => 'Live'], 'workspace' => 'live'], 'mcp', [['GET', 'getPageContent', $page + ['workspace' => 'live']]]],
+            'createContentNode-workspace-unknown' => ['POST', 'createContentNode', ['parentNodeAggregateId' => self::PAGE_MAIN, 'nodeType' => self::CONTENT_TYPE, 'workspace' => 'nope'], 'mcp', [['GET', 'getPageContent', $page + ['workspace' => 'live']]]],
+            'createDocumentNode-workspace-live' => ['POST', 'createDocumentNode', ['parentNodeAggregateId' => self::SITE, 'nodeType' => self::PAGE_TYPE, 'nodeName' => 'live-page', 'properties' => ['title' => 'Live page', 'uriPathSegment' => 'live-page'], 'workspace' => 'live'], 'mcp', [['GET', 'listPages', ['workspace' => 'live']]]],
+            'createDocumentNode-workspace-unknown' => ['POST', 'createDocumentNode', ['parentNodeAggregateId' => self::SITE, 'nodeType' => self::PAGE_TYPE, 'nodeName' => 'x', 'workspace' => 'nope'], 'mcp', [['GET', 'listPages', ['workspace' => 'live']]]],
+            'moveNode-workspace-live' => ['POST', 'moveNode', ['nodeAggregateId' => self::CONTACT, 'insertBefore' => self::PAGE, 'workspace' => 'live'], 'mcp', [['GET', 'listPages', ['workspace' => 'live']]]],
+            'moveNode-workspace-unknown' => ['POST', 'moveNode', ['nodeAggregateId' => self::CONTACT, 'insertBefore' => self::PAGE, 'workspace' => 'nope'], 'mcp', [['GET', 'listPages', ['workspace' => 'live']]]],
+            'deleteNode-workspace-live' => ['POST', 'deleteNode', ['nodeAggregateId' => self::CONTENT, 'workspace' => 'live'], 'mcp', [['GET', 'getPageContent', $page + ['workspace' => 'live']]]],
+            'deleteNode-workspace-unknown' => ['POST', 'deleteNode', ['nodeAggregateId' => self::CONTENT, 'workspace' => 'nope'], 'mcp', [['GET', 'getPageContent', $page + ['workspace' => 'live']]]],
+            'createNodeVariant-workspace-live' => ['POST', 'createNodeVariant', $page + ['dimensions' => self::DE, 'workspace' => 'live'], 'mcp', [['GET', 'getDocumentProperties', $page + ['workspace' => 'live', 'dimensions' => self::DE]]]],
+            'createNodeVariant-workspace-unknown' => ['POST', 'createNodeVariant', $page + ['dimensions' => self::DE, 'workspace' => 'nope'], 'mcp', [['GET', 'getDocumentProperties', $page + ['workspace' => 'live', 'dimensions' => self::DE]]]],
+            'publishChanges-workspace-live' => ['POST', 'publishChanges', ['workspace' => 'live'], 'pending-change', [['GET', 'getDocumentProperties', $page + ['workspace' => 'live']], ['GET', 'listPendingChanges', []]]],
+            'listPendingChanges-workspace-live' => ['GET', 'listPendingChanges', ['workspace' => 'live'], 'pending-change'],
+
+            // --- second-site (its own default dimensions fr/nl) ----------------------------------------------
+            'getPageContent-second-site' => ['GET', 'getPageContent', ['nodeAggregateId' => self::BLOG] + self::SECOND, 'mcp'],
+            'getPageContent-node-of-other-site' => ['GET', 'getPageContent', $page + self::SECOND, 'mcp'],
+            'getDocumentProperties-second-site' => ['GET', 'getDocumentProperties', ['nodeAggregateId' => self::BLOG] + self::SECOND, 'mcp'],
+            'moveNode-second-site' => ['POST', 'moveNode', ['nodeAggregateId' => self::ARCHIVE, 'insertBefore' => self::BLOG] + self::SECOND, 'mcp', [['GET', 'listPages', self::SECOND]]],
+            'deleteNode-second-site' => ['POST', 'deleteNode', ['nodeAggregateId' => self::POST] + self::SECOND, 'mcp', [['GET', 'getPageContent', ['nodeAggregateId' => self::BLOG] + self::SECOND]]],
+            'createNodeVariant-second-site' => ['POST', 'createNodeVariant', ['nodeAggregateId' => self::BLOG, 'dimensions' => ['language' => 'en']] + self::SECOND, 'mcp', [['GET', 'getDocumentProperties', ['nodeAggregateId' => self::BLOG, 'dimensions' => ['language' => 'en']] + self::SECOND], ['GET', 'listPendingChanges', self::SECOND]]],
+            'createContentNode-second-site' => ['POST', 'createContentNode', ['parentNodeAggregateId' => self::BLOG_MAIN_ID, 'nodeType' => self::CONTENT_TYPE, 'properties' => ['title' => 'Nouveau']] + self::SECOND, 'mcp', [['GET', 'getPageContent', ['nodeAggregateId' => self::BLOG] + self::SECOND]]],
+            'updateNodeProperty-second-site' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::BLOG, 'property' => 'title', 'value' => 'Le blog'] + self::SECOND, 'mcp', [['GET', 'getDocumentProperties', ['nodeAggregateId' => self::BLOG] + self::SECOND], ['GET', 'listPendingChanges', self::SECOND]]],
+            'updateNodeProperty-node-of-other-site' => ['POST', 'updateNodeProperty', ['nodeAggregateId' => self::BLOG, 'property' => 'title', 'value' => 'x'], 'mcp'],
+            'listNodeTypes-second-site' => ['GET', 'listNodeTypes', self::SECOND, 'mcp'],
+            'setupWorkspace-second-site' => ['POST', 'setupWorkspace', self::SECOND, 'none', [['GET', 'listPages', self::SECOND], ['GET', 'listPages', []]]],
+
+            // --- dimensions on further actions ---------------------------------------------------------------
+            'getDocumentProperties-dimensions' => ['GET', 'getDocumentProperties', $page + ['dimensions' => self::DE], 'variant'],
+            'getDocumentProperties-dimensions-fallback' => ['GET', 'getDocumentProperties', $page + ['dimensions' => self::DE], 'mcp'],
+            'getDocumentProperties-dimensions-without-content' => ['GET', 'getDocumentProperties', $page + ['dimensions' => ['language' => 'fr']], 'mcp'],
+            'createDocumentNode-dimensions' => ['POST', 'createDocumentNode', ['parentNodeAggregateId' => self::SITE, 'nodeType' => self::PAGE_TYPE, 'nodeName' => 'neu', 'properties' => ['title' => 'Neu', 'uriPathSegment' => 'neu'], 'dimensions' => self::DE], 'mcp', [['GET', 'listPages', ['dimensions' => self::DE]], ['GET', 'listPages', []]]],
+            'moveNode-dimensions' => ['POST', 'moveNode', ['nodeAggregateId' => self::PAGE, 'insertAfter' => self::CONTACT, 'dimensions' => self::DE], 'variants-both', [['GET', 'listPages', ['dimensions' => self::DE]], ['GET', 'listPages', []]]],
+
+            // --- mutating actions without a token: rejected, nothing changes ---------------------------------
+            'setupWorkspace-unauthorized' => ['POST', 'setupWorkspace', [], 'none:unauthorized', [['GET', 'listPages', []]]],
+            'createContentNode-unauthorized' => ['POST', 'createContentNode', ['parentNodeAggregateId' => self::PAGE_MAIN, 'nodeType' => self::CONTENT_TYPE], 'mcp:unauthorized', [['GET', 'getPageContent', $page]]],
+            'createDocumentNode-unauthorized' => ['POST', 'createDocumentNode', ['parentNodeAggregateId' => self::SITE, 'nodeType' => self::PAGE_TYPE, 'nodeName' => 'x'], 'mcp:unauthorized', [['GET', 'listPages', []]]],
+            'moveNode-unauthorized' => ['POST', 'moveNode', ['nodeAggregateId' => self::CONTACT, 'insertBefore' => self::PAGE], 'mcp:unauthorized', [['GET', 'listPages', []]]],
+            'updateNodeProperty-unauthorized' => ['POST', 'updateNodeProperty', $page + ['property' => 'title', 'value' => 'x'], 'mcp:unauthorized', [['GET', 'getDocumentProperties', $page]]],
+            'updateNodeProperty-wrong-token' => ['POST', 'updateNodeProperty', $page + ['property' => 'title', 'value' => 'x'], 'mcp:wrong-token', [['GET', 'getDocumentProperties', $page]]],
+            'deleteNode-unauthorized' => ['POST', 'deleteNode', ['nodeAggregateId' => self::CONTENT], 'mcp:unauthorized', [['GET', 'getPageContent', $page]]],
+            'createNodeVariant-unauthorized' => ['POST', 'createNodeVariant', $page + ['dimensions' => self::DE], 'mcp:unauthorized', [['GET', 'getDocumentProperties', $page + ['dimensions' => self::DE]]]],
+            'publishChanges-unauthorized' => ['POST', 'publishChanges', [], 'pending-change:unauthorized', [['GET', 'listPendingChanges', []]]],
+            'entity-create-unauthorized' => ['POST', 'entity/create', ['entity' => 'unknown', 'properties' => '{"a":"b"}'], 'none:unauthorized'],
+            'entity-update-unauthorized' => ['POST', 'entity/update', ['entity' => 'unknown', 'identifier' => 'x', 'properties' => '{"a":"b"}'], 'none:unauthorized'],
+            'entity-delete-unauthorized' => ['POST', 'entity/delete', ['entity' => 'unknown', 'identifier' => 'x'], 'none:unauthorized'],
+            'entity-execute-unauthorized' => ['POST', 'entity/execute', ['entity' => 'unknown', 'action' => 'a'], 'none:unauthorized'],
+            'getPageContent-x-mcp-token' => ['GET', 'getPageContent', $page, 'mcp:x-mcp-token'],
+            'updateNodeProperty-x-mcp-token' => ['POST', 'updateNodeProperty', $page + ['property' => 'title', 'value' => 'Via X-MCP-Token'], 'mcp:x-mcp-token', [['GET', 'getDocumentProperties', $page]]],
         ];
 
         $dataSet = [];
@@ -239,9 +339,14 @@ class RestCharacterizationTest extends ContentRepositoryTestCase
      */
     public function testActionMatchesSnapshot(string $name, string $method, string $action, array $arguments, string $setup, array $after = []): void
     {
+        // "<setup>:<auth>"; the setups "unauthorized", "wrong-token" and "x-mcp-token" mean: no setup, that auth
+        [$setup, $auth] = explode(':', $setup . ':');
+        if (in_array($setup, ['unauthorized', 'wrong-token', 'x-mcp-token'], true)) {
+            [$setup, $auth] = ['none', $setup];
+        }
         $this->prepare($setup);
 
-        $actual = $this->snapshotOf($this->send($method, $action, $arguments, $setup), $name);
+        $actual = $this->snapshotOf($this->send($method, $action, $arguments, $auth === '' ? 'authorized' : $auth), $name);
         foreach ($after as [$afterMethod, $afterAction, $afterArguments]) {
             $actual['after'][] = ['request' => $afterMethod . ' ' . $afterAction . ' ' . json_encode($afterArguments, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)]
                 + $this->snapshotOf($this->send($afterMethod, $afterAction, $afterArguments, 'authorized'), $name);
@@ -251,7 +356,7 @@ class RestCharacterizationTest extends ContentRepositoryTestCase
 
     private function prepare(string $setup): void
     {
-        if (in_array($setup, ['mcp', 'pending-change', 'asset', 'variant', 'variant-and-change', 'two-site-changes'], true)) {
+        if (in_array($setup, ['mcp', 'pending-change', 'asset', 'variant', 'variant-and-change', 'variants-both', 'two-site-changes'], true)) {
             $this->mustSucceed('POST', 'setupWorkspace', []);
         }
         if ($setup === 'pending-change') {
@@ -261,8 +366,11 @@ class RestCharacterizationTest extends ContentRepositoryTestCase
             $this->mustSucceed('POST', 'updateNodeProperty', ['nodeAggregateId' => self::PAGE, 'property' => 'title', 'value' => 'Changed']);
             $this->mustSucceed('POST', 'updateNodeProperty', ['nodeAggregateId' => self::BLOG, 'property' => 'title', 'value' => 'Changed blog', 'site' => 'second-site']);
         }
-        if ($setup === 'variant' || $setup === 'variant-and-change') {
+        if (in_array($setup, ['variant', 'variant-and-change', 'variants-both'], true)) {
             $this->mustSucceed('POST', 'createNodeVariant', ['nodeAggregateId' => self::PAGE, 'dimensions' => self::DE, 'mode' => 'copy']);
+        }
+        if ($setup === 'variants-both') {
+            $this->mustSucceed('POST', 'createNodeVariant', ['nodeAggregateId' => self::CONTACT, 'dimensions' => self::DE, 'mode' => 'copy']);
         }
         if ($setup === 'variant-and-change') {
             $this->mustSucceed('POST', 'updateNodeProperty', ['nodeAggregateId' => self::PAGE, 'property' => 'title', 'value' => 'Über', 'dimensions' => self::DE]);
@@ -273,7 +381,7 @@ class RestCharacterizationTest extends ContentRepositoryTestCase
             // listAssets orders by lastModified (seconds): give the fixture assets distinct, older dates so that the
             // order is deterministic and an asset uploaded by the case comes first
             $connection = $this->objectManager->get(\Doctrine\ORM\EntityManagerInterface::class)->getConnection();
-            $connection->executeStatement("UPDATE neos_media_domain_model_asset a JOIN neos_flow_resourcemanagement_persistentresource r ON r.persistence_object_identifier = a.resource SET a.lastmodified = IF(r.filename = 'pixel.png', '2020-01-01 10:00:00', '2020-01-02 10:00:00')");
+            $connection->executeStatement("UPDATE neos_media_domain_model_asset a JOIN neos_flow_resourcemanagement_persistentresource r ON r.persistence_object_identifier = a.resource SET a.lastmodified = CASE r.filename WHEN 'pixel.png' THEN '2020-01-01 10:00:00' WHEN 'notes.txt' THEN '2020-01-02 10:00:00' ELSE a.lastmodified END");
         }
     }
 
@@ -284,6 +392,8 @@ class RestCharacterizationTest extends ContentRepositoryTestCase
     private function send(string $method, string $action, array $arguments, string $auth): ResponseInterface
     {
         $this->resetContentRuntimeStateBetweenRequests();
+        $this->resetSecurityBetweenRequests();
+        $arguments = $this->substitutePlaceholders($arguments);
         $headers = ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json', 'HTTP_CONTENT_TYPE' => 'application/json'];
         unset($_SERVER['HTTP_X_MCP_TOKEN']);
         if ($auth === 'wrong-token') {
@@ -317,6 +427,31 @@ class RestCharacterizationTest extends ContentRepositoryTestCase
             \Neos\Utility\ObjectAccess::setProperty($service, $property, null, true);
         }
         $this->persistenceManager->clearState();
+    }
+
+    /**
+     * Every real request authenticates with fresh token objects. In a functional test the tokens are singletons
+     * that keep the state of the previous request, also of the previous test: BearerToken::updateCredentials()
+     * returns early without an Authorization header and keeps the previous bearer, so a request without a token
+     * would be authenticated with the token of an earlier request.
+     */
+    private function resetSecurityBetweenRequests(): void
+    {
+        foreach ($this->objectManager->get(\Neos\Flow\Security\Authentication\TokenAndProviderFactoryInterface::class)->getTokens() as $token) {
+            $token->setAuthenticationStatus(\Neos\Flow\Security\Authentication\TokenInterface::NO_CREDENTIALS_GIVEN);
+            if ($token instanceof \Neos\Flow\Security\Authentication\Token\BearerToken) {
+                \Neos\Utility\ObjectAccess::setProperty($token, 'credentials', ['bearer' => ''], true);
+            }
+        }
+        $this->objectManager->get(\Neos\Flow\Security\Context::class)->clearContext();
+    }
+
+    private function substitutePlaceholders(mixed $value): mixed
+    {
+        if (is_array($value)) {
+            return array_map(fn ($v) => $this->substitutePlaceholders($v), $value);
+        }
+        return is_string($value) ? str_replace(self::FIXTURE_IMAGE, $this->fixtureImageId, $value) : $value;
     }
 
     /** @param array<string, mixed> $arguments */

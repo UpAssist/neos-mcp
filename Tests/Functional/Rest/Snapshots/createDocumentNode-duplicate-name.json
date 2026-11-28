@@ -1,0 +1,96 @@
+{
+    "status": 500,
+    "contentType": "",
+    "body": {
+        "error": "Node name \"about\" is already covered by node aggregate \"mcp-test-about\"."
+    },
+    "after": [
+        {
+            "request": "GET listPages []",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "pages": [
+                    {
+                        "nodeAggregateId": "mcp-test-site",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Site",
+                        "name": "test-site",
+                        "path": "/test-site",
+                        "dimensions": {
+                            "language": "en",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "title": "Test Site",
+                        "hidden": false,
+                        "depth": 0,
+                        "properties": {
+                            "enableAfterDateTime": null,
+                            "disableAfterDateTime": null,
+                            "title": "Test Site",
+                            "uriPathSegment": "test-site",
+                            "hiddenInMenu": null
+                        },
+                        "references": []
+                    },
+                    {
+                        "nodeAggregateId": "mcp-test-about",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "name": "about",
+                        "path": "/test-site/about",
+                        "dimensions": {
+                            "language": "en",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "title": "About",
+                        "hidden": false,
+                        "depth": 1,
+                        "properties": {
+                            "enableAfterDateTime": null,
+                            "disableAfterDateTime": null,
+                            "title": "About",
+                            "uriPathSegment": "about",
+                            "hiddenInMenu": null,
+                            "priority": null,
+                            "publishedAt": null
+                        },
+                        "references": {
+                            "relatedPage": "mcp-test-contact",
+                            "relatedPages": [
+                                "mcp-test-contact"
+                            ]
+                        }
+                    },
+                    {
+                        "nodeAggregateId": "mcp-test-contact",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "name": "contact",
+                        "path": "/test-site/contact",
+                        "dimensions": {
+                            "language": "en",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "title": "Contact",
+                        "hidden": false,
+                        "depth": 1,
+                        "properties": {
+                            "enableAfterDateTime": null,
+                            "disableAfterDateTime": null,
+                            "title": "Contact",
+                            "uriPathSegment": "contact",
+                            "hiddenInMenu": null,
+                            "priority": null,
+                            "publishedAt": null
+                        },
+                        "references": {
+                            "relatedPage": null,
+                            "relatedPages": []
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

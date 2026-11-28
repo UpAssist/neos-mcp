@@ -1,7 +1,5 @@
 {
-    "status": 401,
+    "status": 403,
     "contentType": "",
-    "body": {
-        "error": "Unauthorized"
-    }
+    "body": "(not JSON) \nUncaught Exception in Flow #1222268609: Access denied for method\nMethod: UpAssist\\Neos\\Mcp\\Controller\\McpBridgeController::listSitesAction()\n\nEvaluated following 2 privilege target(s):\n\"Neos.Neos:AllControllerActions\": ABSTAIN\n\"UpAssist.Neos.Mcp:McpBridge\": ABSTAIN\n(0 granted, 0 denied, 2 abstained"
 }

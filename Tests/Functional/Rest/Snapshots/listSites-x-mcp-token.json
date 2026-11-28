@@ -1,5 +1,45 @@
 {
-    "status": 403,
-    "contentType": "",
-    "body": "(not JSON) \nUncaught Exception in Flow #1222268609: Access denied for method\nMethod: UpAssist\\Neos\\Mcp\\Controller\\McpBridgeController::listSitesAction()\n\nEvaluated following 2 privilege target(s):\n\"Neos.Neos:AllControllerActions\": ABSTAIN\n\"UpAssist.Neos.Mcp:McpBridge\": ABSTAIN\n(0 granted, 0 denied, 2 abstained"
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "count": 2,
+        "sites": [
+            {
+                "name": "Test Site",
+                "nodeName": "test-site",
+                "online": true,
+                "default": true,
+                "primaryDomain": "test-site.localhost",
+                "domains": [
+                    {
+                        "domain": "test-site.localhost",
+                        "active": true
+                    }
+                ],
+                "contentRepositoryId": "mcp_test",
+                "defaultDimensionSpacePoint": {
+                    "language": "en",
+                    "country": "nl"
+                }
+            },
+            {
+                "name": "Zulu Site",
+                "nodeName": "second-site",
+                "online": true,
+                "default": false,
+                "primaryDomain": "second-site.localhost",
+                "domains": [
+                    {
+                        "domain": "second-site.localhost",
+                        "active": true
+                    }
+                ],
+                "contentRepositoryId": "mcp_test",
+                "defaultDimensionSpacePoint": {
+                    "language": "fr",
+                    "country": "nl"
+                }
+            }
+        ]
+    }
 }

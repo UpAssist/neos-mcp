@@ -1,0 +1,66 @@
+{
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "nodeAggregateId": "mcp-second-blog",
+        "property": "title",
+        "newValue": "Le blog"
+    },
+    "after": [
+        {
+            "request": "GET getDocumentProperties {\"nodeAggregateId\":\"mcp-second-blog\",\"site\":\"second-site\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "nodeAggregateId": "mcp-second-blog",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "blog",
+                "path": "/second-site/blog",
+                "dimensions": {
+                    "language": "fr",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "title": "Le blog",
+                "hidden": false,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "Le blog",
+                    "uriPathSegment": "blog",
+                    "hiddenInMenu": null,
+                    "priority": null,
+                    "publishedAt": null
+                },
+                "references": {
+                    "relatedPage": null,
+                    "relatedPages": []
+                }
+            }
+        },
+        {
+            "request": "GET listPendingChanges {\"site\":\"second-site\"}",
+            "status": 200,
+            "contentType": "application/json",
+            "body": {
+                "workspace": "mcp",
+                "site": "second-site",
+                "dimensions": null,
+                "count": 1,
+                "pendingChanges": [
+                    {
+                        "nodeAggregateId": "mcp-second-blog",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "changeType": "modified",
+                        "site": "second-site",
+                        "dimensions": {
+                            "language": "fr",
+                            "country": "nl"
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

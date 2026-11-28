@@ -6,10 +6,10 @@
         "node": {
             "nodeAggregateId": "<id>",
             "nodeType": "UpAssist.Neos.Mcp:Test.Page",
-            "name": "archive",
-            "path": "/second-site/archive",
+            "name": "news",
+            "path": "/second-site/news",
             "dimensions": {
-                "language": "en",
+                "language": "fr",
                 "country": "nl"
             },
             "fallback": false
@@ -28,7 +28,7 @@
                         "name": "second-site",
                         "path": "/second-site",
                         "dimensions": {
-                            "language": "en",
+                            "language": "fr",
                             "country": "nl"
                         },
                         "fallback": false,
@@ -50,7 +50,7 @@
                         "name": "blog",
                         "path": "/second-site/blog",
                         "dimensions": {
-                            "language": "en",
+                            "language": "fr",
                             "country": "nl"
                         },
                         "fallback": false,
@@ -62,17 +62,22 @@
                             "disableAfterDateTime": null,
                             "title": "Blog",
                             "uriPathSegment": "blog",
-                            "hiddenInMenu": null
+                            "hiddenInMenu": null,
+                            "priority": null,
+                            "publishedAt": null
                         },
-                        "references": []
+                        "references": {
+                            "relatedPage": null,
+                            "relatedPages": []
+                        }
                     },
                     {
-                        "nodeAggregateId": "<id>",
+                        "nodeAggregateId": "mcp-second-archive",
                         "nodeType": "UpAssist.Neos.Mcp:Test.Page",
                         "name": "archive",
                         "path": "/second-site/archive",
                         "dimensions": {
-                            "language": "en",
+                            "language": "fr",
                             "country": "nl"
                         },
                         "fallback": false,
@@ -84,9 +89,41 @@
                             "disableAfterDateTime": null,
                             "title": "Archive",
                             "uriPathSegment": "archive",
-                            "hiddenInMenu": null
+                            "hiddenInMenu": null,
+                            "priority": null,
+                            "publishedAt": null
                         },
-                        "references": []
+                        "references": {
+                            "relatedPage": null,
+                            "relatedPages": []
+                        }
+                    },
+                    {
+                        "nodeAggregateId": "<id>",
+                        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                        "name": "news",
+                        "path": "/second-site/news",
+                        "dimensions": {
+                            "language": "fr",
+                            "country": "nl"
+                        },
+                        "fallback": false,
+                        "title": "News",
+                        "hidden": false,
+                        "depth": 1,
+                        "properties": {
+                            "enableAfterDateTime": null,
+                            "disableAfterDateTime": null,
+                            "title": "News",
+                            "uriPathSegment": "news",
+                            "hiddenInMenu": null,
+                            "priority": null,
+                            "publishedAt": null
+                        },
+                        "references": {
+                            "relatedPage": null,
+                            "relatedPages": []
+                        }
                     }
                 ]
             }

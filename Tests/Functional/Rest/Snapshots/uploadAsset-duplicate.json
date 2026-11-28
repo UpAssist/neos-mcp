@@ -6,19 +6,15 @@
         "duplicate": true,
         "asset": {
             "identifier": "<id>",
-            "title": "Pixel",
+            "title": "Fixture image",
             "caption": "",
-            "filename": "pixel.png",
+            "filename": "fixture.png",
             "mediaType": "image/png",
             "fileSize": 70,
             "assetType": "Image",
-            "publicUri": "http://localhost/_Resources/Testing/Persistent/<sha1>/pixel.png",
-            "tags": [
-                "rest-tag"
-            ],
-            "collections": [
-                "rest-collection"
-            ]
+            "publicUri": "http://localhost/_Resources/Testing/Persistent/<sha1>/fixture.png",
+            "tags": [],
+            "collections": []
         }
     },
     "after": [
@@ -41,17 +37,13 @@
                     },
                     {
                         "identifier": "<id>",
-                        "title": "Pixel",
+                        "title": "Fixture image",
                         "caption": "",
-                        "filename": "pixel.png",
+                        "filename": "fixture.png",
                         "mediaType": "image/png",
                         "fileSize": "70",
-                        "tags": [
-                            "rest-tag"
-                        ],
-                        "collections": [
-                            "rest-collection"
-                        ],
+                        "tags": [],
+                        "collections": [],
                         "lastModified": "<date>"
                     }
                 ],

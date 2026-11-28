@@ -55,9 +55,28 @@
                     "hiddenInMenu": {
                         "type": "boolean",
                         "label": "Neos.Neos:NodeTypes.Document:properties.hiddenInMenu"
+                    },
+                    "priority": {
+                        "type": "integer",
+                        "label": "priority"
+                    },
+                    "publishedAt": {
+                        "type": "DateTime",
+                        "label": "publishedAt"
                     }
                 },
-                "references": []
+                "references": {
+                    "relatedPage": {
+                        "type": "reference",
+                        "label": "relatedPage",
+                        "targetNodeTypes": null
+                    },
+                    "relatedPages": {
+                        "type": "references",
+                        "label": "relatedPages",
+                        "targetNodeTypes": null
+                    }
+                }
             }
         ]
     }

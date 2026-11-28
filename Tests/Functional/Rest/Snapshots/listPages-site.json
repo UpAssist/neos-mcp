@@ -9,7 +9,7 @@
                 "name": "second-site",
                 "path": "/second-site",
                 "dimensions": {
-                    "language": "en",
+                    "language": "fr",
                     "country": "nl"
                 },
                 "fallback": false,
@@ -31,7 +31,7 @@
                 "name": "blog",
                 "path": "/second-site/blog",
                 "dimensions": {
-                    "language": "en",
+                    "language": "fr",
                     "country": "nl"
                 },
                 "fallback": false,
@@ -43,9 +43,41 @@
                     "disableAfterDateTime": null,
                     "title": "Blog",
                     "uriPathSegment": "blog",
-                    "hiddenInMenu": null
+                    "hiddenInMenu": null,
+                    "priority": null,
+                    "publishedAt": null
                 },
-                "references": []
+                "references": {
+                    "relatedPage": null,
+                    "relatedPages": []
+                }
+            },
+            {
+                "nodeAggregateId": "mcp-second-archive",
+                "nodeType": "UpAssist.Neos.Mcp:Test.Page",
+                "name": "archive",
+                "path": "/second-site/archive",
+                "dimensions": {
+                    "language": "fr",
+                    "country": "nl"
+                },
+                "fallback": false,
+                "title": "Archive",
+                "hidden": false,
+                "depth": 1,
+                "properties": {
+                    "enableAfterDateTime": null,
+                    "disableAfterDateTime": null,
+                    "title": "Archive",
+                    "uriPathSegment": "archive",
+                    "hiddenInMenu": null,
+                    "priority": null,
+                    "publishedAt": null
+                },
+                "references": {
+                    "relatedPage": null,
+                    "relatedPages": []
+                }
             }
         ]
     }

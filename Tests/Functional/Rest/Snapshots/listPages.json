@@ -43,9 +43,16 @@
                     "disableAfterDateTime": null,
                     "title": "About",
                     "uriPathSegment": "about",
-                    "hiddenInMenu": null
+                    "hiddenInMenu": null,
+                    "priority": null,
+                    "publishedAt": null
                 },
-                "references": []
+                "references": {
+                    "relatedPage": "mcp-test-contact",
+                    "relatedPages": [
+                        "mcp-test-contact"
+                    ]
+                }
             },
             {
                 "nodeAggregateId": "mcp-test-contact",
@@ -65,9 +72,14 @@
                     "disableAfterDateTime": null,
                     "title": "Contact",
                     "uriPathSegment": "contact",
-                    "hiddenInMenu": null
+                    "hiddenInMenu": null,
+                    "priority": null,
+                    "publishedAt": null
                 },
-                "references": []
+                "references": {
+                    "relatedPage": null,
+                    "relatedPages": []
+                }
             }
         ]
     }

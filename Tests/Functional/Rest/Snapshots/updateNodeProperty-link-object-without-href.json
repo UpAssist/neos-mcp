@@ -1,0 +1,7 @@
+{
+    "status": 500,
+    "contentType": "",
+    "body": {
+        "error": "Link value requires a non-empty \"href\""
+    }
+}

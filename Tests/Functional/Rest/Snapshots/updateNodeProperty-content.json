@@ -29,9 +29,16 @@
                         "disableAfterDateTime": null,
                         "title": "About",
                         "uriPathSegment": "about",
-                        "hiddenInMenu": null
+                        "hiddenInMenu": null,
+                        "priority": null,
+                        "publishedAt": null
                     },
-                    "references": []
+                    "references": {
+                        "relatedPage": "mcp-test-contact",
+                        "relatedPages": [
+                            "mcp-test-contact"
+                        ]
+                    }
                 },
                 "contentCollections": [
                     {
@@ -74,9 +81,25 @@
                             "enableAfterDateTime": null,
                             "disableAfterDateTime": null,
                             "title": "Intro changed",
-                            "image": null
+                            "image": {
+                                "__type": "asset",
+                                "identifier": "<id>"
+                            },
+                            "link": {
+                                "href": "node://mcp-test-contact",
+                                "title": null,
+                                "target": null,
+                                "rel": [],
+                                "download": false
+                            }
                         },
-                        "references": []
+                        "references": {
+                            "author": "mcp-test-contact",
+                            "pages": [
+                                "mcp-test-about",
+                                "mcp-test-contact"
+                            ]
+                        }
                     }
                 ]
             }

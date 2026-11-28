@@ -1,25 +1,7 @@
 {
-    "status": 200,
-    "contentType": "application/json",
+    "status": 404,
+    "contentType": "",
     "body": {
-        "nodeAggregateId": "mcp-second-blog",
-        "nodeType": "UpAssist.Neos.Mcp:Test.Page",
-        "name": "blog",
-        "path": "/second-site/blog",
-        "dimensions": {
-            "language": "en",
-            "country": "nl"
-        },
-        "fallback": false,
-        "title": "Blog",
-        "hidden": false,
-        "properties": {
-            "enableAfterDateTime": null,
-            "disableAfterDateTime": null,
-            "title": "Blog",
-            "uriPathSegment": "blog",
-            "hiddenInMenu": null
-        },
-        "references": []
+        "error": "Node not found: mcp-second-blog"
     }
 }

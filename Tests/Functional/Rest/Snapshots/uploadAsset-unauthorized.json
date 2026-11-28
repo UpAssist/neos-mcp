@@ -1,17 +1,27 @@
 {
-    "status": 401,
+    "status": 403,
     "contentType": "",
-    "body": {
-        "error": "Unauthorized"
-    },
+    "body": "(not JSON) \nUncaught Exception in Flow #1222268609: Access denied for method\nMethod: UpAssist\\Neos\\Mcp\\Controller\\McpBridgeController::uploadAssetAction()\n\nEvaluated following 2 privilege target(s):\n\"Neos.Neos:AllControllerActions\": ABSTAIN\n\"UpAssist.Neos.Mcp:McpBridge\": ABSTAIN\n(0 granted, 0 denied, 2 abstain",
     "after": [
         {
             "request": "GET listAssets {\"mediaType\":\"\"}",
             "status": 200,
             "contentType": "application/json",
             "body": {
-                "assets": [],
-                "total": 0,
+                "assets": [
+                    {
+                        "identifier": "<id>",
+                        "title": "Fixture image",
+                        "caption": "",
+                        "filename": "fixture.png",
+                        "mediaType": "image/png",
+                        "fileSize": "70",
+                        "tags": [],
+                        "collections": [],
+                        "lastModified": "<date>"
+                    }
+                ],
+                "total": 1,
                 "limit": 50,
                 "offset": 0,
                 "mediaTypeFilter": "",

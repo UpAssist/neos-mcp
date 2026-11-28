@@ -1,4 +1,4 @@
-# Node types of the functional test fixture (Tests/Functional/Support/ContentRepositoryTestCase). Testing context only.
+# Node types of the functional test fixture (Tests/Functional/Support/ContentRepositoryFixture). Testing context only.
 
 'UpAssist.Neos.Mcp:Test.ContentWithImage':
   superTypes:
@@ -8,6 +8,17 @@
       type: string
     image:
       type: Neos\Media\Domain\Model\ImageInterface
+    link:
+      type: Neos\Neos\Domain\Link\Link
+    # a single reference (type reference = references with maxItems 1)
+    author:
+      type: reference
+      ui:
+        inspector:
+          editorOptions:
+            nodeTypes: ['UpAssist.Neos.Mcp:Test.Page']
+    pages:
+      type: references
 
 'UpAssist.Neos.Mcp:Test.Site':
   superTypes:
@@ -28,3 +39,12 @@
   constraints:
     nodeTypes:
       'UpAssist.Neos.Mcp:Test.Page': true
+  properties:
+    priority:
+      type: integer
+    publishedAt:
+      type: DateTime
+    relatedPage:
+      type: reference
+    relatedPages:
+      type: references
