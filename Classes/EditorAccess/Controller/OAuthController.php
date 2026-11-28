@@ -66,6 +66,14 @@ class OAuthController extends ActionController
     private const TEMPLATE_PATH = 'resource://UpAssist.Neos.Mcp/Private/Templates/EditorAccess/OAuth/';
 
     /**
+     * Flow answers 406 when the Accept header names none of these. Claude sends `Accept: application/json` to metadata
+     * and token endpoints, a browser `text/html,...` to authorize and consent.
+     *
+     * @var list<string>
+     */
+    protected $supportedMediaTypes = ['application/json', 'text/html'];
+
+    /**
      * @Flow\Inject
      * @var EditorAccessConfiguration
      */

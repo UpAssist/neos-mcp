@@ -18,6 +18,13 @@ use Neos\Flow\Mvc\Controller\ActionController;
 class DiagnosticsController extends ActionController
 {
     /**
+     * Flow answers 406 when the Accept header names none of these (the checker and curl may also send text/html or *\/*).
+     *
+     * @var list<string>
+     */
+    protected $supportedMediaTypes = ['application/json', 'text/html'];
+
+    /**
      * GET /neos/mcp/diagnostics/echo-auth
      */
     public function echoAuthAction(): string

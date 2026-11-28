@@ -188,8 +188,9 @@ abstract class OAuthFlowTestCase extends FunctionalTestCase
     /**
      * @param array<string, mixed> $body
      * @param bool $withCookies false: like Claude's token requests, without the browser's session cookie
+     * @param array<string, string> $headers extra request headers, e.g. Accept
      */
-    protected function send(string $method, string $uri, array $body = [], bool $withCookies = true): ResponseInterface
+    protected function send(string $method, string $uri, array $body = [], bool $withCookies = true, array $headers = []): ResponseInterface
     {
         if (!str_contains($uri, '://')) {
             $uri = self::BASE . '/' . ltrim($uri, '/');
@@ -198,6 +199,9 @@ abstract class OAuthFlowTestCase extends FunctionalTestCase
         $query = [];
         parse_str((string)parse_url($uri, PHP_URL_QUERY), $query);
         $request = $request->withQueryParams($query)->withCookieParams($withCookies ? $this->cookies : []);
+        foreach ($headers as $name => $value) {
+            $request = $request->withHeader($name, $value);
+        }
         if ($body !== []) {
             $request = $request->withParsedBody($body)->withHeader('Content-Type', 'application/x-www-form-urlencoded');
         }
