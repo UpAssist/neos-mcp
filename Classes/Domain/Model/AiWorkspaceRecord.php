@@ -47,12 +47,31 @@ class AiWorkspaceRecord
      */
     protected \DateTimeImmutable $createdAt;
 
-    public function __construct(string $contentRepositoryId, string $workspaceName, string $userId, \DateTimeImmutable $createdAt)
+    /**
+     * Instance binding: the id of the WorkspaceWasCreated event of the workspace this record vouches for ('' for
+     * records from before the binding, which never match).
+     *
+     * @var string
+     * @ORM\Column(length=36)
+     */
+    protected string $creationEventId;
+
+    /**
+     * Instance binding: the sequence number of that event in the content repository's event store (0 = unbound).
+     *
+     * @var int
+     * @ORM\Column(type="bigint")
+     */
+    protected int|string $creationSequenceNumber;
+
+    public function __construct(string $contentRepositoryId, string $workspaceName, string $userId, \DateTimeImmutable $createdAt, string $creationEventId, int $creationSequenceNumber)
     {
         $this->contentRepositoryId = $contentRepositoryId;
         $this->workspaceName = $workspaceName;
         $this->userId = $userId;
         $this->createdAt = $createdAt;
+        $this->creationEventId = $creationEventId;
+        $this->creationSequenceNumber = $creationSequenceNumber;
     }
 
     public function getContentRepositoryId(): string
@@ -73,5 +92,15 @@ class AiWorkspaceRecord
     public function getCreatedAt(): \DateTimeImmutable
     {
         return $this->createdAt;
+    }
+
+    public function getCreationEventId(): string
+    {
+        return $this->creationEventId;
+    }
+
+    public function getCreationSequenceNumber(): int
+    {
+        return (int)$this->creationSequenceNumber;
     }
 }

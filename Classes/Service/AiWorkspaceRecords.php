@@ -35,15 +35,21 @@ class AiWorkspaceRecords
     protected $logger;
 
     /**
-     * The user id the workspace was created for by Editor access, null when there is no record.
+     * The record of that workspace: the user it was created for and the creation event it is bound to (eventId ''
+     * and sequenceNumber 0 for records from before the binding). Null when there is none.
+     *
+     * @return array{userId: string, creationEventId: string, creationSequenceNumber: int}|null
      */
-    public function findUserId(ContentRepositoryId $contentRepositoryId, WorkspaceName $workspaceName): ?string
+    public function find(ContentRepositoryId $contentRepositoryId, WorkspaceName $workspaceName): ?array
     {
-        $userId = $this->connection()->fetchOne(
-            'SELECT userid FROM ' . self::TABLE . ' WHERE contentrepositoryid = ? AND workspacename = ?',
+        $row = $this->connection()->fetchAssociative(
+            'SELECT userid, creationeventid, creationsequencenumber FROM ' . self::TABLE . ' WHERE contentrepositoryid = ? AND workspacename = ?',
             [$contentRepositoryId->value, $workspaceName->value]
         );
-        return is_string($userId) ? $userId : null;
+        if ($row === false) {
+            return null;
+        }
+        return ['userId' => (string)$row['userid'], 'creationEventId' => (string)$row['creationeventid'], 'creationSequenceNumber' => (int)$row['creationsequencenumber']];
     }
 
     public function remove(ContentRepositoryId $contentRepositoryId, WorkspaceName $workspaceName): void
@@ -54,7 +60,7 @@ class AiWorkspaceRecords
         );
     }
 
-    public function add(ContentRepositoryId $contentRepositoryId, WorkspaceName $workspaceName, string $userId, \DateTimeImmutable $createdAt): void
+    public function add(ContentRepositoryId $contentRepositoryId, WorkspaceName $workspaceName, string $userId, \DateTimeImmutable $createdAt, string $creationEventId, int $creationSequenceNumber): void
     {
         $this->connection()->insert(self::TABLE, [
             'persistence_object_identifier' => Algorithms::generateUUID(),
@@ -62,21 +68,43 @@ class AiWorkspaceRecords
             'workspacename' => $workspaceName->value,
             'userid' => $userId,
             'createdat' => self::format($createdAt),
+            'creationeventid' => $creationEventId,
+            'creationsequencenumber' => $creationSequenceNumber,
         ]);
     }
 
     /**
-     * For the catch-up hook: removes the record of a workspace that was removed at $removedAt, if it was created before
-     * (a replayed, older removal leaves the record of a workspace created again later alone). Never throws.
+     * For the catch-up hook (cleanup only): removes the record of a workspace that was removed at $removedAt, if it was
+     * created before (a replayed, older removal leaves the record of a workspace created again later alone). Never
+     * throws.
      */
     public function removeAfterWorkspaceRemoval(ContentRepositoryId $contentRepositoryId, WorkspaceName $workspaceName, \DateTimeImmutable $removedAt): void
     {
+        // Runs inside the catch-up transaction of the content repository. On PostgreSQL a failing statement aborts
+        // the whole transaction (and with it the projection update and the workspace deletion), so the statement
+        // runs in a savepoint that is rolled back on failure.
+        $connection = $this->connection();
+        $savepoint = null;
         try {
-            $this->connection()->executeStatement(
+            if ($connection->isTransactionActive()) {
+                $savepoint = 'upassist_neos_mcp_aiworkspace';
+                $connection->createSavepoint($savepoint);
+            }
+            $connection->executeStatement(
                 'DELETE FROM ' . self::TABLE . ' WHERE contentrepositoryid = ? AND workspacename = ? AND createdat <= ?',
                 [$contentRepositoryId->value, $workspaceName->value, self::format($removedAt)]
             );
+            if ($savepoint !== null) {
+                $connection->releaseSavepoint($savepoint);
+            }
         } catch (\Throwable $exception) {
+            if ($savepoint !== null) {
+                try {
+                    $connection->rollbackSavepoint($savepoint);
+                } catch (\Throwable) {
+                    // nothing more to do; the warning below is what matters
+                }
+            }
             $this->logger->warning(sprintf('Could not remove the AI workspace record of removed workspace "%s" (content repository "%s"): %s', $workspaceName->value, $contentRepositoryId->value, $exception->getMessage()), ['workspace' => $workspaceName->value, 'exception' => $exception::class]);
         }
     }

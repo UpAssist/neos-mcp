@@ -13,14 +13,19 @@ use Neos\EventStore\Model\EventEnvelope;
 use UpAssist\Neos\Mcp\Service\AiWorkspaceRecords;
 
 /**
- * Binds the lifetime of an AI workspace's provenance record (AiWorkspaceRecord) to the workspace: when a workspace is
- * removed, by any path (Workspaces module, Neos' WorkspaceService, a raw DeleteWorkspace command), its record goes too,
- * so that a workspace created later with the same name by someone else is never taken for the user's AI workspace.
+ * Cleanup only: when a workspace is removed, by any path (Workspaces module, Neos' WorkspaceService, a raw
+ * DeleteWorkspace command), the provenance record of an AI workspace of that name (AiWorkspaceRecord) is removed too.
+ *
+ * Security does NOT rest on this hook: it may not run (an error, a content repository on another preset, events
+ * pruned by cr:prune / site:pruneAll without a WorkspaceWasRemoved). AiWorkspaceService adopts a workspace only when
+ * its record names the exact WorkspaceWasCreated event of the workspace that exists now (instance binding), so a
+ * stale record never vouches for a workspace created again later.
  *
  * Runs synchronously during the content repository's catch-up after the command (Neos 9.0–9.2). Only records created
  * before the event are removed, so replaying old WorkspaceWasRemoved events does not drop the record of a workspace
  * created again later. Never throws: an error here would make the whole catch-up report failure (and stop
- * WorkspaceService::deleteWorkspace() before it removes the metadata); AiWorkspaceRecords logs it instead.
+ * WorkspaceService::deleteWorkspace() before it removes the metadata); AiWorkspaceRecords runs the statement in a
+ * savepoint (PostgreSQL aborts the surrounding transaction on a failed statement) and logs a failure instead.
  */
 final class AiWorkspaceRecordCatchUpHook implements CatchUpHookInterface
 {

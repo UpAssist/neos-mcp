@@ -472,7 +472,7 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
         $name = $this->service->workspaceNameFor($user);
         $original = ObjectAccess::getProperty($this->service, 'records', true);
         $failing = new class extends AiWorkspaceRecords {
-            public function add(\Neos\ContentRepository\Core\SharedModel\ContentRepository\ContentRepositoryId $contentRepositoryId, WorkspaceName $workspaceName, string $userId, \DateTimeImmutable $createdAt): void
+            public function add(\Neos\ContentRepository\Core\SharedModel\ContentRepository\ContentRepositoryId $contentRepositoryId, WorkspaceName $workspaceName, string $userId, \DateTimeImmutable $createdAt, string $creationEventId, int $creationSequenceNumber): void
             {
                 throw new \RuntimeException('disk full');
             }
@@ -538,6 +538,100 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
 
         self::assertSame([[self::CONTENT_REPOSITORY_ID, $name, $user->getId()->value]], $this->records());
         self::assertGreaterThan(new \DateTimeImmutable('2021-01-01'), $this->recordFor($name)?->getCreatedAt());
+    }
+
+    /**
+     * Instance binding: the record names the WorkspaceWasCreated event this request produced.
+     *
+     * @test
+     */
+    public function testRecordIsBoundToTheCreationEvent(): void
+    {
+        $this->authenticateAs('editor');
+        $name = $this->service->ensureNameFor($this->user('editor'));
+
+        $event = $this->latestCreationEvent($name);
+        self::assertNotNull($event);
+        self::assertSame([$event['id'], (int)$event['sequencenumber']], $this->recordBinding($name));
+    }
+
+    /**
+     * The workspace is used for writing and publishing (events on its workspace stream other than its creation): it
+     * is still adopted.
+     *
+     * @test
+     */
+    public function testLegitimateRepeatedUseStillAdopts(): void
+    {
+        $user = $this->user('editor');
+        $this->authenticateAs('editor');
+        $name = $this->service->ensureNameFor($user);
+        $this->resetContentRuntimeState();
+        $this->objectManager->get(\UpAssist\Neos\Mcp\Service\Content\ContentWriteService::class)->updateNodeProperty($name, self::ABOUT_ID, 'title', 'About by AI', []);
+        $this->objectManager->get(\UpAssist\Neos\Mcp\Service\Content\PublishService::class)->publish($name, null, []);
+
+        self::assertSame($name, $this->service->ensureNameFor($user));
+        self::assertSame($name, $this->service->ensureNameFor($user));
+        self::assertSame([], $this->logger->records);
+    }
+
+    /**
+     * A failed (or missing) catch-up hook: the old record is back after the deletion, and another editor has created
+     * the same name in the perfect shape. The record is bound to the old creation event: refused.
+     *
+     * @test
+     */
+    public function testRecreatedWorkspaceWithAStaleRecordIsRefused(): void
+    {
+        $victim = $this->user('editor');
+        $this->authenticateAs('editor');
+        $name = WorkspaceName::fromString($this->service->ensureNameFor($victim));
+        $staleRow = $this->recordRow($name->value);
+        $this->workspaceService->deleteWorkspace($this->contentRepositoryId(), $name);
+        self::assertSame([], $this->records());
+        $this->objectManager->get(EntityManagerInterface::class)->getConnection()->insert('upassist_neos_mcp_aiworkspace', $staleRow);
+
+        $this->authenticateAs('other');
+        $this->workspaceService->createSharedWorkspace($this->contentRepositoryId(), $name, WorkspaceTitle::fromString($this->service->workspaceTitleFor($victim)), WorkspaceDescription::fromString(''), WorkspaceName::forLive(), WorkspaceRoleAssignments::createForPrivateWorkspace($victim->getId()));
+        $before = $this->snapshot($name->value);
+
+        $this->assertRefused($name->value);
+
+        self::assertSame($before, $this->snapshot($name->value));
+    }
+
+    /**
+     * Pruning (cr:prune, site:pruneAll) removes events without a WorkspaceWasRemoved: no creation event to match.
+     *
+     * @test
+     */
+    public function testMissingCreationEventIsRefused(): void
+    {
+        $this->authenticateAs('editor');
+        $name = $this->service->ensureNameFor($this->user('editor'));
+        $this->objectManager->get(EntityManagerInterface::class)->getConnection()->executeStatement(
+            'DELETE FROM cr_' . self::CONTENT_REPOSITORY_ID . '_events WHERE stream = ?',
+            ['Workspace:' . $name]
+        );
+
+        $this->assertRefused($name);
+    }
+
+    /**
+     * Records from before the binding (existing rows after the migration) are unbound: refused.
+     *
+     * @test
+     */
+    public function testUnboundRecordIsRefused(): void
+    {
+        $this->authenticateAs('editor');
+        $name = $this->service->ensureNameFor($this->user('editor'));
+        $this->objectManager->get(EntityManagerInterface::class)->getConnection()->executeStatement(
+            "UPDATE upassist_neos_mcp_aiworkspace SET creationeventid = '', creationsequencenumber = 0 WHERE workspacename = ?",
+            [$name]
+        );
+
+        $this->assertRefused($name);
     }
 
     /**
@@ -670,11 +764,56 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
         return $entityManager->getRepository(AiWorkspaceRecord::class)->findOneBy(['contentRepositoryId' => self::CONTENT_REPOSITORY_ID, 'workspaceName' => $name]);
     }
 
+    /**
+     * @return array{id: string, sequencenumber: int|string}|null
+     */
+    private function latestCreationEvent(string $name): ?array
+    {
+        $row = $this->objectManager->get(EntityManagerInterface::class)->getConnection()->fetchAssociative(
+            'SELECT id, sequencenumber FROM cr_' . self::CONTENT_REPOSITORY_ID . '_events WHERE stream = ? AND type = ? ORDER BY sequencenumber DESC LIMIT 1',
+            ['Workspace:' . $name, 'WorkspaceWasCreated']
+        );
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * @return array{string, int}
+     */
+    private function recordBinding(string $name): array
+    {
+        $row = $this->recordRow($name);
+        return [(string)$row['creationeventid'], (int)$row['creationsequencenumber']];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function recordRow(string $name): array
+    {
+        $row = $this->objectManager->get(EntityManagerInterface::class)->getConnection()->fetchAssociative(
+            'SELECT * FROM upassist_neos_mcp_aiworkspace WHERE workspacename = ?',
+            [$name]
+        );
+        self::assertIsArray($row, 'record of ' . $name);
+        return $row;
+    }
+
+    /**
+     * A record as AiWorkspaceRecords writes it, bound to the workspace's latest creation event when there is one (so
+     * that only the other checks can refuse it).
+     */
     private function insertRecord(string $name, string $userId): void
     {
-        $entityManager = $this->objectManager->get(EntityManagerInterface::class);
-        $entityManager->persist(new AiWorkspaceRecord(self::CONTENT_REPOSITORY_ID, $name, $userId, new \DateTimeImmutable('2020-01-01 00:00:00')));
-        $entityManager->flush();
+        $event = $this->latestCreationEvent($name);
+        $this->objectManager->get(EntityManagerInterface::class)->getConnection()->insert('upassist_neos_mcp_aiworkspace', [
+            'persistence_object_identifier' => \Neos\Flow\Utility\Algorithms::generateUUID(),
+            'contentrepositoryid' => self::CONTENT_REPOSITORY_ID,
+            'workspacename' => $name,
+            'userid' => $userId,
+            'createdat' => '2020-01-01 00:00:00',
+            'creationeventid' => $event['id'] ?? '',
+            'creationsequencenumber' => (int)($event['sequencenumber'] ?? 0),
+        ]);
     }
 
     /**

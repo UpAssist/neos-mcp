@@ -17,7 +17,11 @@ use Neos\Neos\Domain\Model\WorkspaceRole;
 use Neos\Neos\Domain\Model\WorkspaceRoleAssignment;
 use Neos\Neos\Domain\Model\WorkspaceRoleAssignments;
 use Neos\Neos\Domain\Model\WorkspaceTitle;
+use Neos\ContentRepositoryRegistry\ContentRepositoryRegistry;
 use Neos\Neos\Domain\Service\WorkspaceService;
+use UpAssist\Neos\Mcp\Service\AiWorkspace\WorkspaceCreationEvent;
+use UpAssist\Neos\Mcp\Service\AiWorkspace\WorkspaceCreationEventFinder;
+use UpAssist\Neos\Mcp\Service\AiWorkspace\WorkspaceCreationEventFinderFactory;
 use Psr\Log\LoggerInterface;
 
 /**
@@ -64,6 +68,12 @@ class AiWorkspaceService
     protected $records;
 
     /**
+     * @Flow\Inject
+     * @var ContentRepositoryRegistry
+     */
+    protected $contentRepositoryRegistry;
+
+    /**
      * @Flow\Inject(name="Neos.Flow:SystemLogger", lazy=false)
      * @var LoggerInterface
      */
@@ -92,11 +102,13 @@ class AiWorkspaceService
      * to call repeatedly. The workspace lives in the content repository of the current site (ContentRepositoryService).
      *
      * An existing workspace of that name is used only when both hold:
-     * - provenance: a record (AiWorkspaceRecords) says this package created it for this user. The record is written
-     *   right after creating the workspace and removed together with it (AiWorkspaceRecordCatchUpHook, on every
-     *   removal path), and a stale one is dropped before creating, so it only ever vouches for the workspace created
-     *   in that request. A workspace an editor set up by hand with the same name, title and roles (possible on Neos
-     *   9.2, also right after the AI workspace was deleted) is never adopted;
+     * - provenance with instance binding: a record (AiWorkspaceRecords) says this package created it for this user,
+     *   and names the WorkspaceWasCreated event (id and sequence number) this request produced. On adoption the
+     *   latest WorkspaceWasCreated event of the workspace must be exactly that one. So a workspace an editor set up by
+     *   hand with the same name, title and roles (possible on Neos 9.2, also right after the AI workspace was
+     *   deleted, also when a stale record survived because the catch-up hook failed, ran on another preset or events
+     *   were pruned) is never adopted. Unreadable records or events fail closed (409). The record is also removed
+     *   together with the workspace (AiWorkspaceRecordCatchUpHook) and a stale one is dropped before creating: cleanup;
      * - shape: base live, shared, no owner, and exactly one role assignment: MANAGER for this user.
      * Otherwise it is never adopted or changed: 409, and a warning in the system log (possible squatting). That
      * includes roles added later, by the owner (who is MANAGER) or by an administrator: remove them, or delete the
@@ -149,7 +161,12 @@ class AiWorkspaceService
             }
             if ($created) {
                 try {
-                    $this->records->add($contentRepositoryId, $name, $user->getId()->value, new \DateTimeImmutable());
+                    // Instance binding: the WorkspaceWasCreated event this request just produced.
+                    $creation = $this->latestCreation($contentRepositoryId, $name);
+                    if ($creation === null) {
+                        throw new \RuntimeException('No WorkspaceWasCreated event found right after creating the workspace', 1795000601);
+                    }
+                    $this->records->add($contentRepositoryId, $name, $user->getId()->value, new \DateTimeImmutable(), $creation->eventId, $creation->sequenceNumber);
                 } catch (\Throwable $exception) {
                     $this->logger->warning(sprintf('AI workspace "%s" for user "%s" was created but its record could not be stored; ask an administrator to delete "%s".', $name->value, $user->getId()->value, $name->value), ['workspace' => $name->value, 'userId' => $user->getId()->value, 'exception' => $exception::class]);
                     throw new BridgeException(409, "Workspace '{$name->value}' was created, but its record could not be stored. Ask an administrator to delete the workspace '{$name->value}'.", [], 'Conflict');
@@ -181,6 +198,13 @@ class AiWorkspaceService
         return new BridgeException(503, 'The AI workspace cannot be set up right now. Ask an administrator to run the database migrations.', [], 'Service Unavailable');
     }
 
+    private function latestCreation(ContentRepositoryId $contentRepositoryId, WorkspaceName $name): ?WorkspaceCreationEvent
+    {
+        /** @var WorkspaceCreationEventFinder $finder */
+        $finder = $this->contentRepositoryRegistry->buildService($contentRepositoryId, new WorkspaceCreationEventFinderFactory());
+        return $finder->latestCreation($name);
+    }
+
     private function notOurs(WorkspaceName $name): BridgeException
     {
         return new BridgeException(409, "Workspace '{$name->value}' exists but is not the AI workspace of this user. Ask an administrator to remove or rename the workspace '{$name->value}'.", [], 'Conflict');
@@ -192,15 +216,27 @@ class AiWorkspaceService
     private function refusalReason(ContentRepositoryId $contentRepositoryId, WorkspaceName $name, User $user): ?string
     {
         try {
-            $recordedUserId = $this->records->findUserId($contentRepositoryId, $name);
+            $record = $this->records->find($contentRepositoryId, $name);
         } catch (\Doctrine\DBAL\Exception $exception) {
-            throw $this->recordsUnavailable($name, $user, $exception);
+            // fail closed (for instance the binding columns are missing: migration not run)
+            return 'its record cannot be read (' . $exception::class . ')';
         }
-        if ($recordedUserId === null) {
+        if ($record === null) {
             return 'it was not created by Editor access';
         }
-        if ($recordedUserId !== $user->getId()->value) {
+        if ($record['userId'] !== $user->getId()->value) {
             return 'it was created by Editor access for another user';
+        }
+        // Instance binding, the primary check: the record must name the creation event of the workspace that exists
+        // now. A workspace created again later (also when the catch-up hook did not remove the record), a pruned event
+        // stream or a record from before the binding never matches.
+        try {
+            $creation = $this->latestCreation($contentRepositoryId, $name);
+        } catch (\Throwable $exception) {
+            return 'its creation event cannot be read (' . $exception::class . ')';
+        }
+        if ($creation === null || !$creation->matches($record['creationEventId'], $record['creationSequenceNumber'])) {
+            return 'it is not the workspace instance Editor access created (re-created, pruned or unbound record)';
         }
 
         $workspace = $this->contentRepositoryService->getContentRepository()->findWorkspaceByName($name);
