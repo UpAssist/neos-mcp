@@ -22,7 +22,9 @@ use UpAssist\Neos\Mcp\Service\ContentRepositoryService;
  * message of the REST bridge.
  *
  * Reads go through the content repository with the security context of the current request, so the read privileges
- * of Neos apply.
+ * of Neos apply. On the contract methods (Editor access) a workspace the user may not read is Flow's
+ * AccessDeniedException (EditorAccessGuard); the REST bridge ("…InSite") lets the content repository's AccessDenied
+ * through as before.
  *
  * @Flow\Scope("singleton")
  */
@@ -39,6 +41,12 @@ class ContentReadService
      * @var NodeLocator
      */
     protected $nodeLocator;
+
+    /**
+     * @Flow\Inject
+     * @var EditorAccessGuard
+     */
+    protected $guard;
 
     /**
      * @Flow\InjectConfiguration(path="mcpWorkspaceName", package="UpAssist.Neos.Mcp")
@@ -67,8 +75,10 @@ class ContentReadService
      */
     public function getSiteContext(?string $site, array $dimensions = [], ?string $workspaceName = null, ?string $workflowInstructions = null): array
     {
-        $this->nodeLocator->requireEditorAccessSite($site);
-        return $this->getSiteContextInSite($site, $dimensions, $workspaceName, $workflowInstructions);
+        return $this->guard->run(function () use ($site, $dimensions, $workspaceName, $workflowInstructions): array {
+            $this->nodeLocator->requireEditorAccessSite($site);
+            return $this->getSiteContextInSite($site, $dimensions, $workspaceName, $workflowInstructions);
+        });
     }
 
     /**
@@ -131,8 +141,10 @@ class ContentReadService
      */
     public function listPages(string $workspaceName, ?string $site, array $dimensions): array
     {
-        $this->nodeLocator->requireEditorAccessSite($site);
-        return $this->listPagesInSite($site, $workspaceName, $dimensions);
+        return $this->guard->run(function () use ($workspaceName, $site, $dimensions): array {
+            $this->nodeLocator->requireEditorAccessSite($site);
+            return $this->listPagesInSite($site, $workspaceName, $dimensions);
+        });
     }
 
     /**
@@ -168,9 +180,11 @@ class ContentReadService
      */
     public function getPageContent(string $workspaceName, string $nodePath, array $dimensions): array
     {
-        $located = $this->nodeLocator->locate($workspaceName, $nodePath, $dimensions);
-        $this->nodeLocator->requireEditorAccessSite($located['site']);
-        return $this->pageContent($located['site'], $workspaceName, $located['nodeAggregateId'], $dimensions, trim($nodePath));
+        return $this->guard->run(function () use ($workspaceName, $nodePath, $dimensions): array {
+            $located = $this->nodeLocator->locate($workspaceName, $nodePath, $dimensions);
+            $this->nodeLocator->requireEditorAccessSite($located['site']);
+            return $this->pageContent($located['site'], $workspaceName, $located['nodeAggregateId'], $dimensions, trim($nodePath));
+        });
     }
 
     /**
@@ -193,9 +207,11 @@ class ContentReadService
      */
     public function getDocumentProperties(string $workspaceName, string $nodePath, array $dimensions): array
     {
-        $located = $this->nodeLocator->locate($workspaceName, $nodePath, $dimensions);
-        $this->nodeLocator->requireEditorAccessSite($located['site']);
-        return $this->documentProperties($located['site'], $workspaceName, $located['nodeAggregateId'], $dimensions, trim($nodePath));
+        return $this->guard->run(function () use ($workspaceName, $nodePath, $dimensions): array {
+            $located = $this->nodeLocator->locate($workspaceName, $nodePath, $dimensions);
+            $this->nodeLocator->requireEditorAccessSite($located['site']);
+            return $this->documentProperties($located['site'], $workspaceName, $located['nodeAggregateId'], $dimensions, trim($nodePath));
+        });
     }
 
     /**
@@ -243,8 +259,10 @@ class ContentReadService
      */
     public function listPendingChanges(string $workspaceName, ?string $site, array $dimensions = []): array
     {
-        $this->nodeLocator->requireEditorAccessSite($site);
-        return $this->listPendingChangesInSite($site, $workspaceName, $dimensions);
+        return $this->guard->run(function () use ($workspaceName, $site, $dimensions): array {
+            $this->nodeLocator->requireEditorAccessSite($site);
+            return $this->listPendingChangesInSite($site, $workspaceName, $dimensions);
+        });
     }
 
     /**

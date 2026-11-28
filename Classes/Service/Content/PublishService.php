@@ -34,6 +34,12 @@ class PublishService
     protected $nodeLocator;
 
     /**
+     * @Flow\Inject
+     * @var EditorAccessGuard
+     */
+    protected $guard;
+
+    /**
      * Publishes the pending changes of $workspaceName to its base workspace. With a $site (site node name) only the
      * changes of that site are published; the changes of other sites stay in the workspace. Without it the changes of
      * all sites are published (the content repository of the default site). $dimensions (completed with the defaults
@@ -41,7 +47,9 @@ class PublishService
      * also has pending changes in other dimensions is skipped and reported in "skippedNodes".
      *
      * Editor access (this contract method): a workspace without anything to publish is 0 published nodes, as on
-     * Neos 8. Other failures of the content repository are let through.
+     * Neos 8. A publish Neos refuses (no write permission on the workspace or its base, e.g. a RestrictedEditor and
+     * live) is Flow's AccessDeniedException (EditorAccessGuard). Other failures of the content repository are let
+     * through.
      *
      * @param array<string, string> $dimensions
      * @return array{success: bool, publishedNodes: int, workspace: string, site: ?string, targetWorkspace: string, dimensions?: array<string, string>, skippedNodes?: array<int, array<string, mixed>>}
@@ -51,7 +59,7 @@ class PublishService
     {
         $this->nodeLocator->requireEditorAccessSite($site);
         try {
-            return $this->publishInSite($site, $workspaceName, $dimensions);
+            return $this->guard->run(fn (): array => $this->publishInSite($site, $workspaceName, $dimensions));
         } catch (WorkspaceCommandSkipped $exception) {
             // Neos 9 refuses to publish a workspace without changes (only reached without site and dimensions: with
             // either of them nothing to publish is 0 already)

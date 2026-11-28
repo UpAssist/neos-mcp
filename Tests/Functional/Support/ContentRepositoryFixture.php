@@ -19,6 +19,7 @@ use Neos\ContentRepository\Core\Feature\NodeCreation\Dto\NodeAggregateIdsByNodeP
 use Neos\ContentRepository\Core\SharedModel\Node\NodeName;
 use Neos\ContentRepository\Core\SharedModel\Workspace\WorkspaceName;
 use Neos\ContentRepositoryRegistry\ContentRepositoryRegistry;
+use Neos\Flow\Configuration\ConfigurationManager;
 use Neos\Flow\Security\Context as SecurityContext;
 use Neos\Neos\Domain\Model\Domain;
 use Neos\Neos\Domain\Model\Site;
@@ -126,6 +127,9 @@ trait ContentRepositoryFixture
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci",
     ];
 
+    /** NodeTypes configuration before addNodeTypeForThisTest(), restored by resetContentRuntimeState(). */
+    private ?array $nodeTypesBeforeThisTest = null;
+
     /** Seconds the last setUpContentRepository() + createContentFixture() took. */
     protected float $contentSetupSeconds = 0.0;
 
@@ -184,10 +188,43 @@ trait ContentRepositoryFixture
      */
     protected function resetContentRuntimeState(): void
     {
+        if ($this->nodeTypesBeforeThisTest !== null) {
+            $this->setNodeTypesConfiguration($this->nodeTypesBeforeThisTest);
+            $this->nodeTypesBeforeThisTest = null;
+        }
         $service = $this->objectManager->get(ContentRepositoryService::class);
         foreach (['defaultSite', 'selectedSite', 'requestedDimensionSpacePoint'] as $property) {
             ObjectAccess::setProperty($service, $property, null, true);
         }
+        $this->objectManager->get(ContentRepositoryRegistry::class)->resetFactoryInstance($this->contentRepositoryId());
+    }
+
+    /**
+     * A node type only this test knows (e.g. one with UpAssist.Neos.Mcp:Mixin.ReviewStatus). Not in the Testing
+     * NodeTypes.yaml, so that node type listings (REST snapshots) stay as they are; the NodeTypes configuration is
+     * restored by resetContentRuntimeState() (tearDown).
+     *
+     * @param array<string, mixed> $configuration
+     */
+    protected function addNodeTypeForThisTest(string $nodeTypeName, array $configuration): void
+    {
+        $configurationManager = $this->objectManager->get(ConfigurationManager::class);
+        $nodeTypes = $configurationManager->getConfiguration('NodeTypes');
+        $this->nodeTypesBeforeThisTest ??= $nodeTypes;
+        $nodeTypes[$nodeTypeName] = $configuration;
+        $this->setNodeTypesConfiguration($nodeTypes);
+    }
+
+    /**
+     * @param array<string, mixed> $nodeTypes
+     */
+    private function setNodeTypesConfiguration(array $nodeTypes): void
+    {
+        $configurationManager = $this->objectManager->get(ConfigurationManager::class);
+        $configurations = ObjectAccess::getProperty($configurationManager, 'configurations', true);
+        $configurations['NodeTypes'] = $nodeTypes;
+        ObjectAccess::setProperty($configurationManager, 'configurations', $configurations, true);
+        // the node type manager of the content repository is built from it again
         $this->objectManager->get(ContentRepositoryRegistry::class)->resetFactoryInstance($this->contentRepositoryId());
     }
 

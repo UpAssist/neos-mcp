@@ -29,6 +29,7 @@ UpAssist\Neos\Mcp\EditorAccess\OAuth\ClientMetadataResolver:
             value: 'UpAssist_Neos_Mcp_ClientMetadata'
 
 
-# Neos 9: what a failed Editor-access tool call discards (temporary no-op until the write services land).
+# Neos 9: what a failed Editor-access tool call discards: Flow's unit of work (content commands are validated before
+# they are sent and need no rollback, see Neos9WriteRollback).
 UpAssist\Neos\Mcp\EditorAccess\Mcp\WriteRollback:
   className: UpAssist\Neos\Mcp\Service\Content\Neos9WriteRollback

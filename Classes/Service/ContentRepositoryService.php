@@ -599,6 +599,51 @@ class ContentRepositoryService
     }
 
     /**
+     * Editor access: creates a node with already resolved and checked property values and references (see
+     * Content\WriteValidator) in ONE command, in the selected dimensions. Neos 9 commits every command at once, so
+     * the references are part of the creation instead of a SetNodeReferences command afterwards (createNode()).
+     *
+     * @param array<string, mixed> $values property name => value to write
+     * @param array<string, list<string>> $references reference name => node aggregate ids of the targets
+     */
+    public function createNodeWithResolvedValues(
+        string $workspace,
+        string $parentNodeAggregateId,
+        string $nodeType,
+        array $values,
+        array $references,
+        ?string $nodeName = null,
+        ?string $succeedingSiblingId = null,
+    ): NodeAggregateId {
+        $newNodeId = NodeAggregateId::create();
+        $referencesToWrite = [];
+        foreach ($references as $referenceName => $targetIds) {
+            $referencesToWrite[] = NodeReferencesForName::fromTargets(
+                ReferenceName::fromString($referenceName),
+                NodeAggregateIds::fromArray(array_map(static fn (string $id) => NodeAggregateId::fromString($id), $targetIds))
+            );
+        }
+
+        $command = CreateNodeAggregateWithNode::create(
+            WorkspaceName::fromString($workspace),
+            $newNodeId,
+            NodeTypeName::fromString($nodeType),
+            OriginDimensionSpacePoint::fromDimensionSpacePoint($this->getDefaultDimensionSpacePoint()),
+            NodeAggregateId::fromString($parentNodeAggregateId),
+            $succeedingSiblingId !== null ? NodeAggregateId::fromString($succeedingSiblingId) : null,
+            $values !== [] ? PropertyValuesToWrite::fromArray($values) : null,
+            $referencesToWrite !== [] ? NodeReferencesToWrite::create(...$referencesToWrite) : null,
+        );
+        if ($nodeName !== null) {
+            $command = $command->withNodeName(NodeName::fromString($nodeName));
+        }
+
+        $this->getContentRepository()->handle($command);
+
+        return $newNodeId;
+    }
+
+    /**
      * Resolve raw create-time properties against the target NodeType, and split
      * off reference/references properties — those aren't part of
      * PropertyValuesToWrite and must be set via a separate SetNodeReferences

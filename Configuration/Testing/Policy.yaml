@@ -1,7 +1,22 @@
-# Testing only: a page nobody may edit (ToolBehaviourTest::testMissingEditPrivilegeReturnsToolError). The target is
-# granted to no role, so Neos' node privileges refuse every change to nodes with the subtree tag "locked" of the test
-# content repository (McpTestCase::createSites() tags the page /test-site/locked).
+# Testing only.
+#
+# - A page nobody may edit (ToolBehaviourTest::testMissingEditPrivilegeReturnsToolError, Neos9PrivilegeTest): the
+#   target is granted to no role, so Neos' node privileges refuse every change to nodes with the subtree tag "locked" of
+#   the test content repository (McpTestCase::createSites() tags the page /test-site/locked).
+# - Nodes only editors may read (ContentReadServicePrivilegeTest): nodes with the subtree tag "secret" of the test
+#   content repository are invisible to every role that is not (or does not inherit) Neos.Neos:Editor, such as a
+#   Neos.Neos:RestrictedEditor. No node of the fixture has that tag; the tests that need it tag one.
 privilegeTargets:
   'Neos\Neos\Security\Authorization\Privilege\EditNodePrivilege':
     'UpAssist.Neos.Mcp:Testing.LockedPage':
       matcher: 'mcp_test:locked'
+  'Neos\Neos\Security\Authorization\Privilege\ReadNodePrivilege':
+    'UpAssist.Neos.Mcp:Testing.SecretPage':
+      matcher: 'mcp_test:secret'
+
+roles:
+  'Neos.Neos:Editor':
+    privileges:
+      -
+        privilegeTarget: 'UpAssist.Neos.Mcp:Testing.SecretPage'
+        permission: GRANT

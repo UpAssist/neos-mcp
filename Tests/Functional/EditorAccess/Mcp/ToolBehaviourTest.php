@@ -248,7 +248,6 @@ class ToolBehaviourTest extends McpTestCase
         $error = self::errorText($result);
         self::assertSame('About', $this->titleIn('live', self::ABOUT_ID), 'nothing was published');
         self::assertSame(1, $this->pendingIn($this->workspaceName('restricted')), 'the change is still pending');
-        self::incompleteUntilTask8IfNot(str_contains($error, 'Neos refused this'), 'the content repository\'s AccessDenied is not yet answered with the friendly privilege message: ' . $error);
         self::assertStringContainsString('Neos refused this', $error);
     }
 
@@ -318,7 +317,6 @@ class ToolBehaviourTest extends McpTestCase
         // and the session keeps working
         self::assertSame('About', $this->callToolForData($jwt, $session, 'neos_get_document_properties', ['node_id' => '/sites/test-site/about'])['title']);
 
-        self::incompleteUntilTask8IfNot(str_contains($error, 'not allowed'), 'the content repository\'s AccessDenied is not yet answered with the friendly privilege message: ' . $error);
         self::assertStringContainsString('not allowed', $error);
     }
 
@@ -484,6 +482,11 @@ class ToolBehaviourTest extends McpTestCase
      * A tool that changed something in memory and then failed: Flow persists the unit of work after every POST, so
      * the change would be saved halfway. The tool discards it.
      *
+     * Neos 9: content changes are commands, which the content repository commits at once, so an operation validates
+     * everything before its first command (ContentWriteServiceAtomicityTest) and what is left to discard is Flow's
+     * unit of work (Neos9WriteRollback). The Neos 9 double changes an asset (Flow persistence) and then calls a write
+     * that used to create the page before its reference was refused (Review Focus 3).
+     *
      * @test
      */
     public function failedToolLeavesNoHalfWrittenChanges(): void
@@ -492,16 +495,16 @@ class ToolBehaviourTest extends McpTestCase
         $gateway = new ClientGateway($this->createMock(SessionInterface::class));
 
         HalfWritingTestTool::$changed = false;
+        HalfWritingTestTool::$assetIdentifier = $this->fixtureImageId;
         // outside of an HTTP request the security context cannot check privileges; not what this test is about
         $result = $this->withoutChecks(fn () => (new HalfWritingTestTool($context))->execute([], $gateway));
 
-        self::assertTrue(HalfWritingTestTool::$changed, 'the tool changed the node before it failed');
+        self::assertTrue(HalfWritingTestTool::$changed, 'the tool changed the asset before it failed');
         self::assertTrue($result->isError);
         $this->persistenceManager->persistAll(); // what Flow does after the request
-        $title = $this->titleIn($this->workspaceName('editor'), self::ABOUT_ID);
-        self::incompleteUntilTask8IfNot($title === 'About', 'Neos9WriteRollback does not discard a command that already went through yet (title is now "' . $title . '")');
-        self::assertSame('About', $title);
-        self::assertSame(0, $this->pendingIn($this->workspaceName('editor')));
+        $this->persistenceManager->clearState();
+        self::assertSame('Fixture image', $this->objectManager->get(AssetRepository::class)->findByIdentifier($this->fixtureImageId)?->getTitle());
+        self::assertSame(0, $this->pendingIn($this->workspaceName('editor')), 'the page was not created');
     }
 
     /**
@@ -546,18 +549,6 @@ class ToolBehaviourTest extends McpTestCase
     }
 
     // ---- helpers ------------------------------------------------------------------------------------------------
-
-    /**
-     * Neos 9: what Task 8 of the Editor-access plan adds (the content repository's AccessDenied mapped to the friendly
-     * privilege message, discarding a failed call's commands) is not there yet. The test checks everything else
-     * first and is incomplete until then; once it works, the assertion after this call runs again.
-     */
-    private static function incompleteUntilTask8IfNot(bool $condition, string $what): void
-    {
-        if (!$condition) {
-            self::markTestIncomplete('Expected to fail until Task 8 (Neos 9): ' . $what);
-        }
-    }
 
     /**
      * @param list<string> $scopes
