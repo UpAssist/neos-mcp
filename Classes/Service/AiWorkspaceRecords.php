@@ -22,6 +22,8 @@ class AiWorkspaceRecords
 {
     private const TABLE = 'upassist_neos_mcp_aiworkspace';
 
+    private const COLUMNS = ['persistence_object_identifier', 'contentrepositoryid', 'workspacename', 'userid', 'createdat', 'creationeventid', 'creationsequencenumber'];
+
     /**
      * @Flow\Inject
      * @var EntityManagerInterface
@@ -107,6 +109,28 @@ class AiWorkspaceRecords
             }
             $this->logger->warning(sprintf('Could not remove the AI workspace record of removed workspace "%s" (content repository "%s"): %s', $workspaceName->value, $contentRepositoryId->value, $exception->getMessage()), ['workspace' => $workspaceName->value, 'exception' => $exception::class]);
         }
+    }
+
+    /**
+     * For `mcp:checkEditorAccess`: what is wrong with the records table (missing, columns missing, database not
+     * reachable), null when it is usable. Never throws.
+     */
+    public function tableProblem(): ?string
+    {
+        try {
+            $schemaManager = $this->connection()->createSchemaManager();
+            if (!$schemaManager->tablesExist([self::TABLE])) {
+                return sprintf('table %s is missing', self::TABLE);
+            }
+            $columns = array_map('strtolower', array_keys($schemaManager->listTableColumns(self::TABLE)));
+            $missing = array_values(array_diff(self::COLUMNS, $columns));
+            if ($missing !== []) {
+                return sprintf('table %s lacks the columns %s', self::TABLE, implode(', ', $missing));
+            }
+        } catch (\Throwable $exception) {
+            return sprintf('table %s cannot be read (%s)', self::TABLE, $exception::class);
+        }
+        return null;
     }
 
     private function connection(): \Doctrine\DBAL\Connection

@@ -10,6 +10,7 @@ use UpAssist\Neos\Mcp\EditorAccess\Diagnostics\EditorAccessChecker;
 use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\BoundedStreamHttpClient;
 use UpAssist\Neos\Mcp\EditorAccess\OAuth\KeyPairGenerator;
+use UpAssist\Neos\Mcp\Service\AiWorkspaceRecords;
 use UpAssist\Neos\Mcp\Service\ContentRepositoryService;
 
 /**
@@ -23,6 +24,12 @@ class McpCommandController extends CommandController
      * @var ContentRepositoryService
      */
     protected $crService;
+
+    /**
+     * @Flow\Inject
+     * @var AiWorkspaceRecords
+     */
+    protected $aiWorkspaceRecords;
 
     /**
      * @Flow\InjectConfiguration(path="mcpWorkspaceName", package="UpAssist.Neos.Mcp")
@@ -363,7 +370,8 @@ class McpCommandController extends CommandController
      * Check a server for Editor access before connecting Claude
      *
      * Checks the configuration, the metadata URLs, the MCP endpoint (401 challenge, with Host = the resource URL's host),
-     * whether the Authorization header reaches PHP (sent as "Bearer test", never a real token) and port 443.
+     * whether the Authorization header reaches PHP (sent as "Bearer test", never a real token), port 443 and the table
+     * of the AI workspace records (upassist_neos_mcp_aiworkspace).
      * Prints one OK/FAIL line per check. Exit code 0 when everything is OK, 1 otherwise.
      *
      * @param string|null $url Base URL to test (pass it as --url), default is the resourceUrl setting
@@ -379,6 +387,13 @@ class McpCommandController extends CommandController
         foreach ($report['lines'] as $line) {
             $this->outputLine('%s', [$line]);
         }
+        // Neos 9 only: the provenance records of the AI workspaces (without them no AI workspace is created: 503)
+        $problem = $this->aiWorkspaceRecords->tableProblem();
+        if ($problem !== null) {
+            $this->outputLine('FAIL AI workspace records: %s; run ./flow doctrine:migrate', [$problem]);
+            $this->quit(1);
+        }
+        $this->outputLine('OK AI workspace records: table upassist_neos_mcp_aiworkspace is present');
         if (!$report['ok']) {
             $this->quit(1);
         }

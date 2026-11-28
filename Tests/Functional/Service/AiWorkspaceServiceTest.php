@@ -541,6 +541,73 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
     }
 
     /**
+     * Partial migration (the binding columns are missing): the existing AI workspace's record cannot be read. That is
+     * the "run the database migrations" 503, not a 409 that blames the workspace. `mcp:checkEditorAccess` names it.
+     *
+     * @test
+     */
+    public function testUnreadableRecordOfAnExistingWorkspaceGivesTheMigrations503(): void
+    {
+        $this->authenticateAs('editor');
+        $name = $this->service->ensureNameFor($this->user('editor'));
+        $records = $this->objectManager->get(AiWorkspaceRecords::class);
+        self::assertNull($records->tableProblem());
+        $this->objectManager->get(EntityManagerInterface::class)->getConnection()->executeStatement('ALTER TABLE upassist_neos_mcp_aiworkspace DROP COLUMN creationsequencenumber');
+        self::assertSame('table upassist_neos_mcp_aiworkspace lacks the columns creationsequencenumber', $records->tableProblem());
+
+        $this->logger->records = [];
+        try {
+            $this->service->ensureNameFor($this->user('editor'));
+            self::fail('Expected a BridgeException');
+        } catch (BridgeException $exception) {
+            self::assertSame(503, $exception->getStatusCode());
+            self::assertSame('The AI workspace cannot be set up right now. Ask an administrator to run the database migrations.', $exception->getMessage());
+        }
+        self::assertSame('warning', $this->logger->records[0][0] ?? null);
+        self::assertSame($name, $this->logger->records[0][2]['workspace'] ?? null);
+
+        $this->objectManager->get(EntityManagerInterface::class)->getConnection()->executeStatement('DROP TABLE upassist_neos_mcp_aiworkspace');
+        self::assertSame('table upassist_neos_mcp_aiworkspace is missing', $records->tableProblem());
+    }
+
+    /**
+     * Created, but storing the record fails with a database error (table not usable): the migrations 503, which also
+     * names the workspace to delete afterwards (it has no record, so it would never be adopted).
+     *
+     * @test
+     */
+    public function testRecordThatCannotBeStoredForADatabaseErrorGivesTheMigrations503(): void
+    {
+        $user = $this->user('editor');
+        $name = $this->service->workspaceNameFor($user);
+        $original = ObjectAccess::getProperty($this->service, 'records', true);
+        $failing = new class extends AiWorkspaceRecords {
+            public function add(\Neos\ContentRepository\Core\SharedModel\ContentRepository\ContentRepositoryId $contentRepositoryId, WorkspaceName $workspaceName, string $userId, \DateTimeImmutable $createdAt, string $creationEventId, int $creationSequenceNumber): void
+            {
+                throw new \Doctrine\DBAL\Exception('Unknown column creationeventid');
+            }
+        };
+        ObjectAccess::setProperty($failing, 'entityManager', $this->objectManager->get(EntityManagerInterface::class), true);
+        ObjectAccess::setProperty($this->service, 'records', $failing, true);
+        try {
+            $this->authenticateAs('editor');
+            $this->logger->records = [];
+            try {
+                $this->service->ensureNameFor($user);
+                self::fail('Expected a BridgeException');
+            } catch (BridgeException $exception) {
+                self::assertSame(503, $exception->getStatusCode());
+                self::assertSame("The AI workspace cannot be set up right now. Ask an administrator to run the database migrations and then delete the workspace '{$name}'.", $exception->getMessage());
+            }
+        } finally {
+            ObjectAccess::setProperty($this->service, 'records', $original, true);
+        }
+        self::assertSame('warning', $this->logger->records[0][0] ?? null);
+        self::assertStringContainsString('run the database migrations and then delete the workspace', $this->logger->records[0][1]);
+        self::assertStringNotContainsString('Unknown column', $this->logger->records[0][1]);
+    }
+
+    /**
      * A stale record of another user, workspace gone: the workspace is created and the record now names this user.
      *
      * @test

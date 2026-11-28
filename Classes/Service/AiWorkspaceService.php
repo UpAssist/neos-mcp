@@ -110,14 +110,16 @@ class AiWorkspaceService
      *   latest WorkspaceWasCreated event of the workspace must be exactly that one. So a workspace an editor set up by
      *   hand with the same name, title and roles (possible on Neos 9.2, also right after the AI workspace was
      *   deleted, also when a stale record survived because the catch-up hook failed, ran on another preset or events
-     *   were pruned) is never adopted. Unreadable records or events fail closed (409). The record is also removed
-     *   together with the workspace (AiWorkspaceRecordCatchUpHook) and a stale one is dropped before creating: cleanup;
+     *   were pruned) is never adopted. Unreadable events fail closed (409), an unusable records table (database
+     *   error) with a 503. The record is also removed together with the workspace (AiWorkspaceRecordCatchUpHook) and
+     *   a stale one is dropped before creating: cleanup;
      * - shape: base live, shared, no owner, and exactly one role assignment: MANAGER for this user.
      * Otherwise it is never adopted or changed: 409, and a warning in the system log (possible squatting). That
      * includes roles added later, by the owner (who is MANAGER) or by an administrator: remove them, or delete the
      * workspace (it is then created again on the next call).
      *
-     * @throws BridgeException 409 when the name is taken by a workspace that is not this user's AI workspace
+     * @throws BridgeException 409 when the name is taken by a workspace that is not this user's AI workspace, 503 when
+     *         the records table cannot be read or written (run the database migrations)
      */
     public function ensureNameFor(User $user): string
     {
@@ -170,6 +172,9 @@ class AiWorkspaceService
                         throw new \RuntimeException('No WorkspaceWasCreated event found right after creating the workspace', 1795000601);
                     }
                     $this->records->add($contentRepositoryId, $name, $user->getId()->value, new \DateTimeImmutable(), $creation->eventId, $creation->sequenceNumber);
+                } catch (\Doctrine\DBAL\Exception $exception) {
+                    // the records table is not usable (for instance a migration has not run): say that, not a 409
+                    throw $this->recordsUnavailable($name, $user, $exception, true);
                 } catch (\Throwable $exception) {
                     $this->logger->warning(sprintf('AI workspace "%s" for user "%s" was created but its record could not be stored; ask an administrator to delete "%s".', $name->value, $user->getId()->value, $name->value), ['workspace' => $name->value, 'userId' => $user->getId()->value, 'exception' => $exception::class]);
                     throw new BridgeException(409, "Workspace '{$name->value}' was created, but its record could not be stored. Ask an administrator to delete the workspace '{$name->value}'.", [], 'Conflict');
@@ -192,13 +197,16 @@ class AiWorkspaceService
     }
 
     /**
-     * The records table cannot be read or written (for instance the migration has not run): nothing is created or
-     * adopted.
+     * The records table cannot be read or written (for instance the migration has not run): nothing is adopted. When
+     * the workspace was just created ($created), it has no record and is never adopted later either: the
+     * administrator deletes it after migrating (the log and the message say so).
      */
-    private function recordsUnavailable(WorkspaceName $name, User $user, \Throwable $exception): BridgeException
+    private function recordsUnavailable(WorkspaceName $name, User $user, \Throwable $exception, bool $created = false): BridgeException
     {
-        $this->logger->warning(sprintf('AI workspace "%s" for user "%s": the AI workspace records (table upassist_neos_mcp_aiworkspace) are not available; run the database migrations.', $name->value, $user->getId()->value), ['workspace' => $name->value, 'userId' => $user->getId()->value, 'exception' => $exception::class]);
-        return new BridgeException(503, 'The AI workspace cannot be set up right now. Ask an administrator to run the database migrations.', [], 'Service Unavailable');
+        $this->logger->warning(sprintf('AI workspace "%s" for user "%s": the AI workspace records (table upassist_neos_mcp_aiworkspace) are not available; run the database migrations%s.', $name->value, $user->getId()->value, $created ? sprintf(' and then delete the workspace "%s"', $name->value) : ''), ['workspace' => $name->value, 'userId' => $user->getId()->value, 'exception' => $exception::class]);
+        return new BridgeException(503, $created
+            ? "The AI workspace cannot be set up right now. Ask an administrator to run the database migrations and then delete the workspace '{$name->value}'."
+            : 'The AI workspace cannot be set up right now. Ask an administrator to run the database migrations.', [], 'Service Unavailable');
     }
 
     private function latestCreation(ContentRepositoryId $contentRepositoryId, WorkspaceName $name): ?WorkspaceCreationEvent
@@ -221,8 +229,8 @@ class AiWorkspaceService
         try {
             $record = $this->records->find($contentRepositoryId, $name);
         } catch (\Doctrine\DBAL\Exception $exception) {
-            // fail closed (for instance the binding columns are missing: migration not run)
-            return 'its record cannot be read (' . $exception::class . ')';
+            // fail closed (for instance the binding columns are missing: migration not run), with the 503 that says so
+            throw $this->recordsUnavailable($name, $user, $exception);
         }
         if ($record === null) {
             return 'it was not created by Editor access';
