@@ -14,8 +14,6 @@
         "title": "Blog",
         "hidden": false,
         "properties": {
-            "enableAfterDateTime": null,
-            "disableAfterDateTime": null,
             "title": "Blog",
             "uriPathSegment": "blog",
             "hiddenInMenu": null,

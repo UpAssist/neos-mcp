@@ -8,14 +8,6 @@
                 "isContent": true,
                 "isDocument": false,
                 "properties": {
-                    "enableAfterDateTime": {
-                        "type": "DateTime",
-                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.enableAfterDateTime"
-                    },
-                    "disableAfterDateTime": {
-                        "type": "DateTime",
-                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.disableAfterDateTime"
-                    },
                     "title": {
                         "type": "string",
                         "label": "title"

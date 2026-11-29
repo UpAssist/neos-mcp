@@ -36,8 +36,6 @@
                         "hidden": false,
                         "depth": 0,
                         "properties": {
-                            "enableAfterDateTime": null,
-                            "disableAfterDateTime": null,
                             "title": "Zulu Site",
                             "uriPathSegment": "second-site",
                             "hiddenInMenu": null
@@ -58,8 +56,6 @@
                         "hidden": false,
                         "depth": 1,
                         "properties": {
-                            "enableAfterDateTime": null,
-                            "disableAfterDateTime": null,
                             "title": "Blog",
                             "uriPathSegment": "blog",
                             "hiddenInMenu": null,
@@ -85,8 +81,6 @@
                         "hidden": false,
                         "depth": 1,
                         "properties": {
-                            "enableAfterDateTime": null,
-                            "disableAfterDateTime": null,
                             "title": "Archive",
                             "uriPathSegment": "archive",
                             "hiddenInMenu": null,
@@ -112,8 +106,6 @@
                         "hidden": false,
                         "depth": 1,
                         "properties": {
-                            "enableAfterDateTime": null,
-                            "disableAfterDateTime": null,
                             "title": "News",
                             "uriPathSegment": "news",
                             "hiddenInMenu": null,

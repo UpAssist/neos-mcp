@@ -25,8 +25,6 @@
                 "title": "{\"a\":\"b\"}",
                 "hidden": false,
                 "properties": {
-                    "enableAfterDateTime": null,
-                    "disableAfterDateTime": null,
                     "title": "{\"a\":\"b\"}",
                     "uriPathSegment": "about",
                     "hiddenInMenu": null,

@@ -25,8 +25,6 @@
                     "fallback": false,
                     "title": "About",
                     "properties": {
-                        "enableAfterDateTime": null,
-                        "disableAfterDateTime": null,
                         "title": "About",
                         "uriPathSegment": "about",
                         "hiddenInMenu": null,
@@ -78,8 +76,6 @@
                         },
                         "fallback": false,
                         "properties": {
-                            "enableAfterDateTime": null,
-                            "disableAfterDateTime": null,
                             "title": "Intro",
                             "image": {
                                 "__type": "asset",

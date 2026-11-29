@@ -49,8 +49,6 @@
                 "title": "Changed blog",
                 "hidden": false,
                 "properties": {
-                    "enableAfterDateTime": null,
-                    "disableAfterDateTime": null,
                     "title": "Changed blog",
                     "uriPathSegment": "blog",
                     "hiddenInMenu": null,
@@ -80,8 +78,6 @@
                 "title": "About",
                 "hidden": false,
                 "properties": {
-                    "enableAfterDateTime": null,
-                    "disableAfterDateTime": null,
                     "title": "About",
                     "uriPathSegment": "about",
                     "hiddenInMenu": null,

@@ -38,8 +38,6 @@
                 "title": "Changed",
                 "hidden": false,
                 "properties": {
-                    "enableAfterDateTime": null,
-                    "disableAfterDateTime": null,
                     "title": "Changed",
                     "uriPathSegment": "about",
                     "hiddenInMenu": null,

@@ -43,8 +43,6 @@
                 "title": "Über",
                 "hidden": false,
                 "properties": {
-                    "enableAfterDateTime": null,
-                    "disableAfterDateTime": null,
                     "title": "Über",
                     "uriPathSegment": "about",
                     "hiddenInMenu": null,
@@ -76,8 +74,6 @@
                 "title": "About",
                 "hidden": false,
                 "properties": {
-                    "enableAfterDateTime": null,
-                    "disableAfterDateTime": null,
                     "title": "About",
                     "uriPathSegment": "about",
                     "hiddenInMenu": null,

@@ -8,14 +8,6 @@
                 "isContent": false,
                 "isDocument": true,
                 "properties": {
-                    "enableAfterDateTime": {
-                        "type": "DateTime",
-                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.enableAfterDateTime"
-                    },
-                    "disableAfterDateTime": {
-                        "type": "DateTime",
-                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.disableAfterDateTime"
-                    },
                     "title": {
                         "type": "string",
                         "label": "Neos.Neos:NodeTypes.Document:properties.title"
@@ -36,14 +28,6 @@
                 "isContent": false,
                 "isDocument": true,
                 "properties": {
-                    "enableAfterDateTime": {
-                        "type": "DateTime",
-                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.enableAfterDateTime"
-                    },
-                    "disableAfterDateTime": {
-                        "type": "DateTime",
-                        "label": "Neos.TimeableNodeVisibility:NodeTypes.Timeable:properties.disableAfterDateTime"
-                    },
                     "title": {
                         "type": "string",
                         "label": "Neos.Neos:NodeTypes.Document:properties.title"

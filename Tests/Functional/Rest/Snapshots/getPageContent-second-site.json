@@ -14,8 +14,6 @@
             "fallback": false,
             "title": "Blog",
             "properties": {
-                "enableAfterDateTime": null,
-                "disableAfterDateTime": null,
                 "title": "Blog",
                 "uriPathSegment": "blog",
                 "hiddenInMenu": null,
@@ -65,8 +63,6 @@
                 },
                 "fallback": false,
                 "properties": {
-                    "enableAfterDateTime": null,
-                    "disableAfterDateTime": null,
                     "title": "Post",
                     "image": null,
                     "link": null

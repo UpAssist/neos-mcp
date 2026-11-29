@@ -59,6 +59,9 @@ class RestCharacterizationTest extends ContentRepositoryTestCase
         'xmlSitemapChangeFrequency', 'xmlSitemapPriority',
     ];
 
+    /** Properties that only exist when Neos.TimeableNodeVisibility is installed (neos9-dev, not neos90/91-dev). */
+    private const TIMEABLE_PROPERTIES = ['enableAfterDateTime', 'disableAfterDateTime'];
+
     /**
      * @return array<string, array<int, mixed>>
      *     case name => [name, HTTP method, action path, arguments, setup, follow-up reads]
@@ -502,8 +505,8 @@ class RestCharacterizationTest extends ContentRepositoryTestCase
         if (is_object($value)) {
             $result = new \stdClass();
             foreach (get_object_vars($value) as $k => $v) {
-                // Properties that only exist when Neos.Seo is installed.
-                if ($key === 'properties' && in_array((string)$k, self::SEO_PROPERTIES, true)) {
+                // Properties that only exist when Neos.Seo or Neos.TimeableNodeVisibility is installed.
+                if ($key === 'properties' && in_array((string)$k, [...self::SEO_PROPERTIES, ...self::TIMEABLE_PROPERTIES], true)) {
                     continue;
                 }
                 $result->{$k} = $this->normalize($v, $name, (string)$k);

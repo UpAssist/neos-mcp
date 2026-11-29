@@ -17,8 +17,6 @@
                 "hidden": false,
                 "depth": 0,
                 "properties": {
-                    "enableAfterDateTime": null,
-                    "disableAfterDateTime": null,
                     "title": "Test Site",
                     "uriPathSegment": "test-site",
                     "hiddenInMenu": null
@@ -39,8 +37,6 @@
                 "hidden": false,
                 "depth": 1,
                 "properties": {
-                    "enableAfterDateTime": null,
-                    "disableAfterDateTime": null,
                     "title": "About",
                     "uriPathSegment": "about",
                     "hiddenInMenu": null,
@@ -68,8 +64,6 @@
                 "hidden": false,
                 "depth": 1,
                 "properties": {
-                    "enableAfterDateTime": null,
-                    "disableAfterDateTime": null,
                     "title": "Contact",
                     "uriPathSegment": "contact",
                     "hiddenInMenu": null,

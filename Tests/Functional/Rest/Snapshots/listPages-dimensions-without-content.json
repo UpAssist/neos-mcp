@@ -17,8 +17,6 @@
                 "hidden": false,
                 "depth": 0,
                 "properties": {
-                    "enableAfterDateTime": null,
-                    "disableAfterDateTime": null,
                     "title": "Test Site",
                     "uriPathSegment": "test-site",
                     "hiddenInMenu": null
