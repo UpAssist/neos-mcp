@@ -23,6 +23,7 @@ use Neos\Neos\Domain\Model\User;
 use Neos\Party\Domain\Service\PartyService;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\MiddlewareInterface;
 use Psr\Http\Server\RequestHandlerInterface;
 use Psr\Log\LoggerInterface;
 use UpAssist\Neos\Mcp\EditorAccess\EditorAccessConfiguration;
@@ -42,6 +43,10 @@ use UpAssist\Neos\Mcp\EditorAccess\Security\EditorAccessPermission;
  *
  * Disabled: 404. Misconfigured: 503 JSON. Never a 500 for either.
  *
+ * Every refusal (403 of the DNS-rebinding protection, 400/401/403 of the challenge) writes one INFO line starting with
+ * "Editor access:" to the system log: the reason category, and for a Host or Origin refusal those two headers
+ * (sanitized, capped). Never the token, never any other header.
+ *
  * @Flow\Scope("singleton")
  */
 class McpEndpoint
@@ -50,6 +55,9 @@ class McpEndpoint
     public const SCOPES = ['neos:read', 'neos:write', 'neos:publish'];
     public const DEFAULT_SCOPES = ['neos:read'];
     public const CLAUDE_ORIGIN = 'https://claude.ai';
+
+    /** At most this many characters of a header value go into a refusal log line. */
+    public const LOG_VALUE_LENGTH = 100;
 
     /**
      * @Flow\Inject
@@ -108,8 +116,8 @@ class McpEndpoint
     {
         return $this->guarded(function () use ($request, $account): ResponseInterface {
             $authorized = $account !== null ? $this->authorize($request, $account) : null;
-            if ($authorized === null) {
-                return $this->challengeResponse($request);
+            if (!is_array($authorized)) {
+                return $this->challengeResponse($request, $authorized);
             }
             [$context, $principal] = $authorized;
 
@@ -125,7 +133,7 @@ class McpEndpoint
                     // MCP Streamable HTTP: servers MUST validate Origin (browsers). Host must be the host of the resource
                     // URL: the SDK also accepts an Origin equal to the request's own origin, which is then that host
                     // only. No Origin header: passes (Claude calls server to server).
-                    new DnsRebindingProtectionMiddleware([$this->resourceHost()], $this->allowedOrigins(), $factory, $factory),
+                    $this->loggingRefusals(new DnsRebindingProtectionMiddleware([$this->resourceHost()], $this->allowedOrigins(), $factory, $factory)),
                     new ProtectedResourceMetadataMiddleware($metadata, $factory, $factory),
                     new AuthorizationMiddleware($this->tokenValidator, $metadata, $this->scopePolicy(), $factory, $factory, logger: $this->logger),
                 ],
@@ -141,7 +149,7 @@ class McpEndpoint
      */
     public function challenge(ServerRequestInterface $request): ResponseInterface
     {
-        return $this->guarded(fn (): ResponseInterface => $this->challengeResponse($request));
+        return $this->guarded(fn (): ResponseInterface => $this->challengeResponse($request, null));
     }
 
     /**
@@ -156,29 +164,35 @@ class McpEndpoint
     }
 
     /**
-     * The EditorContext and the session principal (the account and the client), or null when the token, the Flow
-     * account and the role do not all agree.
+     * The EditorContext and the session principal (the account and the client), or the reason category (for the log)
+     * when the token, the Flow account and the role do not all agree.
      *
-     * @return array{EditorContext, string}|null
+     * @return array{EditorContext, string}|string
      */
-    private function authorize(ServerRequestInterface $request, Account $account): ?array
+    private function authorize(ServerRequestInterface $request, Account $account): array|string
     {
         $bearer = self::bearer($request);
-        if ($bearer === null || $account->getAuthenticationProviderName() !== self::BACKEND_PROVIDER) {
-            return null;
+        if ($bearer === null) {
+            return 'no_token';
+        }
+        if ($account->getAuthenticationProviderName() !== self::BACKEND_PROVIDER) {
+            return 'not_a_backend_account';
         }
         $result = $this->tokenValidator->validate($bearer);
         $accessToken = $result->getAccessToken();
         if (!$result->isAllowed() || $accessToken === null) {
-            return null;
+            return 'invalid_token';
         }
         // the token the SDK will see must be the one Flow authenticated, for an account that has the role
-        if ($accessToken->getSubject() !== $account->getAccountIdentifier() || !$this->editorAccessPermission->isGrantedTo($account)) {
-            return null;
+        if ($accessToken->getSubject() !== $account->getAccountIdentifier()) {
+            return 'subject_mismatch';
+        }
+        if (!$this->editorAccessPermission->isGrantedTo($account)) {
+            return 'no_access';
         }
         $user = $this->partyService->getAssignedPartyOfAccount($account);
         if (!$user instanceof User) {
-            return null;
+            return 'not_a_neos_user';
         }
         $principal = serialize([
             self::BACKEND_PROVIDER,
@@ -188,10 +202,26 @@ class McpEndpoint
         return [new EditorContext($account, $user, $accessToken->getScopes()), $principal];
     }
 
-    private function challengeResponse(ServerRequestInterface $request): ResponseInterface
+    /**
+     * @param string|null $reason Why handle() refused the request (null: Flow did, before the action)
+     */
+    private function challengeResponse(ServerRequestInterface $request, ?string $reason): ResponseInterface
     {
         $factory = new HttpFactory();
         $metadata = $this->metadata();
+        // the validator's verdict, for the log line (its error description is the verifier's reason category)
+        $validator = new class($this->tokenValidator) implements AuthorizationTokenValidatorInterface {
+            public ?AuthorizationResult $result = null;
+
+            public function __construct(private AuthorizationTokenValidatorInterface $validator)
+            {
+            }
+
+            public function validate(string $accessToken): AuthorizationResult
+            {
+                return $this->result = $this->validator->validate($accessToken);
+            }
+        };
         // The validator decides. Should it allow the token after all (Flow and SDK disagree, e.g. the role was just
         // granted), the request still does not reach the server: 403, and the client may try again.
         $forbidden = new AuthorizationMiddleware(new class implements AuthorizationTokenValidatorInterface {
@@ -216,7 +246,86 @@ class McpEndpoint
                 return $this->forbidden->process($request, $this->unreachable);
             }
         };
-        return (new AuthorizationMiddleware($this->tokenValidator, $metadata, null, $factory, $factory))->process($request, $denyAll);
+        $response = (new AuthorizationMiddleware($validator, $metadata, null, $factory, $factory))->process($request, $denyAll);
+
+        $result = $validator->result;
+        $category = match (true) {
+            // no Bearer credential, or a malformed one: the SDK never asked the validator
+            $result === null => $response->getStatusCode() === 400 ? 'malformed_token' : 'no_token',
+            !$result->isAllowed() => ($result->getError() ?? 'refused') . ' (' . ($result->getErrorDescription() ?? 'no reason') . ')',
+            default => $reason === null || $reason === 'invalid_token' ? 'no_access' : $reason,
+        };
+        $this->logRefusal($response->getStatusCode(), $category);
+        return $response;
+    }
+
+    /**
+     * The middleware, which logs every request it answers itself (a refusal) instead of passing it on.
+     */
+    private function loggingRefusals(MiddlewareInterface $middleware): MiddlewareInterface
+    {
+        $log = function (ServerRequestInterface $request, ResponseInterface $response): void {
+            // the SDK's refusal says which header it refused; read the body and hand it on rewound
+            $body = $response->getBody();
+            $category = str_contains((string)$body, 'Origin') ? 'invalid_origin' : 'invalid_host';
+            if ($body->isSeekable()) {
+                $body->rewind();
+            }
+            $this->logRefusal($response->getStatusCode(), $category, [
+                'Host' => $request->getHeaderLine('Host'),
+                'Origin' => $request->hasHeader('Origin') ? $request->getHeaderLine('Origin') : null,
+            ]);
+        };
+        return new class($middleware, $log) implements MiddlewareInterface {
+            public function __construct(private MiddlewareInterface $middleware, private \Closure $log)
+            {
+            }
+
+            public function process(ServerRequestInterface $request, RequestHandlerInterface $handler): ResponseInterface
+            {
+                $probe = new class($handler) implements RequestHandlerInterface {
+                    public bool $reached = false;
+
+                    public function __construct(private RequestHandlerInterface $handler)
+                    {
+                    }
+
+                    public function handle(ServerRequestInterface $request): ResponseInterface
+                    {
+                        $this->reached = true;
+                        return $this->handler->handle($request);
+                    }
+                };
+                $response = $this->middleware->process($request, $probe);
+                if (!$probe->reached) {
+                    ($this->log)($request, $response);
+                }
+                return $response;
+            }
+        };
+    }
+
+    /**
+     * One INFO line per refused request. Only the given header values are logged, sanitized and capped; never a token.
+     *
+     * @param array<string, string|null> $headers
+     */
+    private function logRefusal(int $status, string $category, array $headers = []): void
+    {
+        $line = sprintf('Editor access: MCP request refused with %d, reason: %s', $status, $category);
+        foreach ($headers as $name => $value) {
+            $line .= sprintf(', %s: %s', $name, $value === null ? '(none)' : '"' . self::sanitizeForLog($value) . '"');
+        }
+        $this->logger->info($line);
+    }
+
+    /**
+     * Printable ASCII only (anything else, quotes and backslashes become "?"), at most LOG_VALUE_LENGTH characters.
+     */
+    private static function sanitizeForLog(string $value): string
+    {
+        $value = (string)preg_replace('/[^\x20-\x21\x23-\x5B\x5D-\x7E]/', '?', $value);
+        return strlen($value) > self::LOG_VALUE_LENGTH ? substr($value, 0, self::LOG_VALUE_LENGTH) . '...' : $value;
     }
 
     /**
