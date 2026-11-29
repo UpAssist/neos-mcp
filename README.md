@@ -601,7 +601,7 @@ While `enabled` is `false` the endpoints answer `404`; with `enabled: true` but 
 
   In Apache, a `RewriteRule` or `<FilesMatch>` that denies dotfiles needs an exception for `^\.well-known/oauth-`.
 - **Several web servers:** the consent step keeps the pending authorization in the Neos session, and Flow's session lock is a file lock on one machine. Behind a load balancer use sticky sessions for `/neos/mcp/oauth/authorize` and `/neos/login`, or a session and lock backend that all servers share.
-- Failed OAuth requests are logged in the system log (`Data/Logs/System.log`): rejected clients with the host of their `client_id` and the reason (warning), error pages and token-endpoint errors (info). Codes, tokens and keys are never logged. The client metadata is fetched with the `User-Agent` `UpAssist.Neos.Mcp/<version>`.
+- Failed OAuth requests are logged in the system log (`Data/Logs/System.log`): rejected clients with the host of their `client_id` and the reason (warning), error pages and token-endpoint errors (info). Refused requests to `/neos/mcp/server` write one info line starting with `Editor access:` with the status and the reason (`no_token`, `invalid_token (expired)`, `insufficient_scope (no access)`, `invalid_host`, `invalid_origin`, ...); for a Host or Origin refusal also those two headers, sanitized and shortened to 100 characters. Codes, tokens and keys are never logged. The client metadata is fetched with the `User-Agent` `UpAssist.Neos.Mcp/<version>`.
 
 ### 4. Give editors the role
 
