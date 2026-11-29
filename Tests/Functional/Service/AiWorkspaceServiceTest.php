@@ -402,6 +402,102 @@ class AiWorkspaceServiceTest extends ContentRepositoryTestCase
     }
 
     /**
+     * Two first calls in parallel: request B finds the workspace request A has just created, before A stored its
+     * record. B reads the record again (the workspace is seconds old) and adopts it once A's record is there: no 409,
+     * no squatting warning.
+     *
+     * @test
+     */
+    public function testParallelFirstCallWaitsForTheRecordOfAJustCreatedWorkspace(): void
+    {
+        $user = $this->user('editor');
+        $this->authenticateAs('editor');
+        $name = $this->service->ensureNameFor($user);
+        $this->logger->records = [];
+
+        // request A has not stored its record yet when B reads it the first time
+        $records = $this->recordsDouble(1);
+        $original = ObjectAccess::getProperty($this->service, 'records', true);
+        ObjectAccess::setProperty($this->service, 'records', $records, true);
+        try {
+            self::assertSame($name, $this->service->ensureNameFor($user));
+        } finally {
+            ObjectAccess::setProperty($this->service, 'records', $original, true);
+        }
+        self::assertSame(2, $records->finds, 'read once more after the first miss');
+        self::assertSame([], $this->logger->records);
+    }
+
+    /**
+     * A just-created workspace whose record never appears is refused after the bounded wait (2 retries, 200 ms apart).
+     *
+     * @test
+     */
+    public function testJustCreatedWorkspaceWithoutRecordIsRefusedAfterTheWait(): void
+    {
+        $user = $this->user('editor');
+        $this->authenticateAs('editor');
+        $name = $this->service->ensureNameFor($user);
+
+        $records = $this->recordsDouble(PHP_INT_MAX);
+        $original = ObjectAccess::getProperty($this->service, 'records', true);
+        ObjectAccess::setProperty($this->service, 'records', $records, true);
+        $start = microtime(true);
+        try {
+            $this->assertRefused($name);
+        } finally {
+            ObjectAccess::setProperty($this->service, 'records', $original, true);
+        }
+        self::assertSame(1 + AiWorkspaceService::RECORD_RETRIES, $records->finds);
+        self::assertGreaterThanOrEqual(AiWorkspaceService::RECORD_RETRIES * AiWorkspaceService::RECORD_RETRY_MICROSECONDS / 1e6, microtime(true) - $start);
+    }
+
+    /**
+     * Only a missing record is waited for: a record of another user is refused at once, also right after creation.
+     *
+     * @test
+     */
+    public function testOtherRefusalsDoNotWait(): void
+    {
+        $userA = $this->user('other');
+        $userB = $this->user('editor');
+        $name = WorkspaceName::fromString($this->service->workspaceNameFor($userB));
+        $this->createForeignWorkspace('lookalike', $name, $userB, $userA);
+        $this->insertRecord($name->value, $userA->getId()->value);
+
+        $records = $this->recordsDouble(0);
+        $original = ObjectAccess::getProperty($this->service, 'records', true);
+        ObjectAccess::setProperty($this->service, 'records', $records, true);
+        try {
+            $this->assertRefused($name->value);
+        } finally {
+            ObjectAccess::setProperty($this->service, 'records', $original, true);
+        }
+        self::assertSame(1, $records->finds);
+    }
+
+    /**
+     * The real records, except that the first $misses reads find nothing (a record not stored yet); counts the reads.
+     */
+    private function recordsDouble(int $misses): AiWorkspaceRecords
+    {
+        $records = new class ($misses) extends AiWorkspaceRecords {
+            public int $finds = 0;
+
+            public function __construct(private readonly int $misses)
+            {
+            }
+
+            public function find(\Neos\ContentRepository\Core\SharedModel\ContentRepository\ContentRepositoryId $contentRepositoryId, WorkspaceName $workspaceName): ?array
+            {
+                return ++$this->finds <= $this->misses ? null : parent::find($contentRepositoryId, $workspaceName);
+            }
+        };
+        ObjectAccess::setProperty($records, 'entityManager', $this->objectManager->get(EntityManagerInterface::class), true);
+        return $records;
+    }
+
+    /**
      * The 9.2 squat after a deletion: the victim's AI workspace is deleted (here by the victim, who is MANAGER, as the
      * 409 guidance suggests), and before the victim's next call another editor creates the same name in the perfect
      * shape, with a workspace of their own on top. Without a record of its own it is never adopted.

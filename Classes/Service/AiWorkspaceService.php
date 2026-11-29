@@ -44,6 +44,17 @@ use Psr\Log\LoggerInterface;
 class AiWorkspaceService
 {
     /**
+     * A parallel first call (request A between creating the workspace and storing its record) must not refuse: when
+     * an existing workspace has no record yet and was created less than this many seconds ago, the record is read
+     * again (RECORD_RETRIES times, RECORD_RETRY_MICROSECONDS apart) before it is refused.
+     */
+    public const RECORD_WAIT_WINDOW_SECONDS = 10;
+    public const RECORD_RETRIES = 2;
+    public const RECORD_RETRY_MICROSECONDS = 200000;
+
+    private const NO_RECORD = 'it was not created by Editor access';
+
+    /**
      * @Flow\Inject
      * @var PersistenceManagerInterface
      */
@@ -116,7 +127,9 @@ class AiWorkspaceService
      * - shape: base live, shared, no owner, and exactly one role assignment: MANAGER for this user.
      * Otherwise it is never adopted or changed: 409, and a warning in the system log (possible squatting). That
      * includes roles added later, by the owner (who is MANAGER) or by an administrator: remove them, or delete the
-     * workspace (it is then created again on the next call).
+     * workspace (it is then created again on the next call). Only exception to refusing at once: a workspace without
+     * a record that was created less than RECORD_WAIT_WINDOW_SECONDS ago may belong to a parallel first call that has
+     * not stored its record yet, so the record is read again a few times first (shouldWaitForRecord()).
      *
      * @throws BridgeException 409 when the name is taken by a workspace that is not this user's AI workspace, 503 when
      *         the records table cannot be read or written (run the database migrations)
@@ -127,7 +140,6 @@ class AiWorkspaceService
         $contentRepositoryId = $this->contentRepositoryService->getDefaultSiteContentRepositoryId();
         $contentRepository = $this->contentRepositoryRegistry->get($contentRepositoryId);
 
-        $raceLost = false;
         if ($contentRepository->findWorkspaceByName($name) === null) {
             // A record only ever vouches for a workspace created in this request: drop one left from an earlier
             // workspace of that name (normally the catch-up hook already removed it together with that workspace).
@@ -152,8 +164,8 @@ class AiWorkspaceService
                 );
                 $created = true;
             } catch (WorkspaceAlreadyExists) {
-                // created at the same moment by another request: check it like any existing workspace
-                $raceLost = true;
+                // created at the same moment by another request: check it like any existing workspace (that request
+                // stores its record right after creating, which the check below waits for)
             } catch (UniqueConstraintViolationException|\RuntimeException $exception) {
                 // The content repository workspace was created, but Neos' metadata or roles of an earlier workspace of
                 // that name were left behind (deleted without Neos' WorkspaceService). Neos wraps the DBAL exception
@@ -184,9 +196,9 @@ class AiWorkspaceService
         }
 
         $refusal = $this->refusalReason($contentRepositoryId, $name, $user);
-        if ($refusal !== null && $raceLost) {
-            // the request that created it writes its record right after creating: look once more
-            usleep(200000);
+        for ($retry = 0; $retry < self::RECORD_RETRIES && $refusal === self::NO_RECORD && $this->justCreated($contentRepositoryId, $name); $retry++) {
+            // a parallel first call may sit between creating the workspace and storing its record: look again
+            usleep(self::RECORD_RETRY_MICROSECONDS);
             $refusal = $this->refusalReason($contentRepositoryId, $name, $user);
         }
         if ($refusal !== null) {
@@ -207,6 +219,42 @@ class AiWorkspaceService
         return new BridgeException(503, $created
             ? "The AI workspace cannot be set up right now. Ask an administrator to run the database migrations and then delete the workspace '{$name->value}'."
             : 'The AI workspace cannot be set up right now. Ask an administrator to run the database migrations.', [], 'Service Unavailable');
+    }
+
+    /**
+     * Whether the latest WorkspaceWasCreated event of the workspace is so recent that its record may still be on its
+     * way. Unreadable events: no (refused at once, as before).
+     */
+    private function justCreated(ContentRepositoryId $contentRepositoryId, WorkspaceName $name): bool
+    {
+        try {
+            $creation = $this->latestCreation($contentRepositoryId, $name);
+        } catch (\Throwable) {
+            return false;
+        }
+        return self::shouldWaitForRecord(self::NO_RECORD, $creation?->recordedAt, new \DateTimeImmutable());
+    }
+
+    /**
+     * The retry decision: wait for the record only when the refusal is "no record" and the workspace was created
+     * (event recorded) less than RECORD_WAIT_WINDOW_SECONDS before $now. A little clock difference between the
+     * database and PHP (a creation time slightly in the future) still counts as just created.
+     */
+    public static function shouldWaitForRecord(?string $refusal, ?\DateTimeImmutable $createdAt, \DateTimeImmutable $now): bool
+    {
+        if ($refusal !== self::NO_RECORD || $createdAt === null) {
+            return false;
+        }
+        $age = (float)$now->format('U.u') - (float)$createdAt->format('U.u');
+        return $age > -self::RECORD_WAIT_WINDOW_SECONDS && $age < self::RECORD_WAIT_WINDOW_SECONDS;
+    }
+
+    /**
+     * Why an existing workspace without a record is refused (the reason shouldWaitForRecord() waits for).
+     */
+    public static function noRecordReason(): string
+    {
+        return self::NO_RECORD;
     }
 
     private function latestCreation(ContentRepositoryId $contentRepositoryId, WorkspaceName $name): ?WorkspaceCreationEvent
@@ -233,7 +281,7 @@ class AiWorkspaceService
             throw $this->recordsUnavailable($name, $user, $exception);
         }
         if ($record === null) {
-            return 'it was not created by Editor access';
+            return self::NO_RECORD;
         }
         if ($record['userId'] !== $user->getId()->value) {
             return 'it was created by Editor access for another user';
