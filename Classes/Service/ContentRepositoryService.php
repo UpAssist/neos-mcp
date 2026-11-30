@@ -519,6 +519,15 @@ class ContentRepositoryService
         ) !== null;
     }
 
+    /**
+     * Whether the workspace exists and has no base workspace (live): there is nothing to publish it to.
+     */
+    public function isRootWorkspace(string $workspaceName): bool
+    {
+        $workspace = $this->getContentRepository()->findWorkspaceByName(WorkspaceName::fromString($workspaceName));
+        return $workspace !== null && $workspace->baseWorkspaceName === null;
+    }
+
     public function ensureWorkspace(string $workspaceName, string $title, string $description): void
     {
         $wsName = WorkspaceName::fromString($workspaceName);
@@ -1039,10 +1048,18 @@ class ContentRepositoryService
         );
         $count = count($changes);
 
-        $this->workspacePublishingService->publishWorkspace(
-            $this->getContentRepositoryId(),
-            WorkspaceName::fromString($workspace)
-        );
+        try {
+            $this->workspacePublishingService->publishWorkspace(
+                $this->getContentRepositoryId(),
+                WorkspaceName::fromString($workspace)
+            );
+        } catch (WorkspaceCommandSkipped $e) {
+            // Neos 9 refuses to publish a workspace without publishable changes: nothing published
+            if ($e->getCode() !== 1730463156) {
+                throw $e;
+            }
+            return 0;
+        }
 
         return $count;
     }

@@ -151,18 +151,22 @@ class PublishService
     }
 
     /**
-     * publish() as the REST bridge answers: failures of the content repository (e.g. nothing to publish without a
-     * site) are let through, as the REST bridge always did.
+     * publish() as the REST bridge answers: nothing to publish is 0 published nodes, a workspace without a base
+     * workspace (live) is a 400; other failures of the content repository are let through, as the REST bridge always
+     * did.
      *
      * @param array<string, string> $dimensions
      * @return array{success: bool, publishedNodes: int, workspace: string, site: ?string, targetWorkspace: string, dimensions?: array<string, string>, skippedNodes?: array<int, array<string, mixed>>}
-     * @throws BridgeException 404 unknown workspace or site, 400 invalid dimensions
+     * @throws BridgeException 404 unknown workspace or site, 400 invalid dimensions or a workspace without base workspace
      */
     public function publishInSite(?string $site, string $workspaceName, array $dimensions = []): array
     {
         $this->nodeLocator->select($site, $dimensions);
         if (!$this->crService->workspaceExists($workspaceName)) {
             throw new BridgeException(404, 'Workspace not found: ' . $workspaceName, [], 'Not Found');
+        }
+        if ($this->crService->isRootWorkspace($workspaceName)) {
+            throw new BridgeException(400, sprintf("Workspace '%s' has no base workspace and cannot be published.", $workspaceName), [], 'Bad Request');
         }
 
         $selectedSite = $this->crService->hasSelectedSite() ? $this->crService->getCurrentSite() : null;

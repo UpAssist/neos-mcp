@@ -1,5 +1,11 @@
 {
-    "status": 500,
-    "contentType": "",
-    "body": "(not JSON) \nUncaught Exception in Flow #1730463156: Skipped publish workspace \"mcp\" without any publishable changes."
+    "status": 200,
+    "contentType": "application/json",
+    "body": {
+        "success": true,
+        "publishedNodes": 0,
+        "workspace": "mcp",
+        "site": null,
+        "targetWorkspace": "live"
+    }
 }
