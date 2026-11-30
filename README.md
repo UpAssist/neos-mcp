@@ -149,7 +149,7 @@ UpAssist:
 
 ### Preview links and your own auth provider
 
-A preview link (`?_mcpPreview=`) lets an anonymous visitor read the token's workspace, and nothing else: it is not a login, and policies, the firewall and CSRF protection apply as usual. It works on `GET` and `HEAD` requests only.
+Preview links are only issued and honoured for the MCP workspace (`mcpWorkspaceName`), never for live, personal or other shared workspaces. A preview link (`?_mcpPreview=`) lets an anonymous visitor read that workspace, and nothing else: it is not a login, and policies, the firewall and CSRF protection apply as usual. It works on `GET` and `HEAD` requests only.
 
 To grant that one read, the package sets the auth provider factory of the `default` content repository preset (`Neos.ContentRepositoryRegistry.presets.default.authProvider.factoryObjectName`) to `UpAssist\Neos\Mcp\Security\PreviewAuthProviderFactory`. That factory builds the auth provider of `UpAssist.Neos.Mcp.preview.wrappedAuthProviderFactory` (Neos' own by default) and only adds the preview read on top. If your site uses its own auth provider factory, set it in `wrappedAuthProviderFactory` instead of in the preset; a content repository that sets `authProvider` itself does not get previews.
 
@@ -460,7 +460,7 @@ List unpublished changes. Parameters: `workspace` (default: `mcp`), `site` (opti
 
 ### POST /neos/mcp/getPreviewUrl
 
-Generate a 24-hour preview URL. Parameters: `nodeAggregateId` (required), `workspace` (default: `mcp`). The URL uses the primary domain of the node's site (falling back to the request host); the response contains the node name of that `site`.
+Generate a 24-hour preview URL. Parameters: `nodeAggregateId` (required), `workspace` (default: `mcp`; only the MCP workspace, `mcpWorkspaceName`, is accepted). The URL uses the primary domain of the node's site (falling back to the request host); the response contains the node name of that `site`.
 
 ### GET /neos/mcp/listAssets
 
@@ -558,7 +558,7 @@ All at `/neos/mcp/entity/`, using Bearer token auth:
 5. `PreviewAuthProvider` lets this request read the preview workspace; every other authorization decision is Neos' own
 6. The page renders normally — hidden content is **not** shown in previews
 
-Up to 2.5.0 a valid token switched off all authorization checks for the request, on any route. Since 2.5.1 it only grants reading its own workspace, on `GET` and `HEAD` requests.
+Up to 2.5.0 a valid token switched off all authorization checks for the request, on any route. Since 2.5.1 it only grants reading its own workspace, on `GET` and `HEAD` requests; since 2.5.2 that is always the MCP workspace.
 
 </details>
 

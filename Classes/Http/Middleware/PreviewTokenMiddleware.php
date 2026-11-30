@@ -21,6 +21,14 @@ class PreviewTokenMiddleware implements MiddlewareInterface
     protected $previewTokenService;
 
     /**
+     * Preview links are only issued, and only honoured, for this workspace.
+     *
+     * @Flow\InjectConfiguration(path="mcpWorkspaceName", package="UpAssist.Neos.Mcp")
+     * @var string
+     */
+    protected $mcpWorkspaceName;
+
+    /**
      * @Flow\Inject
      * @var StringFrontend
      */
@@ -41,7 +49,14 @@ class PreviewTokenMiddleware implements MiddlewareInterface
         }
 
         $data = json_decode($payload, true);
-        if (!is_array($data) || !is_string($data['workspace'] ?? null) || WorkspaceName::tryFromString($data['workspace']) === null || !isset($data['expiresAt'])) {
+        if (
+            !is_array($data)
+            || !is_string($data['workspace'] ?? null)
+            || WorkspaceName::tryFromString($data['workspace']) === null
+            // also ignores links issued for other workspaces before 2.5.2
+            || $data['workspace'] !== (string)$this->mcpWorkspaceName
+            || !isset($data['expiresAt'])
+        ) {
             return $handler->handle($request);
         }
 

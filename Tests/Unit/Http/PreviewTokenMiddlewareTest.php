@@ -31,6 +31,7 @@ class PreviewTokenMiddlewareTest extends UnitTestCase
         $cache->method('get')->willReturnCallback(fn (string $token) => match ($token) {
             'valid' => json_encode(['workspace' => 'mcp', 'expiresAt' => (new \DateTimeImmutable('+1 hour'))->format(DATE_ATOM)]),
             'expired' => json_encode(['workspace' => 'mcp', 'expiresAt' => (new \DateTimeImmutable('-1 hour'))->format(DATE_ATOM)]),
+            'otherWorkspace' => json_encode(['workspace' => 'user-admin', 'expiresAt' => (new \DateTimeImmutable('+1 hour'))->format(DATE_ATOM)]),
             'invalidName' => json_encode(['workspace' => 'Not A Workspace!', 'expiresAt' => (new \DateTimeImmutable('+1 hour'))->format(DATE_ATOM)]),
             'badWorkspace' => json_encode(['workspace' => ['mcp'], 'expiresAt' => (new \DateTimeImmutable('+1 hour'))->format(DATE_ATOM)]),
             default => false,
@@ -39,6 +40,7 @@ class PreviewTokenMiddlewareTest extends UnitTestCase
         $this->middleware = new PreviewTokenMiddleware();
         $this->inject($this->middleware, 'previewTokenService', $this->previewTokenService);
         $this->inject($this->middleware, 'previewTokensCache', $cache);
+        $this->inject($this->middleware, 'mcpWorkspaceName', 'mcp');
     }
 
     /**
@@ -121,5 +123,11 @@ class PreviewTokenMiddlewareTest extends UnitTestCase
         self::assertNull($this->handle('GET', 'expired')[0]);
         self::assertNull($this->handle('GET', 'badWorkspace')[0]);
         self::assertNull($this->handle('GET', 'invalidName')[0]);
+    }
+
+    /** @test */
+    public function tokensForAnotherWorkspaceThanTheMcpWorkspaceDoNothing(): void
+    {
+        self::assertNull($this->handle('GET', 'otherWorkspace')[0]);
     }
 }
