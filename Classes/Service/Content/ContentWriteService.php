@@ -577,8 +577,7 @@ class ContentWriteService
     }
 
     /**
-     * Not guarded: failures of the content repository are not turned into a 500 BridgeException (REST bridge). A node
-     * that is only visible in the requested dimensions through a dimension fallback is a 409, as for the other writes.
+     * Not guarded: failures of the content repository are not turned into a 500 BridgeException (REST bridge).
      *
      * @param array<string, string> $dimensions
      */
@@ -586,12 +585,9 @@ class ContentWriteService
     {
         self::requireNodeReference($nodeAggregateId);
         $this->nodeLocator->select($site, $dimensions);
+        // A node that is only visible in the requested dimensions through a dimension fallback is removed from those
+        // dimensions (and their specializations), as Neos 9 does; it stays in the dimension it is stored in.
         $node = $this->requireNode($workspaceName, $nodeAggregateId, $reference);
-        try {
-            $this->crService->requireNodeInRequestedDimensions($node);
-        } catch (DimensionConflictException $e) {
-            throw WriteFailure::toBridgeException($e);
-        }
 
         $this->emitNodeMutated($node, 'Element removed');
         $this->crService->removeNode($workspaceName, $nodeAggregateId);

@@ -251,7 +251,7 @@ Every endpoint accepts an optional `dimensions` parameter that selects the dimen
 - With `dimensions`, a node that is only visible through a fallback is not modified, moved or used as a parent: the request answers `409` with the dimensions the node is stored in. Create the variant first with `createNodeVariant`.
 - `createNodeVariant` creates a variant in the target dimensions, from the node as it exists in `sourceDimensions` (default: the default dimensions). `mode` is `copy` (properties and content are copied) or `empty` (no properties except the URI path segment, and no content). The parent has to exist in the target dimensions: create variants top-down (`409` otherwise).
 - `deleteNode` with `dimensions` removes only the variant in those dimensions.
-- `deleteNode` with `dimensions` on a node that is only visible through a fallback answers `409`, like the other writes (since 2.6.0; before, it removed the node from the requested dimension and its specializations only).
+- `deleteNode` with `dimensions` on a node that is only visible through a fallback removes the page from the requested dimension (and its specializations) only, as Neos 9 does; it stays in the dimension it is stored in. A specialization that was removed this way does not fall back again. This is the one write that does not answer `409` for such a node.
 - `getPreviewUrl` puts the prefix of the site's dimension resolver in the link (for example `/uk/page`).
 - `listPendingChanges` shows the `dimensions` of each change (`null` for changes that apply to the whole node) and only lists the changes of the requested dimensions. Neos publishes whole nodes, so `publishChanges` with `dimensions` publishes the nodes whose pending changes are all in those dimensions; nodes that also changed in another dimension are skipped and listed under `skippedNodes`. Without `dimensions` everything is published.
 - When a dimension was added to a site that already has content, `createNodeVariant` brings the `Sites` root node up to date for it. A shared workspace that was created earlier may be outdated (`./flow workspace:rebase mcp`).
@@ -429,7 +429,7 @@ Errors answer with a JSON body `{"error": "<message>"}` (some add keys, such as 
 | `400` | Invalid input: a missing argument, an unknown node type or property, a value that doesn't fit the property, an unknown dimension, a workspace that does not exist (`"Workspace 'x' does not exist. Call setupWorkspace first."`, for reads and writes), publishing `live` |
 | `401` / `403` | No valid token, see [Authentication](#authentication) |
 | `404` | Something the request names does not exist: a node, a parent, a sibling or move target, a site, an asset, a reference or link target |
-| `409` | The change would break the structure: the node type constraints of the parent, a node name that is taken, moving a node into itself or below itself, or a node (or parent) that only exists in the requested `dimensions` through a fallback |
+| `409` | The change would break the structure: the node type constraints of the parent, a node name that is taken, moving a node into itself or below itself, or a node (or parent) that only exists in the requested `dimensions` through a fallback (except `deleteNode`, see [Content dimensions](#content-dimensions)) |
 | `500` | An unexpected failure |
 
 Before 2.6.0 most of the `400`, `404` and `409` failures of the write endpoints answered `500`, and writes to a workspace that does not exist answered `500` (some without a JSON body).
