@@ -22,6 +22,19 @@ Neos 9 only:
 * `mcp:checkEditorAccess` also checks the table `upassist_neos_mcp_aiworkspace`
 * the editor reviews the AI changes under Management → Workspaces (the review button is *Controleer* in the Neos 9 Dutch UI)
 
+### Bug Fixes
+
+Developer access (REST API): client errors no longer answer `500`, and every error of the bridge has a JSON `{"error": …}` body. The messages stay the same.
+
+* writes (`createContentNode`, `createDocumentNode`, `createNodeVariant`, `deleteNode`, `moveNode`, `updateNodeProperty`) to a workspace that does not exist answer `400` "Workspace '…' does not exist. Call setupWorkspace first.", like the reads (before: `500`, for `createNodeVariant` and `deleteNode` a Flow exception page)
+* `400` for invalid input: an unknown node type or property, an invalid date, a value that is not a number for an `integer` property, a link object without `href`, a reference value that is not accepted; publishing `live` answers `400` (before: a Flow exception page)
+* `404` for a target that does not exist: a reference or `node://` link target, an asset, a sibling or move target
+* `409` for structure and constraint violations: the node type constraints of the (new) parent, a node name that is taken, moving a node into itself or below itself
+* `createContentNode` below a parent and `deleteNode` of a node that only exist in the requested `dimensions` through a dimension fallback answer `409`, like `updateNodeProperty` and `moveNode` (and as on Neos 8); `deleteNode` no longer removes such a node from the requested dimension only
+* `updateNodeProperty` (and the properties of `createContentNode`/`createDocumentNode`) stores a numeric string for an `integer` property as an integer (`"5"` → `5`) and for a `float` property as a float, and clears an image/asset property with an empty value (`""` or `null`); both failed with a `500`
+* `publishChanges` without pending changes answers `200` with `"publishedNodes": 0` (before: a Flow exception page with `500`)
+* the entity endpoints (`/neos/mcp/entity/…`) accept the token in the `X-MCP-Token` header too, like the bridge (one shared check)
+
 ### Changes that can affect existing sites
 
 * The `nodeMutated` signal moved from `McpBridgeController::nodeMutated` to `ContentWriteService::nodeMutated` (same arguments): every write, through the REST API or Editor access, now goes through `ContentWriteService`. A site that connects its own slot to the old signal must connect it to `UpAssist\Neos\Mcp\Service\Content\ContentWriteService`, `nodeMutated` instead.

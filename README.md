@@ -131,6 +131,8 @@ Every request to the bridge must include a Bearer token:
 Authorization: Bearer <your-token>
 ```
 
+When a proxy strips the `Authorization` header (nginx with PHP-FPM, for example), send the token in an `X-MCP-Token: <your-token>` header instead. Both the bridge and the [entity endpoints](#entity-endpoints) accept it.
+
 A request without a valid token is rejected and nothing is executed. Depending on where it is stopped this is a `403` (Flow's method security, the usual case) or a `401` (the controller's own token check), so clients should treat both as "not authorised".
 
 By default, authenticated requests get **Neos.Neos:Administrator** privileges. To restrict this to Editor privileges, add to your site's `Settings.yaml`:
@@ -249,7 +251,7 @@ Every endpoint accepts an optional `dimensions` parameter that selects the dimen
 - With `dimensions`, a node that is only visible through a fallback is not modified, moved or used as a parent: the request answers `409` with the dimensions the node is stored in. Create the variant first with `createNodeVariant`.
 - `createNodeVariant` creates a variant in the target dimensions, from the node as it exists in `sourceDimensions` (default: the default dimensions). `mode` is `copy` (properties and content are copied) or `empty` (no properties except the URI path segment, and no content). The parent has to exist in the target dimensions: create variants top-down (`409` otherwise).
 - `deleteNode` with `dimensions` removes only the variant in those dimensions.
-- `deleteNode` with `dimensions` on a node that is only visible through a fallback removes the page from the requested dimension (and its specializations) only; it stays in the dimension it is stored in. A specialization that was removed this way does not fall back again.
+- `deleteNode` with `dimensions` on a node that is only visible through a fallback answers `409`, like the other writes (since 2.6.0; before, it removed the node from the requested dimension and its specializations only).
 - `getPreviewUrl` puts the prefix of the site's dimension resolver in the link (for example `/uk/page`).
 - `listPendingChanges` shows the `dimensions` of each change (`null` for changes that apply to the whole node) and only lists the changes of the requested dimensions. Neos publishes whole nodes, so `publishChanges` with `dimensions` publishes the nodes whose pending changes are all in those dimensions; nodes that also changed in another dimension are skipped and listed under `skippedNodes`. Without `dimensions` everything is published.
 - When a dimension was added to a site that already has content, `createNodeVariant` brings the `Sites` root node up to date for it. A shared workspace that was created earlier may be outdated (`./flow workspace:rebase mcp`).
@@ -401,7 +403,8 @@ Every endpoint also accepts an optional `dimensions` parameter that selects the 
 
 | Property type | Accepted input | Resolved to |
 | --- | --- | --- |
-| Image / Asset | Asset UUID, or `{"__type":"asset","identifier":"<uuid>"}` | The `Asset`/`Image` entity |
+| Image / Asset | Asset UUID, or `{"__type":"asset","identifier":"<uuid>"}`; an empty string or `null` clears it | The `Asset`/`Image` entity |
+| `integer` / `float` | A number, or a string with a number (`"5"`, `"1.5"`); any other string answers `400` | `int` / `float` |
 | `reference` | Node aggregate identifier (UUID); an empty string clears it | Validated, set via a `SetNodeReferences` command |
 | `references` | JSON array, comma-separated string, or PHP array of node aggregate identifiers | Validated array, set via a `SetNodeReferences` command |
 | `DateTime` | Date string | `\DateTime` |
@@ -409,13 +412,27 @@ Every endpoint also accepts an optional `dimensions` parameter that selects the 
 | `boolean` | `true`/`false`/`"1"`/`"yes"`/`"on"`/etc. | `bool` |
 | `Neos\Neos\Domain\Link\Link` | URI string (`node://<id>`, `asset://<id>`, `https://…`, `mailto:…`), or an object / JSON string with `href` and optional `title`, `target`, `rel`, `download`. An empty string or `null` clears the link. A `node://` target must exist in the workspace that is written to; other schemes are not checked | `Link` value object |
 
-References are recognised from the NodeType's `references` configuration (Neos 9 migrates legacy `type: reference(s)` properties into it; `maxItems: 1` means a single target). Every target must exist in the workspace that is written to and, if the reference configures `ui.inspector.editorOptions.nodeTypes`, be of one of these node types (or a subtype); a single `reference` accepts at most one identifier. An empty value clears the reference. On create, reference/references properties are applied in a follow-up `SetNodeReferences` command right after the node is created, since they aren't part of `PropertyValuesToWrite`. If an asset or referenced node can't be found, a date string is invalid, a link object has no `href`, or a `node://` link target doesn't exist in the workspace, the call fails with a `500` and a structured `{"error": "..."}` body.
+References are recognised from the NodeType's `references` configuration (Neos 9 migrates legacy `type: reference(s)` properties into it; `maxItems: 1` means a single target). Every target must exist in the workspace that is written to and, if the reference configures `ui.inspector.editorOptions.nodeTypes`, be of one of these node types (or a subtype); a single `reference` accepts at most one identifier. An empty value clears the reference. On create, reference/references properties are applied in a follow-up `SetNodeReferences` command right after the node is created, since they aren't part of `PropertyValuesToWrite`. If an asset, a referenced node or a `node://` link target can't be found in the workspace, the call fails with a `404`; if a value doesn't fit the property (a date string that is invalid, a link object without `href`, a string that is not a number for an `integer`), or the property is not declared on the NodeType, it fails with a `400`. Both with an `{"error": "..."}` body, see [Errors](#errors).
 
 Reading a node returns a `Link` property as `{"href", "title", "target", "rel", "download"}`.
 
 Reading a node (`getPageContent`, `getDocumentProperties`, `listPages`) returns its references next to `properties` under `references`, in the format the write endpoints accept: every reference declared on the NodeType, a node aggregate identifier or `null` for `reference`, a list of identifiers for `references`. `listNodeTypes` and `getSiteContext` describe them per node type under `references` with `type` (`reference`/`references`), `label` and `targetNodeTypes` (the node types the inspector offers, from `ui.inspector.editorOptions.nodeTypes`; `null` when not configured, then any existing node is accepted). References are read and written in the requested `dimensions`, like properties. Reading references needs bridge 2.5.0 or later.
 
-Since 2.5.0 a write with an unknown reference target, or a target of a node type the reference doesn't offer, fails with a `500` and an `{"error": "..."}` body. Before, unknown targets of `references` were dropped silently and the call succeeded.
+Since 2.5.0 a write with an unknown reference target, or a target of a node type the reference doesn't offer, fails with an `{"error": "..."}` body (`404` for an unknown target and `400` for a node type the reference doesn't offer since 2.6.0, a `500` before). Before 2.5.0, unknown targets of `references` were dropped silently and the call succeeded.
+
+### Errors
+
+Errors answer with a JSON body `{"error": "<message>"}` (some add keys, such as `conflicts`). Exceptions are the refusals Flow itself makes before the endpoint runs: the `403` of its method security and a missing required argument of the entity endpoints (`400`). The status says what went wrong:
+
+| Status | Meaning |
+| --- | --- |
+| `400` | Invalid input: a missing argument, an unknown node type or property, a value that doesn't fit the property, an unknown dimension, a workspace that does not exist (`"Workspace 'x' does not exist. Call setupWorkspace first."`, for reads and writes), publishing `live` |
+| `401` / `403` | No valid token, see [Authentication](#authentication) |
+| `404` | Something the request names does not exist: a node, a parent, a sibling or move target, a site, an asset, a reference or link target |
+| `409` | The change would break the structure: the node type constraints of the parent, a node name that is taken, moving a node into itself or below itself, or a node (or parent) that only exists in the requested `dimensions` through a fallback |
+| `500` | An unexpected failure |
+
+Before 2.6.0 most of the `400`, `404` and `409` failures of the write endpoints answered `500`, and writes to a workspace that does not exist answered `500` (some without a JSON body).
 
 ### GET /neos/mcp/listSites
 
@@ -530,7 +547,7 @@ Good to know:
 
 ### POST /neos/mcp/publishChanges
 
-Publish all pending changes to live. Parameters: `workspace` (default: `mcp`), `site` (optional, publish only the changes of that site).
+Publish all pending changes to live. Parameters: `workspace` (default: `mcp`), `site` (optional, publish only the changes of that site). Without pending changes it answers `200` with `"publishedNodes": 0`. `live` itself cannot be published (`400`); an unknown workspace answers `404`.
 
 ### Entity endpoints
 
