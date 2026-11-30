@@ -1,5 +1,5 @@
 {
-    "status": 500,
+    "status": 400,
     "contentType": "",
     "body": {
         "error": "NodeType schema has no property \"nope\" configured for the NodeType \"UpAssist.Neos.Mcp:Test.Page\". Cannot read its type."

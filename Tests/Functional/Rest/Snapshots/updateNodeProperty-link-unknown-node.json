@@ -1,5 +1,5 @@
 {
-    "status": 500,
+    "status": 404,
     "contentType": "",
     "body": {
         "error": "Link target node not found in workspace \"mcp\": mcp-test-nope"

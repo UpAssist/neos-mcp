@@ -1,5 +1,5 @@
 {
-    "status": 500,
+    "status": 404,
     "contentType": "",
     "body": {
         "error": "Asset not found: <id>"

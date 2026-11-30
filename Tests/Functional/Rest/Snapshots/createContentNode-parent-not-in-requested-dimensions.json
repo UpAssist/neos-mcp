@@ -1,18 +1,7 @@
 {
-    "status": 200,
-    "contentType": "application/json",
+    "status": 409,
+    "contentType": "",
     "body": {
-        "success": true,
-        "node": {
-            "nodeAggregateId": "<id>",
-            "nodeType": "UpAssist.Neos.Mcp:Test.ContentWithImage",
-            "name": "upassist-neos-mcp-test-contentwithimage-<id>",
-            "path": "/test-site/about/main/upassist-neos-mcp-test-contentwithimage-<id>",
-            "dimensions": {
-                "language": "de",
-                "country": "nl"
-            },
-            "fallback": false
-        }
+        "error": "Parent node mcp-test-about-main only exists in {\"language\":\"en\",\"country\":\"nl\"} and is visible in {\"language\":\"de\",\"country\":\"nl\"} through a dimension fallback. Create a variant first with createNodeVariant."
     }
 }

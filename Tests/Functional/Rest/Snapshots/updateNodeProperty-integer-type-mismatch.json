@@ -1,5 +1,5 @@
 {
-    "status": 500,
+    "status": 400,
     "contentType": "",
     "body": {
         "error": "Property \"priority\" cannot be set to a value of type \"string\", must be of type \"integer\"."

@@ -42,9 +42,8 @@ use UpAssist\Neos\Mcp\Service\InvalidDimensionsException;
  * reference targets, siblings and parents in the same site, node names; the dimensions through select()) and refuses
  * with a 4xx BridgeException without writing anything, 422 for a node type constraint as on Neos 8. insertAfter and
  * the references of a new node are part of the one creation command. A privilege Neos refuses is Flow's
- * AccessDeniedException (EditorAccessGuard), which the tools answer with their privilege message. Setting an integer
- * from a string and clearing an image with an empty value work here (WriteValidator::value()); the REST bridge keeps
- * its own (older) checks and results.
+ * AccessDeniedException (EditorAccessGuard), which the tools answer with their privilege message. The REST bridge keeps
+ * its own (older) checks and results; its failures get the status of their cause (WriteFailure).
  *
  * The commands go to the content repository of the site, with the security context of the current request: the
  * workspace and node privileges of Neos apply. Callers must pass an existing workspace (the REST bridge ensures its
@@ -431,7 +430,10 @@ class ContentWriteService
         self::requireParentAndNodeType($parentId, $nodeType);
         $this->nodeLocator->select($site, $dimensions);
         return $this->guarded(function () use ($workspaceName, $parentId, $nodeType, $properties, $reference): array {
-            $this->requireNode($workspaceName, $parentId, $reference, 'Parent node not found: ');
+            $parent = $this->requireNode($workspaceName, $parentId, $reference, 'Parent node not found: ');
+            // the new node would be created in the requested dimensions below a parent that is only visible there
+            // through a dimension fallback
+            $this->crService->requireNodeInRequestedDimensions($parent, 'Parent node');
 
             $safeName = strtolower(preg_replace('/[^a-z0-9]/i', '-', $nodeType));
             $nodeName = $safeName . '-' . substr(bin2hex(random_bytes(3)), 0, 6);
@@ -575,7 +577,8 @@ class ContentWriteService
     }
 
     /**
-     * Not guarded: failures of the content repository are not turned into a 500 BridgeException (REST bridge).
+     * Not guarded: failures of the content repository are not turned into a 500 BridgeException (REST bridge). A node
+     * that is only visible in the requested dimensions through a dimension fallback is a 409, as for the other writes.
      *
      * @param array<string, string> $dimensions
      */
@@ -584,6 +587,11 @@ class ContentWriteService
         self::requireNodeReference($nodeAggregateId);
         $this->nodeLocator->select($site, $dimensions);
         $node = $this->requireNode($workspaceName, $nodeAggregateId, $reference);
+        try {
+            $this->crService->requireNodeInRequestedDimensions($node);
+        } catch (DimensionConflictException $e) {
+            throw WriteFailure::toBridgeException($e);
+        }
 
         $this->emitNodeMutated($node, 'Element removed');
         $this->crService->removeNode($workspaceName, $nodeAggregateId);
@@ -634,8 +642,9 @@ class ContentWriteService
     // -------------------------------------------------------------------------
 
     /**
-     * Runs a write as the REST bridge did: a dimension conflict answers with its status, a BridgeException passes,
-     * any other failure is a 500 with its message.
+     * Runs a write of the REST bridge: a BridgeException passes, any other failure becomes the BridgeException that
+     * fits its cause (see WriteFailure: 400 invalid input, 404 a target that does not exist, 409 a structure or
+     * constraint violation or a dimension conflict, 500 anything else), with its message.
      *
      * @param callable(): array<string, mixed> $operation
      * @return array<string, mixed>
@@ -645,12 +654,8 @@ class ContentWriteService
     {
         try {
             return $operation();
-        } catch (BridgeException $e) {
-            throw $e;
-        } catch (DimensionConflictException $e) {
-            throw new BridgeException($e->getStatusCode(), $e->getMessage());
         } catch (\Exception $e) {
-            throw new BridgeException(500, $e->getMessage(), [], 'Internal Server Error');
+            throw WriteFailure::toBridgeException($e);
         }
     }
 

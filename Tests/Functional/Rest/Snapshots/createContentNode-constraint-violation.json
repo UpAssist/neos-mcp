@@ -1,5 +1,5 @@
 {
-    "status": 500,
+    "status": 409,
     "contentType": "",
     "body": {
         "error": "Node type \"UpAssist.Neos.Mcp:Test.ContentWithImage\" is not allowed for child nodes of type UpAssist.Neos.Mcp:Test.Page"

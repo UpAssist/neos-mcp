@@ -1,5 +1,5 @@
 {
-    "status": 500,
+    "status": 409,
     "contentType": "",
     "body": {
         "error": "Node aggregate \"mcp-test-about\" is descendant of node aggregate \"mcp-test-about\""

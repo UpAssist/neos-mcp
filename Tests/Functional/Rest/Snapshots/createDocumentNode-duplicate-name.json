@@ -1,5 +1,5 @@
 {
-    "status": 500,
+    "status": 409,
     "contentType": "",
     "body": {
         "error": "Node name \"about\" is already covered by node aggregate \"mcp-test-about\"."

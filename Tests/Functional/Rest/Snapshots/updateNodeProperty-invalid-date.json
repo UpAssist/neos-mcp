@@ -1,5 +1,5 @@
 {
-    "status": 500,
+    "status": 400,
     "contentType": "",
     "body": {
         "error": "Invalid date format: not a date"

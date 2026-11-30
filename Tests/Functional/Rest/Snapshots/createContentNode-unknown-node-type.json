@@ -1,5 +1,5 @@
 {
-    "status": 500,
+    "status": 400,
     "contentType": "",
     "body": {
         "error": "Node type \"UpAssist.Neos.Mcp:Test.Nope\" is unknown to the node type manager."

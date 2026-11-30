@@ -1,16 +1,7 @@
 {
-    "status": 200,
-    "contentType": "application/json",
+    "status": 409,
+    "contentType": "",
     "body": {
-        "success": true,
-        "removedNodeAggregateId": "mcp-test-about",
-        "removedFromDimensions": {
-            "language": "de",
-            "country": "nl"
-        },
-        "storedInDimensions": {
-            "language": "en",
-            "country": "nl"
-        }
+        "error": "Node mcp-test-about only exists in {\"language\":\"en\",\"country\":\"nl\"} and is visible in {\"language\":\"de\",\"country\":\"nl\"} through a dimension fallback. Create a variant first with createNodeVariant."
     }
 }

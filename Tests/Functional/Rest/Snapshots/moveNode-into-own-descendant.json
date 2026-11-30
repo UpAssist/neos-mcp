@@ -1,5 +1,5 @@
 {
-    "status": 500,
+    "status": 409,
     "contentType": "",
     "body": {
         "error": "Node type \"UpAssist.Neos.Mcp:Test.Page\" is not allowed below tethered child nodes \"main\" of nodes of type \"UpAssist.Neos.Mcp:Test.Page\""
