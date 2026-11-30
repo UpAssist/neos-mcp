@@ -238,6 +238,8 @@ class RestCharacterizationTest extends FunctionalTestCase
             // --- EntityCrudController (no entity is configured in the Testing context) -------------------------
             'entity-listEntities' => ['GET', 'entity/listEntities', [], 'none'],
             'entity-listEntities-unauthorized' => ['GET', 'entity/listEntities', [], 'unauthorized'],
+            'entity-listEntities-x-mcp-token' => ['GET', 'entity/listEntities', [], 'x-mcp-token'],
+            'listSites-x-mcp-token' => ['GET', 'listSites', [], 'x-mcp-token'],
             'entity-list' => ['GET', 'entity/list', ['entity' => 'unknown'], 'none'],
             'entity-list-missing-argument' => ['GET', 'entity/list', [], 'none'],
             'entity-show' => ['GET', 'entity/show', ['entity' => 'unknown', 'identifier' => 'x'], 'none'],
@@ -269,10 +271,10 @@ class RestCharacterizationTest extends FunctionalTestCase
     {
         $this->prepare($setup);
 
-        $actual = $this->snapshotOf($this->send($method, $action, $arguments, $setup !== 'unauthorized'), $name);
+        $actual = $this->snapshotOf($this->send($method, $action, $arguments, $setup), $name);
         foreach ($after as [$afterMethod, $afterAction, $afterArguments]) {
             $actual['after'][] = ['request' => $afterMethod . ' ' . $afterAction . ' ' . json_encode($afterArguments, JSON_UNESCAPED_SLASHES)]
-                + $this->snapshotOf($this->send($afterMethod, $afterAction, $afterArguments, true), $name);
+                + $this->snapshotOf($this->send($afterMethod, $afterAction, $afterArguments, 'bearer'), $name);
         }
         $this->assertMatchesSnapshot($name, $actual);
     }
@@ -301,13 +303,19 @@ class RestCharacterizationTest extends FunctionalTestCase
     }
 
     /** @param array<string, mixed> $arguments */
-    private function send(string $method, string $action, array $arguments, bool $authorized): \Psr\Http\Message\ResponseInterface
+    /** @param string $auth "unauthorized" (no token), "x-mcp-token" (token in the X-MCP-Token header) or anything else (Bearer token) */
+    private function send(string $method, string $action, array $arguments, string $auth): \Psr\Http\Message\ResponseInterface
     {
         // Every real request runs in a fresh process; do not let a context cached by the previous request leak into this one.
         $this->objectManager->get(ContextFactoryInterface::class)->reset();
         $this->resetSecurityBetweenRequests();
         $headers = ['HTTP_ACCEPT' => 'application/json', 'CONTENT_TYPE' => 'application/json', 'HTTP_CONTENT_TYPE' => 'application/json'];
-        if ($authorized) {
+        unset($_SERVER['HTTP_X_MCP_TOKEN']);
+        if ($auth === 'x-mcp-token') {
+            // the controllers read the fallback header from $_SERVER, as nginx/PHP-FPM pass it
+            $headers['HTTP_X_MCP_TOKEN'] = self::TOKEN;
+            $_SERVER['HTTP_X_MCP_TOKEN'] = self::TOKEN;
+        } elseif ($auth !== 'unauthorized') {
             $headers['HTTP_AUTHORIZATION'] = 'Bearer ' . self::TOKEN;
         }
         $url = 'http://localhost/neos/mcp/' . $action;
@@ -338,7 +346,7 @@ class RestCharacterizationTest extends FunctionalTestCase
     /** @param array<string, mixed> $arguments */
     private function mustSucceed(string $method, string $action, array $arguments): void
     {
-        $response = $this->send($method, $action, $arguments, true);
+        $response = $this->send($method, $action, $arguments, 'bearer');
         self::assertSame(200, $response->getStatusCode(), 'setup request ' . $action . ' failed: ' . $response->getBody());
     }
 

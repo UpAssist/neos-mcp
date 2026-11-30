@@ -14,6 +14,11 @@ Not tagged yet: 1.4.0 ships together with 2.6.0 (Neos 9).
 * new requirements: PHP `^8.2`, `mcp/sdk` `0.10.*`, `league/oauth2-server` `^8.5`; run `./flow doctrine:migrate` (OAuth token tables)
 * CI runs on PHP 8.2; pull request template with the 1.x / main parity check
 * CI job "Editor access parity": the shared files of Editor access must be identical on `main` and `1.x`
+* `./flow mcp:checkEditorAccess` also calls the endpoint as `Claude-User` and the metadata as `python-httpx`, and reports a CDN or firewall (Cloudflare's bot protection, for one) that blocks Claude before Neos; README: allow both user agents and the Anthropic IP ranges in a CDN
+
+### Bug Fixes
+
+* the entity endpoints (`/neos/mcp/entity/...`) accept the token in the `X-MCP-Token` header too, like the other REST endpoints (for servers that strip `Authorization`)
 
 ### Changes that can affect existing sites
 

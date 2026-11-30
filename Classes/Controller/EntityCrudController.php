@@ -31,6 +31,10 @@ class EntityCrudController extends ActionController
     {
         $authHeader = $this->request->getHttpRequest()->getHeaderLine('Authorization');
         $token = str_replace('Bearer ', '', $authHeader);
+        // Fallback, as in McpBridgeController: nginx/PHP-FPM may strip the Authorization header before PHP sees it.
+        if (empty($token)) {
+            $token = $_SERVER['HTTP_X_MCP_TOKEN'] ?? '';
+        }
         if (empty($this->apiToken) || !hash_equals((string) $this->apiToken, $token)) {
             $this->throwStatus(401, 'Unauthorized', json_encode(['error' => 'Unauthorized']));
         }
