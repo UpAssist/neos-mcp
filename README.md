@@ -438,7 +438,7 @@ List unpublished changes. Parameter: `workspace` (default: `mcp`).
 
 ### POST /neos/mcp/getPreviewUrl
 
-Generate a 24-hour preview URL. Parameters: `nodePath` (required), `workspace` (default: `mcp`).
+Generate a 24-hour preview URL. Parameters: `nodePath` (required), `workspace` (default: `mcp`; only the MCP workspace, `mcpWorkspaceName`, is accepted).
 
 ### GET /neos/mcp/listAssets
 
@@ -533,6 +533,8 @@ All at `/neos/mcp/entity/`, using Bearer token auth:
 3. Activates the preview workspace via `PreviewTokenService`
 4. `WorkspacePreviewAspect` intercepts `ContextFactory->create()` and switches to the preview workspace
 5. The page renders normally — hidden content is **not** shown in previews
+
+Since 1.3.3 preview links are only issued and honoured for the MCP workspace (`mcpWorkspaceName`), never for live, personal or other shared workspaces, and only on `GET` and `HEAD` requests. A preview response carries `Referrer-Policy: no-referrer` and `Cache-Control: private, no-store`, so the token in the URL does not leak to other sites or into shared caches.
 
 </details>
 

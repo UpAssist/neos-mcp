@@ -836,6 +836,13 @@ class McpBridgeController extends ActionController
     public function getPreviewUrlAction(string $nodePath = '', string $workspace = 'mcp'): void
     {
         $this->checkAuth();
+        // A preview link lets anyone who has it read the workspace for 24 hours: only for the MCP workspace,
+        // never for live, a personal or another shared workspace.
+        if ($workspace !== $this->mcpWorkspaceName) {
+            $this->throwStatus(400, 'Bad Request', json_encode([
+                'error' => sprintf('Preview links are only available for the MCP workspace "%s".', $this->mcpWorkspaceName),
+            ]));
+        }
         $this->requireWorkspace($workspace);
         if ($nodePath === '') {
             $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'nodePath is required']));
