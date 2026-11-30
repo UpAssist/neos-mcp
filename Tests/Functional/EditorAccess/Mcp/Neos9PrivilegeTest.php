@@ -20,6 +20,7 @@ use Neos\ContentRepositoryRegistry\ContentRepositoryRegistry;
 use Neos\Flow\Package\PackageManager;
 use Neos\Neos\Security\ContentRepositoryAuthProvider\ContentRepositoryAuthProvider;
 use Neos\Utility\ObjectAccess;
+use UpAssist\Neos\Mcp\Security\PreviewAuthProvider;
 use UpAssist\Neos\Mcp\Service\Content\ContentReadService;
 use UpAssist\Neos\Mcp\Service\Content\ContentWriteService;
 use UpAssist\Neos\Mcp\Service\Content\NodeLocator;
@@ -102,7 +103,8 @@ class Neos9PrivilegeTest extends McpTestCase
                 $found[] = substr($file->getPathname(), strlen($classes) + 1);
             }
         }
-        self::assertSame(['Http/Middleware/PreviewTokenMiddleware.php'], $found);
+        // since 2.5.1 not even the preview switches authorization off
+        self::assertSame([], $found);
 
         $crService = $this->objectManager->get(ContentRepositoryService::class);
         foreach ([ContentWriteService::class, ContentReadService::class, PublishService::class, NodeLocator::class] as $serviceClass) {
@@ -111,7 +113,9 @@ class Neos9PrivilegeTest extends McpTestCase
         $crService->selectSite('test-site');
         $contentRepository = $crService->getContentRepository();
         self::assertSame($this->objectManager->get(ContentRepositoryRegistry::class)->get($this->contentRepositoryId()), $contentRepository);
-        self::assertInstanceOf(ContentRepositoryAuthProvider::class, ObjectAccess::getProperty($contentRepository, 'authProvider', true));
+        $authProvider = ObjectAccess::getProperty($contentRepository, 'authProvider', true);
+        self::assertInstanceOf(PreviewAuthProvider::class, $authProvider);
+        self::assertInstanceOf(ContentRepositoryAuthProvider::class, ObjectAccess::getProperty($authProvider, 'wrapped', true));
     }
 
     /**
