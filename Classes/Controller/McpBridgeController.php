@@ -8,6 +8,7 @@ use Neos\Cache\Frontend\StringFrontend;
 use Neos\Flow\Annotations as Flow;
 use Neos\Flow\Mvc\Controller\ActionController;
 use Neos\Flow\Mvc\View\JsonView;
+use UpAssist\Neos\Mcp\Security\ApiToken;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 use UpAssist\Neos\Mcp\Service\Content\AssetService;
 use UpAssist\Neos\Mcp\Service\Content\ContentReadService;
@@ -102,16 +103,7 @@ class McpBridgeController extends ActionController
 
     private function checkAuth(): void
     {
-        $authHeader = $this->request->getHttpRequest()->getHeaderLine('Authorization');
-        $token = str_replace('Bearer ', '', $authHeader);
-
-        // Fallback: nginx/PHP-FPM strips the Authorization header before PHP sees it.
-        // Read token from X-MCP-Token header which nginx passes through unchanged.
-        if (empty($token)) {
-            $token = $_SERVER['HTTP_X_MCP_TOKEN'] ?? '';
-        }
-
-        if (empty($this->apiToken) || !hash_equals((string) $this->apiToken, $token)) {
+        if (!ApiToken::matches($this->apiToken, ApiToken::fromRequest($this->request->getHttpRequest()))) {
             $this->throwStatus(401, 'Unauthorized', json_encode(['error' => 'Unauthorized']));
         }
     }

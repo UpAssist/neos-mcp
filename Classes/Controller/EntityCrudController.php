@@ -8,6 +8,7 @@ use Neos\Flow\Annotations as Flow;
 use Neos\Flow\Mvc\ActionRequest;
 use Neos\Flow\Mvc\Controller\ActionController;
 use Neos\Flow\Mvc\View\JsonView;
+use UpAssist\Neos\Mcp\Security\ApiToken;
 use UpAssist\Neos\Mcp\Service\EntityCrudService;
 
 class EntityCrudController extends ActionController
@@ -30,9 +31,7 @@ class EntityCrudController extends ActionController
 
     private function checkAuth(): void
     {
-        $authHeader = $this->request->getHttpRequest()->getHeaderLine('Authorization');
-        $token = str_replace('Bearer ', '', $authHeader);
-        if (empty($this->apiToken) || !hash_equals((string) $this->apiToken, $token)) {
+        if (!ApiToken::matches($this->apiToken, ApiToken::fromRequest($this->request->getHttpRequest()))) {
             $this->throwStatus(401, 'Unauthorized', json_encode(['error' => 'Unauthorized']));
         }
     }

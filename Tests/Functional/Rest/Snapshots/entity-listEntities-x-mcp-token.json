@@ -1,5 +1,5 @@
 {
-    "status": 401,
-    "contentType": "",
+    "status": 200,
+    "contentType": "application/json",
     "body": "<entity configurations of the installation: object keyed by entity>"
 }
