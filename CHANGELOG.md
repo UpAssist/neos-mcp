@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [2.5.2](https://github.com/UpAssist/neos-mcp/compare/2.5.1...2.5.2) (2026-11-30)
+
+
+### Bug Fixes
+
+* issue and honour preview links for the MCP workspace only ([5619ddf](https://github.com/UpAssist/neos-mcp/commit/5619ddfe39686dbad5ccace9751446fb50864f82))
+
 ### [2.5.1](https://github.com/UpAssist/neos-mcp/compare/2.5.0...2.5.1) (2026-11-30)
 
 
