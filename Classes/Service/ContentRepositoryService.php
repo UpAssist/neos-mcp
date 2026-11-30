@@ -1256,8 +1256,11 @@ class ContentRepositoryService
     {
         $propertyType = $nodeType->getPropertyType($propertyName);
 
-        // Asset resolution
+        // Asset resolution; an empty value ("", "null" or null) clears the property
         if ($propertyType !== null && (str_contains($propertyType, 'Image') || str_contains($propertyType, 'Asset'))) {
+            if ($rawValue === null || (is_string($rawValue) && in_array(strtolower(trim($rawValue)), ['', 'null'], true))) {
+                return null;
+            }
             $assetIdentifier = $rawValue;
             if (is_string($rawValue) && str_starts_with(trim($rawValue), '{')) {
                 $decoded = json_decode($rawValue, true);
@@ -1300,6 +1303,15 @@ class ContentRepositoryService
                 return in_array($normalized, ['true', '1', 'yes', 'on'], true);
             }
             return (bool) $rawValue;
+        }
+
+        // Numbers: REST values arrive as strings. A string that is not a number stays as it is, so that the content
+        // repository refuses it with its own message.
+        if (($propertyType === 'integer' || $propertyType === 'int') && is_string($rawValue) && preg_match('/^[+-]?\d+$/', trim($rawValue)) === 1) {
+            return (int)trim($rawValue);
+        }
+        if (($propertyType === 'float' || $propertyType === 'double') && (is_int($rawValue) || (is_string($rawValue) && is_numeric(trim($rawValue))))) {
+            return (float)(is_string($rawValue) ? trim($rawValue) : $rawValue);
         }
 
         // Legacy string coercion for callers that didn't declare a boolean schema

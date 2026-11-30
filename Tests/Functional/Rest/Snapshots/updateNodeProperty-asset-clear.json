@@ -1,8 +1,11 @@
 {
-    "status": 500,
-    "contentType": "",
+    "status": 200,
+    "contentType": "application/json",
     "body": {
-        "error": "Asset not found: "
+        "success": true,
+        "nodeAggregateId": "mcp-test-intro",
+        "property": "image",
+        "newValue": ""
     },
     "after": [
         {
@@ -74,10 +77,7 @@
                         "fallback": false,
                         "properties": {
                             "title": "Intro",
-                            "image": {
-                                "__type": "asset",
-                                "identifier": "<id>"
-                            },
+                            "image": null,
                             "link": {
                                 "href": "node://mcp-test-contact",
                                 "title": null,

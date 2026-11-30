@@ -1,8 +1,11 @@
 {
-    "status": 500,
-    "contentType": "",
+    "status": 200,
+    "contentType": "application/json",
     "body": {
-        "error": "Property \"priority\" cannot be set to a value of type \"string\", must be of type \"integer\"."
+        "success": true,
+        "nodeAggregateId": "mcp-test-about",
+        "property": "priority",
+        "newValue": "5"
     },
     "after": [
         {
@@ -25,7 +28,7 @@
                     "title": "About",
                     "uriPathSegment": "about",
                     "hiddenInMenu": null,
-                    "priority": null,
+                    "priority": 5,
                     "publishedAt": null
                 },
                 "references": {
