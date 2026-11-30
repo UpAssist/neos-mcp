@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.3.4](https://github.com/UpAssist/neos-mcp/compare/1.3.3...1.3.4) (2026-11-30)
+
+
+### Bug Fixes
+
+* preview links work for visitors who are not logged in on Neos 8 ([0c39b98](https://github.com/UpAssist/neos-mcp/commit/0c39b98cd3f04e4d12e833b310f2e42cb6890b01))
+
 ### [1.3.3](https://github.com/UpAssist/neos-mcp/compare/1.3.2...1.3.3) (2026-11-30)
 
 
