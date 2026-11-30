@@ -532,6 +532,7 @@ All at `/neos/mcp/entity/`, using Bearer token auth:
 2. Validates the token against cache (24h TTL)
 3. Activates the preview workspace via `PreviewTokenService`
 4. `WorkspacePreviewAspect` intercepts `ContextFactory->create()` and switches to the preview workspace
+   and lets the anonymous visitor use that one workspace: Neos 8 only allows the public (live) workspace to visitors who are not logged in, so `Context->getWorkspace()` skips the workspace check for exactly the preview workspace. What the visitor may read inside it stays under the normal policy.
 5. The page renders normally — hidden content is **not** shown in previews
 
 Since 1.3.3 preview links are only issued and honoured for the MCP workspace (`mcpWorkspaceName`), never for live, personal or other shared workspaces, and only on `GET` and `HEAD` requests. A preview response carries `Referrer-Policy: no-referrer` and `Cache-Control: private, no-store`, so the token in the URL does not leak to other sites or into shared caches.

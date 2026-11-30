@@ -4,7 +4,9 @@ declare(strict_types=1);
 namespace UpAssist\Neos\Mcp\Aspect;
 
 use Neos\Flow\Annotations as Flow;
+use Neos\ContentRepository\Domain\Service\Context;
 use Neos\Flow\Aop\JoinPointInterface;
+use Neos\Flow\Security\Context as SecurityContext;
 use UpAssist\Neos\Mcp\Service\PreviewTokenService;
 
 /**
@@ -17,6 +19,12 @@ class WorkspacePreviewAspect
      * @var PreviewTokenService
      */
     protected $previewTokenService;
+
+    /**
+     * @Flow\Inject
+     * @var SecurityContext
+     */
+    protected $securityContext;
 
     /**
      * Switch the workspace context to the preview workspace when a valid preview token is active.
@@ -54,5 +62,32 @@ class WorkspacePreviewAspect
             return true;
         }
         return $joinPoint->getAdviceChain()->proceed($joinPoint);
+    }
+
+    /**
+     * Neos 8 only lets an anonymous visitor use the public (live) workspace: Context::getWorkspace() calls
+     * Context::validateWorkspace(), which the Neos.Neos:OtherWorkspacesAccess privilege protects. During an active
+     * preview, let that one call pass for a context of exactly the preview workspace (always the MCP workspace, see
+     * PreviewTokenMiddleware). Authorization checks are off for the workspace lookup and validation only; reading
+     * and rendering its nodes stays under the normal policy (hidden content, node privileges).
+     *
+     * @Flow\Around("within(Neos\ContentRepository\Domain\Service\Context) && method(.*->getWorkspace())")
+     */
+    public function allowPreviewWorkspace(JoinPointInterface $joinPoint): mixed
+    {
+        $previewWorkspace = $this->previewTokenService->getActiveWorkspace();
+        $context = $joinPoint->getProxy();
+        if ($previewWorkspace === null || !$context instanceof Context || $context->getWorkspaceName() !== $previewWorkspace) {
+            return $joinPoint->getAdviceChain()->proceed($joinPoint);
+        }
+
+        // never create the preview workspace as a side effect of a preview request
+        $joinPoint->setMethodArgument('createWorkspaceIfNecessary', false);
+        // Flow 8's withoutAuthorizationChecks() does not return the callback's result
+        $workspace = null;
+        $this->securityContext->withoutAuthorizationChecks(function () use ($joinPoint, &$workspace): void {
+            $workspace = $joinPoint->getAdviceChain()->proceed($joinPoint);
+        });
+        return $workspace;
     }
 }
