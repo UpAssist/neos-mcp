@@ -43,7 +43,20 @@ class CheckEditorAccessTest extends UnitTestCase
             public function sendRequest(RequestInterface $request): ResponseInterface
             {
                 $this->seen[] = $request;
-                $response = $this->responses[$request->getUri()->getPath()] ?? new Response(404);
+                $path = $request->getUri()->getPath();
+                $userAgent = $request->getHeaderLine('User-Agent');
+                // "<User-Agent prefix>|<path>" keys answer only requests with that user agent
+                $response = null;
+                foreach ($this->responses as $key => $candidate) {
+                    if (str_contains($key, '|')) {
+                        [$agent, $agentPath] = explode('|', $key, 2);
+                        if ($agentPath === $path && str_starts_with($userAgent, $agent)) {
+                            $response = $candidate;
+                            break;
+                        }
+                    }
+                }
+                $response ??= $this->responses[$path] ?? new Response(404);
                 if ($response instanceof \Throwable) {
                     throw $response;
                 }
@@ -213,5 +226,50 @@ class CheckEditorAccessTest extends UnitTestCase
 
         self::assertFalse($report['ok']);
         self::assertContains('FAIL Configuration: missing or invalid: oauth.encryptionKey', $report['lines'], implode("\n", $report['lines']));
+    }
+
+    public function testClaudeUserAgentsAreChecked(): void
+    {
+        $seen = [];
+        $report = (new EditorAccessChecker())->check($this->configuration(), $this->client($this->greenResponses(), $seen));
+
+        $agents = array_map(static fn (RequestInterface $request): string => $request->getHeaderLine('User-Agent'), $seen);
+        self::assertContains('Claude-User', $agents);
+        self::assertNotEmpty(array_filter($agents, static fn (string $agent): bool => str_starts_with($agent, 'python-httpx')));
+        self::assertContains('OK Claude user agents: requests as Claude-User and python-httpx reach Neos', $report['lines'], implode("\n", $report['lines']));
+    }
+
+    public function testClaudeUserBlockedBeforeNeosFails(): void
+    {
+        $responses = $this->greenResponses();
+        $responses['Claude-User|/neos/mcp/server'] = new Response(403, [], 'Your request was blocked.');
+        $report = (new EditorAccessChecker())->check($this->configuration(), $this->client($responses));
+        $output = implode("\n", $report['lines']);
+
+        self::assertFalse($report['ok']);
+        self::assertStringContainsString('FAIL Claude user agents: /neos/mcp/server answered HTTP 403 without a WWW-Authenticate challenge to User-Agent "Claude-User"', $output);
+        self::assertStringContainsString('blocked before Neos', $output);
+        self::assertStringContainsString('Cloudflare', $output);
+    }
+
+    public function testPythonHttpxBlockedOnMetadataFails(): void
+    {
+        $responses = $this->greenResponses();
+        $responses['python-httpx|/.well-known/oauth-authorization-server'] = new Response(403);
+        $report = (new EditorAccessChecker())->check($this->configuration(), $this->client($responses));
+
+        self::assertFalse($report['ok']);
+        self::assertStringContainsString('FAIL Claude user agents: /.well-known/oauth-authorization-server answered HTTP 403 to User-Agent "python-httpx', implode("\n", $report['lines']));
+    }
+
+    public function testUserAgentCheckIsSkippedWhenTheEndpointFailsAnyway(): void
+    {
+        $responses = $this->greenResponses();
+        $responses['/neos/mcp/server'] = new Response(403);
+        $report = (new EditorAccessChecker())->check($this->configuration(), $this->client($responses));
+
+        foreach ($report['lines'] as $line) {
+            self::assertStringNotContainsString('Claude user agents', $line);
+        }
     }
 }

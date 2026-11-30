@@ -13,6 +13,7 @@ Not tagged yet: 2.6.0 ships together with 1.4.0 (Neos 8).
 * `./flow mcp:generateKeys` generates the OAuth keys, `./flow mcp:checkEditorAccess --url=<base>` checks the server setup (header, metadata, port, challenge)
 * new requirements: `mcp/sdk` `0.10.*`, `league/oauth2-server` `^8.5` (PHP stays `^8.2`); run `./flow doctrine:migrate` (OAuth token tables and the AI workspace records)
 * CI job "Editor access parity": the shared files of Editor access must be identical on `main` and `1.x`
+* `./flow mcp:checkEditorAccess` also calls the endpoint as `Claude-User` and the metadata as `python-httpx`, and reports a CDN or firewall (Cloudflare's bot protection, for one) that blocks Claude before Neos; README: allow both user agents and the Anthropic IP ranges in a CDN
 
 Neos 9 only:
 
