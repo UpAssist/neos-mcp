@@ -1,8 +1,8 @@
 {
-    "status": 500,
+    "status": 400,
     "contentType": "",
     "body": {
-        "error": "Read access denied for workspace \"nope\": User is a Neos Administrator without explicit role for workspace \"nope\""
+        "error": "Workspace 'nope' does not exist. Call setupWorkspace first."
     },
     "after": [
         {

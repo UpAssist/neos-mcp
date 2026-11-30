@@ -1,7 +1,9 @@
 {
-    "status": 500,
+    "status": 400,
     "contentType": "",
-    "body": "(not JSON) \nUncaught Exception in Flow #1729014760: Read access denied for workspace \"nope\": User is a Neos Administrator without explicit role for workspace \"nope\"",
+    "body": {
+        "error": "Workspace 'nope' does not exist. Call setupWorkspace first."
+    },
     "after": [
         {
             "request": "GET getDocumentProperties {\"nodeAggregateId\":\"mcp-test-about\",\"workspace\":\"live\",\"dimensions\":{\"language\":\"de\"}}",

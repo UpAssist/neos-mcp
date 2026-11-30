@@ -302,6 +302,7 @@ class McpBridgeController extends ActionController
             $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'parentNodeAggregateId and nodeType are required']));
         }
         $this->ensureMcpWorkspaceOr500();
+        $this->requireWorkspace($workspace);
         $this->assignFromService(fn () => $this->contentWriteService->createContentNodeInSite(
             $this->requestedSite,
             $workspace,
@@ -327,6 +328,7 @@ class McpBridgeController extends ActionController
             $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'parentNodeAggregateId and nodeType are required']));
         }
         $this->ensureMcpWorkspaceOr500();
+        $this->requireWorkspace($workspace);
         $this->assignFromService(fn () => $this->contentWriteService->createDocumentNodeInSite(
             $this->requestedSite,
             $workspace,
@@ -357,6 +359,7 @@ class McpBridgeController extends ActionController
             $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'Provide exactly one of insertBefore, insertAfter, or newParentId']));
         }
         $this->ensureMcpWorkspaceOr500();
+        $this->requireWorkspace($workspace);
         $this->assignFromService(fn () => $this->contentWriteService->moveNodeInSite(
             $this->requestedSite,
             $workspace,
@@ -395,6 +398,7 @@ class McpBridgeController extends ActionController
             $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'nodeAggregateId and property are required']));
         }
         $this->ensureMcpWorkspaceOr500();
+        $this->requireWorkspace($workspace);
         $this->assignFromService(fn () => $this->contentWriteService->updateNodePropertyInSite(
             $this->requestedSite,
             $workspace,
@@ -413,6 +417,7 @@ class McpBridgeController extends ActionController
             $this->throwStatus(400, 'Bad Request', json_encode(['error' => 'nodeAggregateId is required']));
         }
         $this->ensureMcpWorkspace();
+        $this->requireWorkspace($workspace);
         $this->assignFromService(fn () => $this->contentWriteService->deleteNodeInSite(
             $this->requestedSite,
             $workspace,
@@ -442,6 +447,7 @@ class McpBridgeController extends ActionController
         // Validated before the workspace is ensured, as before; the service parses it again.
         $this->parseDimensionsArgument($sourceDimensions);
         $this->ensureMcpWorkspace();
+        $this->requireWorkspace($workspace);
         $this->assignFromService(fn () => $this->contentWriteService->createNodeVariantInSite(
             $this->requestedSite,
             $workspace,
