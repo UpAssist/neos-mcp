@@ -588,6 +588,7 @@ While `enabled` is `false` the endpoints answer `404`; with `enabled: true` but 
 - **The `Authorization` header must reach PHP.** nginx with PHP-FPM: `fastcgi_param HTTP_AUTHORIZATION $http_authorization;`. Apache: `CGIPassAuth On` (needs Apache 2.4.13 or newer). `REDIRECT_HTTP_AUTHORIZATION` is not enough, and there is no `X-MCP-Token` fallback for Editor access (Claude only sends `Authorization`).
 - **HTTPS on port 443.** The `resourceUrl` must be exactly what editors enter in the connector.
 - **Firewall/WAF:** claude.ai and Claude Desktop connect from Anthropic's cloud, from `160.79.104.0/21` and `153.61.208.0/20`. Allow these ranges before testing.
+- **CDN or bot protection (Cloudflare and the like):** claude.ai and Claude Desktop call the MCP server with the user agent `Claude-User` and fetch the OAuth metadata and tokens with `python-httpx`. Cloudflare's bot protection (Bot Fight Mode, WAF or security rules) can answer them with `403` ("Your request was blocked.") before Neos sees anything, also on `*.trycloudflare.com` tunnels. Allow both user agents and the IP ranges above, for example with a WAF skip rule. `mcp:checkEditorAccess` calls the server as `Claude-User` and `python-httpx` and reports such a block; a block on the IP ranges alone cannot be seen from the server itself.
 - **Request size:** limit request bodies for `/neos/mcp/server` to about 4 MiB at the web server (nginx: `client_max_body_size 4m;`, Apache: `LimitRequestBody 4194304`).
 - **Reverse proxy:** the `Host` header that reaches Neos must be the public host of `resourceUrl`, otherwise the endpoint answers `403`.
 - If another global authentication provider has its own entry point, it can replace the `401` challenge Claude needs to start the login. Check this with `mcp:checkEditorAccess`.
@@ -617,7 +618,7 @@ Only users with the role `UpAssist.Neos.Mcp:EditorAccess` can connect. They find
 ./flow mcp:checkEditorAccess --url=https://www.example.com
 ```
 
-Pass the base URL with `--url`; without it the `resourceUrl` setting is used. The command checks the configuration, port 443, the three metadata URLs, the `401` challenge of the MCP endpoint (with the `Host` of `resourceUrl`) and whether the `Authorization` header reaches PHP (it sends `Bearer test`, never a real token). It prints one `OK`/`FAIL` line per check and exits with `1` on any failure. It also reminds you of the IP ranges and the body size limit, which it cannot test.
+Pass the base URL with `--url`; without it the `resourceUrl` setting is used. The command checks the configuration, port 443, the three metadata URLs, the `401` challenge of the MCP endpoint (with the `Host` of `resourceUrl`) whether the `Authorization` header reaches PHP (it sends `Bearer test`, never a real token), and whether the MCP endpoint and the metadata still answer when called with Claude's user agents `Claude-User` and `python-httpx` (a `403` without a `WWW-Authenticate` challenge means a CDN or firewall blocks Claude before Neos). It prints one `OK`/`FAIL` line per check and exits with `1` on any failure. It also reminds you of the IP ranges and the body size limit, which it cannot test.
 
 ### What the assistant does in Editor access
 

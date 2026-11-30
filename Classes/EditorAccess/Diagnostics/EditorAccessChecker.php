@@ -20,6 +20,12 @@ final class EditorAccessChecker
     public const NGINX_HINT = 'fastcgi_param HTTP_AUTHORIZATION $http_authorization;';
     public const APACHE_HINT = 'CGIPassAuth On';
 
+    /** claude.ai and Claude Desktop call the MCP server with this user agent */
+    public const CLAUDE_USER_AGENT = 'Claude-User';
+
+    /** and fetch the OAuth metadata and tokens with an HTTP client that sends this one */
+    public const OAUTH_USER_AGENT = 'python-httpx/0.28.1';
+
     /**
      * @return array{ok: bool, lines: list<string>}
      */
@@ -98,7 +104,7 @@ final class EditorAccessChecker
             $this->requestChecks($client, $base, $resourceHost, $add);
         }
 
-        $add('INFO', 'Claude calls from the Anthropic egress IP ranges 160.79.104.0/21 and 153.61.208.0/20: allow them in the firewall.');
+        $add('INFO', 'Claude calls from the Anthropic egress IP ranges 160.79.104.0/21 and 153.61.208.0/20: allow them in the firewall and the CDN (Cloudflare and the like). A block on these ranges cannot be seen from this server.');
         $add('INFO', 'Limit request bodies for /neos/mcp/server in the web server to about 4 MiB (client_max_body_size 4m in nginx, LimitRequestBody 4194304 in Apache).');
 
         return ['ok' => $ok, 'lines' => $lines];
@@ -127,6 +133,7 @@ final class EditorAccessChecker
             $add('FAIL', 'MCP server /neos/mcp/server: ' . $error);
         } elseif ($response->getStatusCode() === 401 && str_contains($response->getHeaderLine('WWW-Authenticate'), 'resource_metadata')) {
             $add('OK', 'MCP server /neos/mcp/server: 401 with the resource_metadata challenge (routing and entry point work)');
+            $this->userAgentChecks($client, $base, $resourceHost, $add);
         } else {
             $add('FAIL', sprintf(
                 'MCP server /neos/mcp/server: HTTP %d without a resource_metadata challenge (expected 401 with WWW-Authenticate: Bearer resource_metadata=...)',
@@ -152,6 +159,47 @@ final class EditorAccessChecker
         $add('FAIL', 'Authorization header: the web server does not pass it on to PHP, so Claude can never sign in. Add:');
         $add('INFO', '  nginx:  ' . self::NGINX_HINT);
         $add('INFO', '  Apache: ' . self::APACHE_HINT);
+    }
+
+    /**
+     * A CDN or firewall in front of Neos (Cloudflare's bot protection, for one) may block the user agents Claude uses,
+     * while the plain requests above pass. Such a block never reaches Neos: no WWW-Authenticate challenge.
+     *
+     * @param callable(string, string): void $add
+     */
+    private function userAgentChecks(ClientInterface $client, string $base, string $resourceHost, callable $add): void
+    {
+        $failures = [];
+        $response = $this->get($client, $base . '/neos/mcp/server', $resourceHost, ['User-Agent' => self::CLAUDE_USER_AGENT], $error);
+        if ($response === null) {
+            $failures[] = sprintf('/neos/mcp/server with User-Agent "%s": %s', self::CLAUDE_USER_AGENT, $error);
+        } elseif ($response->getStatusCode() !== 401 || !str_contains($response->getHeaderLine('WWW-Authenticate'), 'resource_metadata')) {
+            $failures[] = sprintf(
+                '/neos/mcp/server answered HTTP %d without a WWW-Authenticate challenge to User-Agent "%s"',
+                $response->getStatusCode(),
+                self::CLAUDE_USER_AGENT
+            );
+        }
+        $response = $this->get($client, $base . '/.well-known/oauth-authorization-server', $resourceHost, ['User-Agent' => self::OAUTH_USER_AGENT], $error);
+        if ($response === null) {
+            $failures[] = sprintf('/.well-known/oauth-authorization-server with User-Agent "%s": %s', self::OAUTH_USER_AGENT, $error);
+        } elseif ($response->getStatusCode() !== 200) {
+            $failures[] = sprintf(
+                '/.well-known/oauth-authorization-server answered HTTP %d to User-Agent "%s" (expected 200)',
+                $response->getStatusCode(),
+                self::OAUTH_USER_AGENT
+            );
+        }
+
+        if ($failures === []) {
+            $add('OK', 'Claude user agents: requests as Claude-User and python-httpx reach Neos');
+            return;
+        }
+        foreach ($failures as $failure) {
+            $add('FAIL', 'Claude user agents: ' . $failure);
+        }
+        $add('INFO', '  The request is blocked before Neos, by a CDN or firewall (Cloudflare: Bot Fight Mode, WAF or security rules).');
+        $add('INFO', '  Allow the user agents Claude-User and python-httpx and the IP ranges 160.79.104.0/21 and 153.61.208.0/20.');
     }
 
     /**
