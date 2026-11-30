@@ -142,7 +142,16 @@ UpAssist:
       mcpWorkspaceName: 'mcp'
       mcpWorkspaceTitle: 'MCP Review'
       mcpWorkspaceDescription: 'Shared workspace for AI-assisted content changes, pending human review'
+      preview:
+        # the auth provider factory that the preview wraps, see "Preview links and your own auth provider" below
+        wrappedAuthProviderFactory: 'Neos\Neos\Security\ContentRepositoryAuthProvider\ContentRepositoryAuthProviderFactory'
 ```
+
+### Preview links and your own auth provider
+
+A preview link (`?_mcpPreview=`) lets an anonymous visitor read the token's workspace, and nothing else: it is not a login, and policies, the firewall and CSRF protection apply as usual. It works on `GET` and `HEAD` requests only.
+
+To grant that one read, the package sets the auth provider factory of the `default` content repository preset (`Neos.ContentRepositoryRegistry.presets.default.authProvider.factoryObjectName`) to `UpAssist\Neos\Mcp\Security\PreviewAuthProviderFactory`. That factory builds the auth provider of `UpAssist.Neos.Mcp.preview.wrappedAuthProviderFactory` (Neos' own by default) and only adds the preview read on top. If your site uses its own auth provider factory, set it in `wrappedAuthProviderFactory` instead of in the preset; a content repository that sets `authProvider` itself does not get previews.
 
 ## What the AI can do
 
@@ -411,11 +420,11 @@ List all document nodes. Optional parameter: `workspace` (default: `mcp`).
 
 ### POST /neos/mcp/getPageContent
 
-Get all content nodes for a page. Parameters: `nodePath` (required), `workspace` (default: `mcp`).
+Get all content nodes for a page. Parameters: `nodeAggregateId` (required), `workspace` (default: `mcp`).
 
 ### POST /neos/mcp/getDocumentProperties
 
-Get document-level properties. Parameters: `nodePath` (required), `workspace` (default: `mcp`).
+Get document-level properties. Parameters: `nodeAggregateId` (required), `workspace` (default: `mcp`).
 
 ### POST /neos/mcp/listNodeTypes
 
@@ -451,7 +460,7 @@ List unpublished changes. Parameters: `workspace` (default: `mcp`), `site` (opti
 
 ### POST /neos/mcp/getPreviewUrl
 
-Generate a 24-hour preview URL. Parameters: `nodePath` (required), `workspace` (default: `mcp`). The URL uses the primary domain of the node's site (falling back to the request host); the response contains the node name of that `site`.
+Generate a 24-hour preview URL. Parameters: `nodeAggregateId` (required), `workspace` (default: `mcp`). The URL uses the primary domain of the node's site (falling back to the request host); the response contains the node name of that `site`.
 
 ### GET /neos/mcp/listAssets
 
@@ -535,6 +544,7 @@ All at `/neos/mcp/entity/`, using Bearer token auth:
 | `ApiTokenProvider` | Flow security authentication provider (Bearer token to Neos roles) |
 | `PreviewTokenMiddleware` | HTTP middleware that activates workspace preview from `?_mcpPreview=` tokens |
 | `PreviewTokenService` | Singleton holding the active preview workspace for the current request |
+| `PreviewAuthProvider` | Wraps the content repository's auth provider; grants reading the active preview workspace only |
 | `WorkspacePreviewAspect` | AOP aspect that switches ContentRepository context to the preview workspace |
 | `ReviewStatusService` | Tracks MCP changes, creates changelog entries, clears on approval |
 | `ReviewStatusNodeInfoAspect` | Injects review status into Neos UI tree node data |
@@ -544,8 +554,11 @@ All at `/neos/mcp/entity/`, using Bearer token auth:
 1. `PreviewTokenMiddleware` reads the `_mcpPreview` query parameter
 2. Validates the token against cache (24h TTL)
 3. Activates the preview workspace via `PreviewTokenService`
-4. `WorkspacePreviewAspect` intercepts `ContextFactory->create()` and switches to the preview workspace
-5. The page renders normally — hidden content is **not** shown in previews
+4. `WorkspacePreviewAspect` renders the requested page from the preview workspace instead of live
+5. `PreviewAuthProvider` lets this request read the preview workspace; every other authorization decision is Neos' own
+6. The page renders normally — hidden content is **not** shown in previews
+
+Up to 2.5.0 a valid token switched off all authorization checks for the request, on any route. Since 2.5.1 it only grants reading its own workspace, on `GET` and `HEAD` requests.
 
 </details>
 

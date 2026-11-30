@@ -5,9 +5,18 @@ UpAssist:
       mcpWorkspaceName: 'mcp'
       mcpWorkspaceTitle: 'MCP Review'
       mcpWorkspaceDescription: 'Shared workspace for AI-assisted content changes, pending human review'
+      preview:
+        # The auth provider factory that UpAssist\Neos\Mcp\Security\PreviewAuthProviderFactory wraps. A site that
+        # configures its own auth provider factory sets it here instead of in the content repository preset.
+        wrappedAuthProviderFactory: 'Neos\Neos\Security\ContentRepositoryAuthProvider\ContentRepositoryAuthProviderFactory'
 
 Neos:
   ContentRepositoryRegistry:
+    presets:
+      default:
+        # Lets a valid ?_mcpPreview= token read its own workspace and nothing else; see PreviewAuthProvider.
+        authProvider:
+          factoryObjectName: 'UpAssist\Neos\Mcp\Security\PreviewAuthProviderFactory'
     contentRepositories:
       default:
         commandHooks:
