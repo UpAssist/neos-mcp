@@ -684,6 +684,12 @@ Not offered: `neos_setup_workspace`, `neos_get_preview_url` and `neos_restart`.
 
 Uploaded assets are not workspace content: `neos_upload_asset` puts the file into the shared Media Manager at once, where other editors see it and its resource URL is public, also before anything is published. Missing tags and asset collections are created for the whole site.
 
+### Several sites
+
+- **One Neos installation with several sites:** one connector is enough. The assistant lists the sites with `neos_list_sites` and passes `site` to `neos_get_site_context`, `neos_list_pages`, `neos_list_pending_changes` and `neos_publish_changes` for the site the editor names (see [Multi-site](#multi-site)). Neos' own privileges still decide what the editor may change on each site. All sites share the one AI workspace of that user; publishing with `site` publishes only that site's changes.
+- **Several Neos installations:** one connector per installation. Each has its own connector URL (`https://<host>/neos/mcp/server`, shown in the module "AI-assistent"), its own login and its own consent. Give each connector a recognisable name in Claude, for instance the name of the site, so the editor and the assistant can tell them apart.
+- On Neos 9 all these sites must be in the content repository of the default site (see [Neos 9: one content repository](#neos-9-one-content-repository)).
+
 ### Neos 9: the AI workspace record
 
 On Neos 9 another editor could create a workspace with the same name, title and roles. So Editor access stores a record of every AI workspace it creates (table `upassist_neos_mcp_aiworkspace`): the user it was created for and the `WorkspaceWasCreated` event of that workspace. An existing workspace named `mcp-<hash>` is only used when the record names this user and exactly that creation event, and the workspace still has its shape (base `live`, shared, no owner, only *Manager* for the user). Otherwise the tools answer `409` with *"Workspace 'mcp-…' exists but is not the AI workspace of this user. Ask an administrator to remove or rename the workspace 'mcp-…'."*, and the system log has a warning with the reason (possible squatting).
