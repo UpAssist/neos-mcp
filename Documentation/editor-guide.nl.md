@@ -22,6 +22,8 @@ Je hoeft je geen zorgen te maken dat er iets ongemerkt live gaat:
 
 Op dezelfde pagina staan de stappen hieronder ook kort beschreven.
 
+![De module AI-assistent in Neos, met de connector-URL en je verbindingen](images/editor-guide/module.png)
+
 ## Stap 2: koppelen
 
 ### In claude.ai of Claude Desktop
@@ -31,7 +33,12 @@ Op dezelfde pagina staan de stappen hieronder ook kort beschreven.
 3. Geef de connector een herkenbare naam, bijvoorbeeld de naam van je website, en plak de connector-URL.
 4. Klik op **Connect**.
 5. Er opent een pagina van je eigen website. Log zo nodig in met je Neos-account.
+
+   ![De inlogpagina van Neos](images/editor-guide/login.jpg)
+
 6. Je ziet de vraag **AI-assistent koppelen**: Claude wil namens jou werken op de website. Kies **Toestaan**.
+
+   ![De vraag "AI-assistent koppelen" met de knoppen Weigeren en Toestaan](images/editor-guide/consent.png)
 
 Je bent terug in Claude en de connector staat aan. Je kunt nu in een gesprek om hulp vragen bij je website.
 
@@ -76,6 +83,21 @@ Alles wat Claude verandert, staat in jouw **AI-werkruimte**. Die werkruimte heet
 2. Open bij **AI – je naam** de beoordeling. De knop heet in Neos 8 **Herziening** en in Neos 9 **Controleer**.
 3. Bekijk per wijziging wat er veranderd is.
 4. **Publiceer** wat goed is en **verwerp** wat niet goed is.
+
+Zo ziet dat eruit in Neos 9:
+
+![De lijst met werkruimten in Neos 9, met bij "AI – Rita Redacteur" de knop Controleer](images/editor-guide/workspaces-neos9.png)
+
+![De beoordeling van de AI-werkruimte in Neos 9: per wijziging de oude en de nieuwe waarde](images/editor-guide/review-neos9.png)
+
+<details>
+<summary>Zo ziet het eruit in Neos 8</summary>
+
+![De lijst met werkruimten in Neos 8, met bij "AI – Rita Redacteur" de knop Herziening](images/editor-guide/workspaces-neos8.png)
+
+![De beoordeling van de AI-werkruimte in Neos 8](images/editor-guide/review-neos8.png)
+
+</details>
 
 Je kunt Claude ook vragen om te publiceren, bijvoorbeeld "Publiceer de wijzigingen op de pagina Open dag". Claude doet dat alleen als je er zelf om vraagt. Om te mogen publiceren heb je in Neos zelf ook het recht nodig om live te zetten.
 
