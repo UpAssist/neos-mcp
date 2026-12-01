@@ -4,6 +4,20 @@
 
 This package adds an HTTP bridge to your Neos CMS installation that AI tools like Claude Code and Cursor can connect to via the [Model Context Protocol (MCP)](https://modelcontextprotocol.io). The AI can read pages, create and edit content, manage assets, and generate preview links. All changes are staged in a separate workspace so an editor can review before publishing.
 
+## What's new?
+
+### Editor access: Claude for your editors (2.6 for Neos 9, 1.4 for Neos 8)
+
+Until now this package was for developers: one shared token, set up in Claude Code or Cursor. **Editor access** brings it to the people who actually write the content. An editor adds your site as a connector in claude.ai, Claude Desktop or Claude Code, logs in with their own Neos account, and from then on simply asks Claude: *"Create a news item about the open day"*, *"Check the contact page for typos"*, *"Prepare the German translation of About us"*.
+
+- **The editor's own account and rights.** Claude acts with the roles of that user (OAuth 2.1 with the normal Neos login and a consent step), so Neos' privileges apply: what the editor may not change, Claude cannot change either.
+- **Nothing goes live by surprise.** All changes go to a private AI workspace per editor, reviewed under *Management → Workspaces*. Claude only publishes when the editor explicitly asks for it.
+- **Self-service in the backend.** The module *AI assistant* shows the connector URL, the steps to connect, and the editor's connections with a revoke button; administrators see and revoke all connections.
+- **Easy to set up and to check.** `./flow mcp:generateKeys`, a few settings and a role; `./flow mcp:checkEditorAccess` checks the server, including a CDN or firewall that blocks Claude.
+- **Ready to hand to editors.** A step-by-step guide with screenshots in [English](Documentation/editor-guide.en.md), [Dutch](Documentation/editor-guide.nl.md) and [German](Documentation/editor-guide.de.md); the backend texts are in English, Dutch and German.
+
+Editor access is off by default and leaves Developer access unchanged. Set it up with [Editor access](#editor-access); the full list of changes is in the [CHANGELOG](CHANGELOG.md).
+
 ## Which access do you need?
 
 | | **Developer access** | **Editor access** |
