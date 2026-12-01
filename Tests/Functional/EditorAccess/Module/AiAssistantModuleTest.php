@@ -137,6 +137,7 @@ class AiAssistantModuleTest extends OAuthFlowTestCase
 
         self::assertSame(200, $response->getStatusCode(), substr($html, 0, 1500));
         self::assertStringContainsString('https://neos.test/neos/mcp/server', $html);
+        self::assertStringContainsString('Plugins', $html);
         self::assertStringContainsString('Customize', $html);
         self::assertStringContainsString('Add custom connector', $html);
         self::assertStringContainsString('claude mcp add --transport http', $html);

@@ -78,13 +78,13 @@
                 <source>Claude.ai and Claude Desktop</source>
             </trans-unit>
             <trans-unit id="module.desktop.step1" xml:space="preserve">
-                <source>Open Claude (claude.ai or Claude Desktop) and go to Customize → Connectors.</source>
+                <source>Open Claude (claude.ai or Claude Desktop) and go to Plugins (in some versions Customize → Connectors).</source>
             </trans-unit>
             <trans-unit id="module.desktop.step2" xml:space="preserve">
-                <source>Choose "Add custom connector", give it a name and paste the connector URL.</source>
+                <source>Click Add, choose "Add custom connector", give it a name and paste the connector URL.</source>
             </trans-unit>
             <trans-unit id="module.desktop.step3" xml:space="preserve">
-                <source>Click Connect, sign in to Neos if asked and choose Allow.</source>
+                <source>Click Continue (and Connect if Claude shows it), sign in to Neos if asked and choose Allow.</source>
             </trans-unit>
             <trans-unit id="module.code.title" xml:space="preserve">
                 <source>Claude Code</source>
