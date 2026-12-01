@@ -103,16 +103,16 @@
                 <target>Claude.ai en Claude Desktop</target>
             </trans-unit>
             <trans-unit id="module.desktop.step1" xml:space="preserve">
-                <source>Open Claude (claude.ai or Claude Desktop) and go to Customize → Connectors.</source>
-                <target>Open Claude (claude.ai of Claude Desktop) en ga naar Customize → Connectors.</target>
+                <source>Open Claude (claude.ai or Claude Desktop) and go to Plugins (in some versions Customize → Connectors).</source>
+                <target>Open Claude (claude.ai of Claude Desktop) en ga naar Plugins (in sommige versies Customize → Connectors).</target>
             </trans-unit>
             <trans-unit id="module.desktop.step2" xml:space="preserve">
-                <source>Choose "Add custom connector", give it a name and paste the connector URL.</source>
-                <target>Kies "Add custom connector", geef de connector een naam en plak de connector-URL.</target>
+                <source>Click Add, choose "Add custom connector", give it a name and paste the connector URL.</source>
+                <target>Klik op Add, kies "Add custom connector", geef de connector een naam en plak de connector-URL.</target>
             </trans-unit>
             <trans-unit id="module.desktop.step3" xml:space="preserve">
-                <source>Click Connect, sign in to Neos if asked and choose Allow.</source>
-                <target>Klik op Connect, log zo nodig in bij Neos en kies Toestaan.</target>
+                <source>Click Continue (and Connect if Claude shows it), sign in to Neos if asked and choose Allow.</source>
+                <target>Klik op Continue (en op Connect als Claude daarom vraagt), log zo nodig in bij Neos en kies Toestaan.</target>
             </trans-unit>
             <trans-unit id="module.code.title" xml:space="preserve">
                 <source>Claude Code</source>
