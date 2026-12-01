@@ -569,6 +569,8 @@ All at `/neos/mcp/entity/`, using Bearer token auth:
 
 Editor access lets editors connect Claude (claude.ai, Claude Desktop, Claude Code) to Neos with their own account. Claude talks to the remote MCP endpoint `/neos/mcp/server`; the editor logs in with the normal Neos login and gives consent once. Claude then acts with the roles of that user, so Neos node privileges apply: what the editor may not edit in Neos, the assistant may not edit either. Available from 1.4 (Neos 8) and 2.6 (Neos 9).
 
+For editors there is a step-by-step guide: [Claude koppelen aan Neos](Documentation/editor-guide.nl.md) (Dutch; English and German will follow). It covers connecting in claude.ai, Claude Desktop and Claude Code, reviewing and publishing, managing connections and common problems.
+
 It needs the MCP SDK (`mcp/sdk`) and `league/oauth2-server`, which `composer require` installs together with the package. After an update run `./flow doctrine:migrate` (the OAuth tokens and the AI workspace records are stored in tables prefixed `upassist_neos_mcp_`).
 
 ### 1. Generate the keys
