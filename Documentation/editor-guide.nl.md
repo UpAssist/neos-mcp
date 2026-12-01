@@ -28,10 +28,16 @@ Op dezelfde pagina staan de stappen hieronder ook kort beschreven.
 
 ### In claude.ai of Claude Desktop
 
-1. Open Claude en ga naar **Customize → Connectors**.
-2. Kies **Add custom connector**.
+1. Open Claude en ga in de zijbalk naar **Plugins**. Zie je dat niet, kijk dan onder **Customize → Connectors**: Claude past de namen van menu's af en toe aan.
+2. Klik rechtsboven op **Add** en kies **Add custom connector**.
+
+   ![In Claude onder Plugins: het menu Add met "Add custom connector"](images/editor-guide/claude-add-menu.png)
+
 3. Geef de connector een herkenbare naam, bijvoorbeeld de naam van je website, en plak de connector-URL.
-4. Klik op **Connect**.
+
+   ![Het venster "Add custom connector" met een naam en de connector-URL](images/editor-guide/claude-add-dialog.png)
+
+4. Klik op **Continue**. Krijg je daarna een knop **Connect** te zien, klik daar dan op.
 5. Er opent een pagina van je eigen website. Log zo nodig in met je Neos-account.
 
    ![De inlogpagina van Neos](images/editor-guide/login.jpg)
