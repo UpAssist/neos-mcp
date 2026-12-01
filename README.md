@@ -642,6 +642,11 @@ Not offered: `neos_setup_workspace`, `neos_get_preview_url` and `neos_restart`.
 
 Uploaded assets are not workspace content: `neos_upload_asset` puts the file into the shared Media Manager at once, where other editors see it and its resource URL is public, also before anything is published. Missing tags and asset collections are created for the whole site.
 
+### Several sites
+
+- **One Neos installation with several sites:** one connector is enough. The assistant lists the sites with `neos_list_sites` and passes `site` to `neos_get_site_context`, `neos_list_pages`, `neos_list_pending_changes` and `neos_publish_changes` for the site the editor names (see [Multi-site](#multi-site)). Neos' own privileges still decide what the editor may change on each site. All sites share the one AI workspace of that user; publishing with `site` publishes only that site's changes.
+- **Several Neos installations:** one connector per installation. Each has its own connector URL (`https://<host>/neos/mcp/server`, shown in the module "AI-assistent"), its own login and its own consent. Give each connector a recognisable name in Claude, for instance the name of the site, so the editor and the assistant can tell them apart.
+
 ## Architecture
 
 <details>
