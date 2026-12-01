@@ -2,9 +2,7 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
-## Unreleased – Editor access
-
-Not tagged yet: 1.4.0 ships together with 2.6.0 (Neos 9).
+## [1.4.0](https://github.com/UpAssist/neos-mcp/compare/1.3.4...1.4.0) (2026-12-01)
 
 ### Features
 
