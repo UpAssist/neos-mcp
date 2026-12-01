@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [2.6.1](https://github.com/UpAssist/neos-mcp/compare/2.6.0...2.6.1) (2026-12-01)
+
+
+### Features
+
+* **editor-access:** German translation of the module, consent pages and assistant instructions ([010790a](https://github.com/UpAssist/neos-mcp/commit/010790a6a3c92bb0aeca2429aaecf0e84c3d6647))
+
+
+### Bug Fixes
+
+* **editor-access:** module steps follow Claude's current menus (Plugins → Add → Add custom connector → Continue) ([3052f78](https://github.com/UpAssist/neos-mcp/commit/3052f783405e0e6b6a257470d476c08565325f45))
+
 ## [2.6.0](https://github.com/UpAssist/neos-mcp/compare/2.5.2...2.6.0) (2026-12-01)
 
 ### Features
