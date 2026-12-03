@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.4.2](https://github.com/UpAssist/neos-mcp/compare/1.4.1...1.4.2) (2026-12-03)
+
+
+### Bug Fixes
+
+* **editor-access:** module label translated in the Neos UI menu (autoInclude EditorAccess) ([3602b99](https://github.com/UpAssist/neos-mcp/commit/3602b995fbd1fbba309636fa989118cccfdecd76))
+
 ### [1.4.1](https://github.com/UpAssist/neos-mcp/compare/1.4.0...1.4.1) (2026-12-01)
 
 
