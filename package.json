@@ -1,6 +1,6 @@
 {
   "name": "upassist.neos-mcp",
-  "version": "2.6.1",
+  "version": "2.6.2",
   "description": "HTTP bridge for AI-assisted Neos CMS content management via MCP.",
   "scripts": {
     "release:prerelease": "npx standard-version -t '' -r patch --prerelease && git push --follow-tags",
