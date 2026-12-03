@@ -22,6 +22,11 @@ UpAssist:
 
 Neos:
   Neos:
+    # The Neos UI (content module menu) translates labels in the browser, from the sources listed here only.
+    userInterface:
+      translation:
+        autoInclude:
+          'UpAssist.Neos.Mcp': ['EditorAccess']
     # Editor access: the backend module "AI-assistent" in the management section of the menu (the user section is not
     # listed in the menu). Visible only with the module privilege UpAssist.Neos.Mcp:Module.AiAssistant (Policy.yaml):
     # the role UpAssist.Neos.Mcp:EditorAccess and administrators.
