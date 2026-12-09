@@ -3,9 +3,12 @@ declare(strict_types=1);
 
 namespace UpAssist\Neos\Mcp\Service\Content;
 
+use Neos\ContentRepository\Domain\Model\NodeInterface;
+use Neos\ContentRepository\Domain\Model\Workspace;
 use Neos\ContentRepository\Domain\Repository\WorkspaceRepository;
 use Neos\Flow\Annotations as Flow;
 use Neos\Flow\Persistence\PersistenceManagerInterface;
+use Neos\Neos\Fusion\Cache\ContentCacheFlusher;
 use Neos\Neos\Service\PublishingService;
 use UpAssist\Neos\Mcp\Service\BridgeException;
 use UpAssist\Neos\Mcp\Service\SiteService;
@@ -51,6 +54,12 @@ class PublishService
     protected $persistenceManager;
 
     /**
+     * @Flow\Inject
+     * @var ContentCacheFlusher
+     */
+    protected $contentCacheFlusher;
+
+    /**
      * Publishes the unpublished nodes of $workspaceName. With a $site (site node name) only that
      * site's changes are published; the changes of other sites stay in the workspace. Without it
      * the changes of all sites are published. $dimensions (dimension => preset, [] = all) limits
@@ -81,6 +90,7 @@ class PublishService
         if ($count > 0) {
             $this->publishingService->publishNodes($unpublished);
             $this->persistenceManager->persistAll();
+            $this->flushContentCache($unpublished, $workspace->getBaseWorkspace());
         }
 
         return [
@@ -91,6 +101,25 @@ class PublishService
             'dimensions' => $dimensions === [] ? null : $dimensions,
             'targetWorkspace' => 'live',
         ];
+    }
+
+    /**
+     * Registers every published node with the content cache flusher. Neos' PublishingService::publishNode() publishes
+     * a document together with its content but emits nodePublished only for the document. Content nodes that come
+     * after their document in the list are then already published and get no signal of their own, so a content
+     * element with its own cache entry (tagged Node_<live>_<id>, e.g. an image in a column) kept showing its old
+     * version. A node that did get the signal is registered twice, which the flusher handles (its tags are a set).
+     *
+     * @param NodeInterface[] $nodes
+     */
+    private function flushContentCache(array $nodes, ?Workspace $targetWorkspace): void
+    {
+        if ($targetWorkspace === null) {
+            return;
+        }
+        foreach ($nodes as $node) {
+            $this->contentCacheFlusher->registerNodeChange($node, $targetWorkspace);
+        }
     }
 
     /**
