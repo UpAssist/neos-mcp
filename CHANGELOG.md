@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.4.3](https://github.com/UpAssist/neos-mcp/compare/1.4.2...1.4.3) (2026-12-09)
+
+
+### Bug Fixes
+
+* **publish:** flush the content cache of every published node ([94a990e](https://github.com/UpAssist/neos-mcp/commit/94a990eb88b600dd518c825c6f5d0079603d53d2))
+
 ### [1.4.2](https://github.com/UpAssist/neos-mcp/compare/1.4.1...1.4.2) (2026-12-03)
 
 
