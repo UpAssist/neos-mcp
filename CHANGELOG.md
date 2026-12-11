@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [2.6.3](https://github.com/UpAssist/neos-mcp/compare/2.6.2...2.6.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **editor-access:** load the node type translations too, and keep the module label when a site overrides autoInclude ([7e61324](https://github.com/UpAssist/neos-mcp/commit/7e61324d83eade632a095858b4fb36f2247712e8))
+
 ### [2.6.2](https://github.com/UpAssist/neos-mcp/compare/2.6.1...2.6.2) (2026-12-03)
 
 
