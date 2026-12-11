@@ -46,7 +46,8 @@ Neos:
     userInterface:
       translation:
         autoInclude:
-          'UpAssist.Neos.Mcp': ['EditorAccess']
+          # Keep NodeTypes/* first: Flow merges lists by position, so a site listing only NodeTypes/* keeps EditorAccess.
+          'UpAssist.Neos.Mcp': ['NodeTypes/*', 'EditorAccess']
     # Editor access: the backend module "AI-assistent" in the management section of the menu (the user section is not
     # listed in the menu). Visible only with the module privilege UpAssist.Neos.Mcp:Module.AiAssistant (Policy.yaml):
     # the role UpAssist.Neos.Mcp:EditorAccess and administrators.
