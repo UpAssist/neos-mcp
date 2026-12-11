@@ -54,7 +54,10 @@
                 <source>AI assistant</source>
             </trans-unit>
             <trans-unit id="module.intro" xml:space="preserve">
-                <source>Connect Claude to Neos with your own account. Claude can then read content, make changes in your own AI workspace and publish when you ask for it. Use the connector URL below.</source>
+                <source>Connect Claude to Neos with your own account. Claude can then read content, make changes in your own AI workspace and publish when you ask for it.</source>
+            </trans-unit>
+            <trans-unit id="module.review.title" xml:space="preserve">
+                <source>Reviewing changes</source>
             </trans-unit>
             <trans-unit id="module.review" xml:space="preserve">
                 <source>You review the AI changes under Management → Workspaces, at &quot;{0}&quot; (open its review), where you can publish or discard each change. Do not select the AI workspace as your own target workspace in the content module: your own publishes would then go into it.</source>
