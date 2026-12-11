@@ -2,6 +2,13 @@
 
 All notable changes to this project will be documented in this file. See [standard-version](https://github.com/conventional-changelog/standard-version) for commit guidelines.
 
+### [1.4.5](https://github.com/UpAssist/neos-mcp/compare/1.4.4...1.4.5) (2026-12-11)
+
+
+### Bug Fixes
+
+* **editor-access:** calmer and clearer layout of the AI assistant module ([c06bc7d](https://github.com/UpAssist/neos-mcp/commit/c06bc7d048091dc4bf3ab636b336b1e5cfe7fdae))
+
 ### [1.4.4](https://github.com/UpAssist/neos-mcp/compare/1.4.3...1.4.4) (2026-12-11)
 
 
